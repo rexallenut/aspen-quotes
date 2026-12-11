@@ -233,6 +233,7 @@ addColumn('quotes', 'est_hours', 'REAL');             // typed-in override (hour
 // Statements and late interest
 addColumn('quotes', 'fin_total', 'REAL NOT NULL DEFAULT 0');   // late interest on this invoice (not waived)
 addColumn('customers', 'interest_rate', 'REAL');               // % per year; NULL = shop default
+addColumn('quote_items', 'est_delivery', 'TEXT');              // promo products: estimated delivery date (customer sees it)
 db.exec(`CREATE TABLE IF NOT EXISTS finance_charges (
   id INTEGER PRIMARY KEY, quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE, customer_id INTEGER NOT NULL,
   period TEXT NOT NULL, amount REAL NOT NULL, rate REAL NOT NULL, base REAL NOT NULL, days_late INTEGER NOT NULL,

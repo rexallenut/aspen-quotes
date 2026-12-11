@@ -53,6 +53,7 @@
           <strong><%= it.description %></strong>
           <div class="muted small"><%= [it.item_number && 'Item #' + it.item_number, it.color].filter(Boolean).join(' · ') %></div>
           <% if (it.imprint) { %><div class="small"><%= it.imprint %></div><% } %>
+          <% if (it.est_delivery) { %><div class="small estdeliv">Estimated delivery: <strong><%= fmtDay(it.est_delivery) %></strong></div><% } %>
           <div class="small sizesline"><%= p.totalQty %> @ <%= money(p.unitPrice) %><%= p.setupFee ? ' + setup ' + money(p.setupFee) : '' %></div>
         </td>
         <td class="num"><%= p.totalQty %></td>

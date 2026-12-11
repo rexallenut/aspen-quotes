@@ -735,7 +735,8 @@ function productFromBody(b) {
     qty: num(b.qty, 0),
     unit_price: Pricing.r2(num(b.unit_price, 0)),
     unit_cost: num(b.unit_cost) === null ? null : Pricing.r2(num(b.unit_cost)),
-    setup_fee: Pricing.r2(num(b.setup_fee, 0))
+    setup_fee: Pricing.r2(num(b.setup_fee, 0)),
+    est_delivery: /^\d{4}-\d{2}-\d{2}$/.test(String(b.est_delivery || '')) ? b.est_delivery : null
   };
   if (!p.description) p.description = [p.item_number, p.color].filter(Boolean).join(' - ') || 'Promo product';
   return p;
@@ -744,9 +745,9 @@ app.post('/quotes/:id/products', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   const p = productFromBody(req.body);
   const pos = (db.prepare('SELECT MAX(position) AS p FROM quote_items WHERE quote_id = ?').get(q.id).p || 0) + 1;
-  db.prepare(`INSERT INTO quote_items (quote_id, position, kind, description, supplier, item_number, color, imprint, qty, unit_price, unit_cost, setup_fee, blank_cost, sizes, design_ids)
-    VALUES (?, ?, 'product', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{}', '[]')`)
-    .run(q.id, pos, p.description, p.supplier, p.item_number, p.color, p.imprint, p.qty, p.unit_price, p.unit_cost, p.setup_fee);
+  db.prepare(`INSERT INTO quote_items (quote_id, position, kind, description, supplier, item_number, color, imprint, qty, unit_price, unit_cost, setup_fee, est_delivery, blank_cost, sizes, design_ids)
+    VALUES (?, ?, 'product', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{}', '[]')`)
+    .run(q.id, pos, p.description, p.supplier, p.item_number, p.color, p.imprint, p.qty, p.unit_price, p.unit_cost, p.setup_fee, p.est_delivery);
   logEvent(q.id, req.user.name, 'Added promo product', `${p.description}: ${p.qty} × ${money(p.unit_price)}`, clientIp(req));
   saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
@@ -754,9 +755,11 @@ app.post('/quotes/:id/products', requireLogin, (req, res) => {
 app.post('/quotes/:id/products/:itemId', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   const p = productFromBody(req.body);
-  db.prepare(`UPDATE quote_items SET description=?, supplier=?, item_number=?, color=?, imprint=?, qty=?, unit_price=?, unit_cost=?, setup_fee=?
+  const before = db.prepare("SELECT est_delivery FROM quote_items WHERE id = ? AND quote_id = ? AND kind = 'product'").get(Number(req.params.itemId), q.id);
+  db.prepare(`UPDATE quote_items SET description=?, supplier=?, item_number=?, color=?, imprint=?, qty=?, unit_price=?, unit_cost=?, setup_fee=?, est_delivery=?
     WHERE id=? AND quote_id=? AND kind='product'`)
-    .run(p.description, p.supplier, p.item_number, p.color, p.imprint, p.qty, p.unit_price, p.unit_cost, p.setup_fee, Number(req.params.itemId), q.id);
+    .run(p.description, p.supplier, p.item_number, p.color, p.imprint, p.qty, p.unit_price, p.unit_cost, p.setup_fee, p.est_delivery, Number(req.params.itemId), q.id);
+  if (before && (before.est_delivery || null) !== p.est_delivery) logEvent(q.id, req.user.name, 'Estimated delivery', `${p.description}: ${p.est_delivery ? fmtDay(p.est_delivery) : 'removed'}`, clientIp(req));
   logEvent(q.id, req.user.name, 'Edited promo product', `${p.description}: ${p.qty} × ${money(p.unit_price)}`, clientIp(req));
   saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
