@@ -1,0 +1,13 @@
+<%- include('partials/header') %>
+<h1><%= label %> statements</h1>
+<div class="card">
+  <% if (emailed.length) { %><p class="ok-text"><strong>Emailed <%= emailed.length %>:</strong> <%= emailed.map(c => c.company || c.name).join(', ') %></p><% } %>
+  <% if (failed.length) { %><div class="flash err"><strong>These didn't send</strong>, so they were added to the printout:<ul><% failed.forEach(f => { %><li><%= f.c.company || f.c.name %>: <%= f.why %></li><% }) %></ul></div><% } %>
+  <% if (toPrint.length) { %>
+    <p><strong><%= toPrint.length %> to print and mail.</strong></p>
+    <a class="btn primary" href="/statements/print?ids=<%= toPrint.join(',') %>" target="_blank">Open printable statements</a>
+  <% } %>
+  <% if (!emailed.length && !toPrint.length) { %><p>No statements were made. Those customers may have been paid up already.</p><% } %>
+  <p style="margin-top:16px"><a href="/statements">← Back to statements</a></p>
+</div>
+<%- include('partials/footer') %>

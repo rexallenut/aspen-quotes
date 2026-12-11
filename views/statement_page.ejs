@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title><%= title %> · <%= shop.name %></title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="public">
+<% if (internal) { %>
+<div class="previewbar noprint">
+  <% if (banner) { %><%= banner %><% } %>
+  <span class="row" style="display:inline-flex;margin-left:10px">
+    <button class="btn small" onclick="window.print()">Print</button>
+    <% if (locals.emailFor) { %>
+      <% if (emailFor.email) { %><form method="post" action="/customers/<%= emailFor.id %>/statement/email" style="display:inline"><button class="btn small primary">Email to <%= emailFor.email %></button></form><% } else { %><span class="small">No email on file.</span><% } %>
+    <% } %>
+    <a class="btn small" href="<%= back %>">Back</a>
+  </span>
+</div>
+<% } %>
+<% docs.forEach((st, i) => { %>
+<main class="doc statement <%= i ? 'pagebreak' : '' %>">
+  <header class="dochead">
+    <div class="brandblock">
+      <% if (locals.logoUrl) { %><img class="doclogo" src="<%= logoUrl %>" alt="<%= shop.name %>"><% } %>
+      <div>
+      <% if (!locals.logoUrl) { %><div class="shopname"><%= shop.name %></div><% } %>
+      <div class="muted small pre"><%= [shop.address, shop.phone, shop.email].filter(Boolean).join('\n') %></div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="docnum">Statement</div>
+      <div class="muted small"><%= fmtDay(st.date) %></div>
+      <span class="status <%= st.total > 0 ? 's-sent' : 's-approved' %>">Balance due <%= money(st.total) %></span>
+    </div>
+  </header>
+
+  <div class="billto">
+    <div class="label">Account</div>
+    <strong><%= st.customer.company || st.customer.name %></strong>
+    <% if (st.customer.company) { %><div><%= st.customer.name %></div><% } %>
+    <% if (st.customer.address) { %><div class="pre small"><%= st.customer.address %></div><% } %>
+  </div>
+
+  <table class="aging">
+    <tr><% BUCKETS.forEach(b => { %><th><%= b.key === 'current' ? 'Current' : b.name + ' past due' %></th><% }) %><th>Total due</th></tr>
+    <tr><% BUCKETS.forEach(b => { %><td class="<%= b.key !== 'current' && st.aging[b.key] > 0 ? 'late' : '' %>"><%= money(st.aging[b.key]) %></td><% }) %><td><strong><%= money(st.total) %></strong></td></tr>
+  </table>
+
+  <table class="items stmt">
+    <thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th class="num">Amount</th><th class="num">Interest</th><th class="num">Paid</th><th class="num">Balance</th><th class="num">Days late</th></tr></thead>
+    <tbody>
+    <% st.lines.forEach(l => { %>
+      <tr>
+        <td>#<%= l.number %><% if (l.title) { %><div class="small muted"><%= l.title %></div><% } %></td>
+        <td class="nowrap"><%= fmtShort(l.inv_date) %></td><td class="nowrap"><%= fmtShort(l.due) %></td>
+        <td class="num"><%= money(l.total) %></td>
+        <td class="num"><%= l.interest ? money(l.interest) : '' %><% if (l.newInterest) { %><div class="small muted">+<%= money(l.newInterest) %> this month</div><% } %></td>
+        <td class="num"><%= l.paid ? '−' + money(l.paid) : '' %></td>
+        <td class="num"><strong><%= money(l.balance) %></strong></td>
+        <td class="num <%= l.days > 30 ? 'overdue' : '' %>"><%= l.days || '' %></td>
+      </tr>
+    <% }) %>
+    <% if (!st.lines.length) { %><tr><td colspan="8" class="empty">No open invoices. Thank you!</td></tr><% } %>
+    </tbody>
+  </table>
+
+  <table class="doctotals">
+    <% if (st.newInterest) { %><tr class="small"><td>Late interest added this statement</td><td class="num"><%= money(st.newInterest) %></td></tr><% } %>
+    <tr class="grand"><td>Total balance due</td><td class="num"><%= money(st.total) %></td></tr>
+  </table>
+
+  <div class="notes small">
+    <% if (st.rate > 0) { %><p>Balances more than <%= st.graceDays %> days past due are charged interest of <%= st.rate %>% per year (<%= Math.round(st.rate / 12 * 100) / 100 %>% per month).</p><% } %>
+    <p>Please include the invoice numbers with your payment. If you've already paid, thank you, and please disregard this statement. Questions? Contact us at <%= [shop.phone, shop.email].filter(Boolean).join(' or ') || shop.name %>.</p>
+  </div>
+  <% if (!internal && st.lines.length) { %>
+    <p class="small muted noprint">View an invoice: <% st.lines.forEach((l, k) => { %><a href="/q/<%= l.token %>">#<%= l.number %></a><%= k < st.lines.length - 1 ? ', ' : '' %><% }) %></p>
+    <p class="noprint"><button class="btn" onclick="window.print()">Print or save as PDF</button></p>
+  <% } %>
+</main>
+<% }) %>
+<% if (locals.autoPrint && docs.length) { %><script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script><% } %>
+</body>
+</html>

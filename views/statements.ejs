@@ -1,0 +1,67 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <h1>Statements: <%= label %></h1>
+  <div class="row"><a class="btn" href="/reports/ar">A/R aging report</a></div>
+</div>
+
+<% if (run && run.sentAt) { %><div class="flash ok"><%= label %> statements were sent by <%= run.by %> (<%= run.count %>). Anyone you add below will get one too, without being charged interest twice.</div>
+<% } else if (run && run.skipped) { %><div class="flash warn"><%= run.by %> skipped <%= label %> statements. You can still send them below.</div>
+<% } else if (owing.length) { %><div class="flash warn">Review the list, preview anyone you're unsure about, uncheck customers you don't want to send to, then click <strong>Send statements</strong>. Nothing goes out until you do.</div><% } %>
+
+<% if (!owing.length) { %>
+  <div class="card"><p>Nobody owes anything right now, so there are no statements to send.</p></div>
+<% } else { %>
+<form method="post" action="/statements/send" id="sendform">
+<table class="list arlist">
+  <thead><tr><th><input type="checkbox" checked onclick="document.querySelectorAll('.pick').forEach(c => c.checked = this.checked)" title="All"></th>
+    <th>Customer</th><th>Send by</th><% BUCKETS.forEach(b => { %><th class="num"><%= b.name %></th><% }) %><th class="num">Balance</th><th class="num">Interest to add</th><th></th></tr></thead>
+  <tbody>
+  <% owing.forEach(o => { %>
+    <tr>
+      <td><input type="checkbox" class="pick" name="c_<%= o.c.id %>" value="1" <%= o.sentThisMonth ? '' : 'checked' %>></td>
+      <td><a href="/customers/<%= o.c.id %>"><strong><%= o.c.company || o.c.name %></strong></a><% if (o.c.company) { %><div class="small muted"><%= o.c.name %></div><% } %>
+        <% if (o.sentThisMonth) { %><div class="small ok-text">Already sent <%= fmtDay(o.sentThisMonth.statement_date) %></div><% } %></td>
+      <td class="small"><%= o.c.email && emailReady ? o.c.email : (o.c.email ? 'Print (email not set up)' : 'Print (no email)') %></td>
+      <% BUCKETS.forEach(b => { %><td class="num <%= b.key !== 'current' && o.aging[b.key] > 0 ? 'overdue' : '' %>"><%= o.aging[b.key] ? money(o.aging[b.key]) : '' %></td><% }) %>
+      <td class="num"><strong><%= money(o.total) %></strong></td>
+      <td class="num"><%= o.newInterest ? money(o.newInterest) : '' %><div class="small muted"><%= o.rate > 0 ? o.rate + '%/yr' : 'No interest' %></div></td>
+      <td><a class="btn small" href="/statements/preview/<%= o.c.id %>" target="_blank">Preview</a></td>
+    </tr>
+  <% }) %>
+  </tbody>
+  <tfoot><tr><td></td><td><strong>Total</strong></td><td></td><% BUCKETS.forEach(b => { %><td class="num"><strong><%= money(totals[b.key]) %></strong></td><% }) %><td class="num"><strong><%= money(grand) %></strong></td>
+    <td class="num"><strong><%= money(owing.reduce((t, o) => t + o.newInterest, 0)) %></strong></td><td></td></tr></tfoot>
+</table>
+<div class="row" style="margin-top:12px">
+  <button class="btn primary big" name="how" value="send" onclick="return confirm('Send statements to the checked customers? Late interest shown will be added to their invoices.')">Send statements</button>
+  <button class="btn" name="how" value="print" onclick="return confirm('Make printable statements for the checked customers (no emails)? Late interest shown will be added.')">Print instead of email</button>
+  <span class="muted small">Customers without an email address are put in one printout for mailing.</span>
+</div>
+</form>
+<% if (!run) { %><form method="post" action="/statements/skip" style="margin-top:10px" onsubmit="return confirm('Skip <%= label %> statements? No interest will be added this month.')"><button class="link">Skip this month</button></form><% } %>
+<% } %>
+
+<div class="twocol" style="margin-top:24px">
+  <section class="card">
+    <h2>Late interest</h2>
+    <form method="post" action="/statements/settings" class="stack">
+      <label>Interest rate for customers without their own rate (% per year)
+        <input type="number" name="defaultRate" step="0.25" min="0" max="36" value="<%= set.defaultRate %>" style="width:110px"></label>
+      <label>Charge interest on invoices more than this many days past due
+        <input type="number" name="graceDays" step="1" min="0" max="365" value="<%= set.graceDays %>" style="width:110px"></label>
+      <div><button class="btn">Save</button></div>
+    </form>
+    <p class="small muted">Interest is added once a month, when you send statements: the yearly rate ÷ 12, on what's still unpaid on each late invoice. It's never charged on earlier interest. Set a different rate (or 0) for a customer on their Edit page. Waive any charge from the invoice's Payments section.</p>
+  </section>
+  <section class="card">
+    <h2>Recent statements</h2>
+    <table class="list small">
+      <% recent.forEach(s => { %>
+        <tr><td><%= fmtDay(s.statement_date) %></td><td><a href="/statements/<%= s.id %>"><%= s.customer_company || s.customer_name %></a></td>
+          <td class="num"><%= money(s.total) %></td><td class="muted"><%= s.sent_to ? 'Emailed' : s.method === 'print' ? 'Printed' : '' %></td></tr>
+      <% }) %>
+      <% if (!recent.length) { %><tr><td class="empty">None yet.</td></tr><% } %>
+    </table>
+  </section>
+</div>
+<%- include('partials/footer') %>

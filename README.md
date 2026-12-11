@@ -153,6 +153,15 @@ Text-message codes will be added once Podium or Twilio texting is connected.
 - **Time estimates:** every job gets an estimated production time from its designs and quantities. Embroidery uses a changeover per design plus runs on the 8-head; screen print uses setup per screen plus seconds per piece. Change the rates on Admin → Production times, or type your own hours on any job.
 - The promo product form now sits below the garment form on quotes.
 
+## Version 10: statements, late interest, A/R aging
+
+- **Monthly statements:** on the 1st, Owners and Managers get a notification and a dashboard card. Go to **Invoices → Statements**, review the list, preview anyone, uncheck anyone, then **Send statements**. Customers with an email get it by email with a link to view and print it. Everyone else goes into one printout for mailing. Nothing is sent until you click. You can also skip a month.
+- **Aging:** Current, 1–30, 31–60, 61–90 and Over 90 days past the invoice due date.
+- **Late interest:** when monthly statements are sent, 12% a year (1% a month) is added on what's still unpaid on invoices more than 30 days past due. It's never charged on earlier interest, and never twice in the same month. You can change the shop rate and the number of days on the Statements page. Each customer can have their own rate on their Edit page (blank = shop rate, 0 = none). Waive a charge from the invoice's Payments section.
+- **Any-time statement:** Customer → **Statement**. Print it or email it. This doesn't add interest.
+- **A/R aging report:** Reports → **A/R aging**. What each customer owes by age, with optional invoice detail. Print it or download it for Excel.
+- New permission: "Send statements, set interest rates and waive interest" (Owner and Manager).
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

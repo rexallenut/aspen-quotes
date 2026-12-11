@@ -1,0 +1,35 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <h1>Accounts receivable aging</h1>
+  <div class="row noprint">
+    <a class="btn small" href="/reports/ar<%= detail ? '' : '?detail=1' %>"><%= detail ? 'Summary only' : 'Show invoice detail' %></a>
+    <a class="btn small" href="/reports/ar?format=csv<%= detail ? '&detail=1' : '' %>">Download for Excel</a>
+    <button class="btn small" onclick="window.print()">Print</button>
+  </div>
+</div>
+<p class="muted small">As of <%= fmtDay(asOf) %>. Aged by days past each invoice's due date. Balances include late interest<%= interest ? ' (' + money(interest) + ' on open invoices)' : '' %>.</p>
+<table class="list artable">
+  <thead><tr><th>Customer</th><% if (detail) { %><th>Invoice</th><th>Due</th><th class="num">Days</th><% } %><% BUCKETS.forEach(b => { %><th class="num"><%= b.name %></th><% }) %><th class="num">Total</th></tr></thead>
+  <tbody>
+  <% owing.forEach(o => { %>
+    <tr class="arcust">
+      <td><a href="/customers/<%= o.c.id %>"><strong><%= o.c.company || o.c.name %></strong></a><% if (o.c.company) { %> <span class="small muted"><%= o.c.name %></span><% } %><% if (o.c.phone) { %><div class="small muted"><%= o.c.phone %></div><% } %></td>
+      <% if (detail) { %><td></td><td></td><td></td><% } %>
+      <% BUCKETS.forEach(b => { %><td class="num <%= b.key !== 'current' && o.aging[b.key] > 0 ? 'overdue' : '' %>"><%= o.aging[b.key] ? money(o.aging[b.key]) : '' %></td><% }) %>
+      <td class="num"><strong><%= money(o.total) %></strong></td>
+    </tr>
+    <% if (detail) { o.lines.forEach(l => { %>
+      <tr class="arline small">
+        <td></td><td><a href="/quotes/<%= l.id %>">#<%= l.number %></a> <span class="muted">from <%= fmtShort(l.inv_date) %></span></td><td class="nowrap"><%= fmtShort(l.due) %></td><td class="num"><%= l.days || '' %></td>
+        <% BUCKETS.forEach(b => { %><td class="num"><%= l.bucket === b.key ? money(l.balance) : '' %></td><% }) %><td class="num"><%= money(l.balance) %></td>
+      </tr>
+    <% }) } %>
+  <% }) %>
+  <% if (!owing.length) { %><tr><td colspan="<%= detail ? 10 : 7 %>" class="empty">Nobody owes anything. Nice.</td></tr><% } %>
+  </tbody>
+  <tfoot>
+    <tr><td><strong>Total</strong></td><% if (detail) { %><td></td><td></td><td></td><% } %><% BUCKETS.forEach(b => { %><td class="num"><strong><%= money(totals[b.key]) %></strong></td><% }) %><td class="num"><strong><%= money(grand) %></strong></td></tr>
+    <tr class="small muted"><td>Share of total</td><% if (detail) { %><td></td><td></td><td></td><% } %><% BUCKETS.forEach(b => { %><td class="num"><%= grand ? Math.round(totals[b.key] / grand * 100) + '%' : '' %></td><% }) %><td></td></tr>
+  </tfoot>
+</table>
+<%- include('partials/footer') %>

@@ -230,6 +230,18 @@ addColumn('quotes', 'request_info', 'TEXT');          // JSON of what the custom
 addColumn('quotes', 'est_minutes', 'REAL');           // calculated total
 addColumn('quotes', 'est_detail', 'TEXT');            // JSON: minutes by decoration method + the working
 addColumn('quotes', 'est_hours', 'REAL');             // typed-in override (hours); NULL = use the calculation
+// Statements and late interest
+addColumn('quotes', 'fin_total', 'REAL NOT NULL DEFAULT 0');   // late interest on this invoice (not waived)
+addColumn('customers', 'interest_rate', 'REAL');               // % per year; NULL = shop default
+db.exec(`CREATE TABLE IF NOT EXISTS finance_charges (
+  id INTEGER PRIMARY KEY, quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE, customer_id INTEGER NOT NULL,
+  period TEXT NOT NULL, amount REAL NOT NULL, rate REAL NOT NULL, base REAL NOT NULL, days_late INTEGER NOT NULL,
+  charged_on TEXT NOT NULL, created_by INTEGER, waived_at TEXT, waived_by INTEGER, statement_id INTEGER,
+  UNIQUE (quote_id, period))`);
+db.exec(`CREATE TABLE IF NOT EXISTS statements (
+  id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE, period TEXT,
+  statement_date TEXT NOT NULL, token TEXT NOT NULL UNIQUE, data TEXT NOT NULL, total REAL NOT NULL,
+  sent_to TEXT, method TEXT, created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
 db.exec(`CREATE TABLE IF NOT EXISTS request_files (
   id INTEGER PRIMARY KEY,
   quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,

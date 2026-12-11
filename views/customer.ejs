@@ -19,6 +19,22 @@
   </div>
   <% if (c.notes) { %><div style="margin-top:12px"><div class="label">Internal notes</div><span class="pre"><%= c.notes %></span></div><% } %>
 </div>
+<% if (bal) { %>
+<section class="card">
+  <div class="pagehead"><h2>Account balance: <%= money(bal.total) %></h2>
+    <% if (can('statements')) { %><div class="row"><a class="btn" href="/customers/<%= c.id %>/statement">Statement</a></div><% } %></div>
+  <% if (bal.total > 0) { %>
+  <table class="aging">
+    <tr><% BUCKETS.forEach(b => { %><th><%= b.name %></th><% }) %></tr>
+    <tr><% BUCKETS.forEach(b => { %><td class="<%= b.key !== 'current' && bal.aging[b.key] > 0 ? 'late' : '' %>"><%= money(bal.aging[b.key]) %></td><% }) %></tr>
+  </table>
+  <% } %>
+  <p class="small muted">Late interest: <%= rate > 0 ? rate + '% per year' : 'none' %><%= c.interest_rate === null || c.interest_rate === undefined ? ' (shop default)' : '' %>.<% if (can('statements')) { %> Change it on <a href="/customers/<%= c.id %>/edit">Edit</a>.<% } %></p>
+  <% if (stmts.length) { %>
+    <div class="small"><strong>Statements:</strong> <% stmts.forEach((s, i) => { %><a href="/statements/<%= s.id %>"><%= fmtDay(s.statement_date) %></a> (<%= money(s.total) %><%= s.sent_to ? ', emailed' : s.method === 'print' ? ', printed' : '' %>)<%= i < stmts.length - 1 ? ' · ' : '' %><% }) %></div>
+  <% } %>
+</section>
+<% } %>
 <h2>Quotes</h2>
 <table class="list">
   <thead><tr><th>#</th><th>Title</th><th>Status</th><th>Updated</th><th class="num">Total</th></tr></thead>

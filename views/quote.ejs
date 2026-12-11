@@ -184,7 +184,7 @@
   <div class="grid4">
     <div><div class="label">Invoiced</div><%= fmtDate(q.invoiced_at) %></div>
     <div><div class="label">Due</div><%= fmtDay(q.invoice_due) %></div>
-    <div><div class="label">Invoice total</div><strong><%= money(amountDue) %></strong></div>
+    <div><div class="label">Invoice total</div><strong><%= money(amountDue) %></strong><% if (q.fin_total) { %><div class="small muted">includes <%= money(q.fin_total) %> late interest</div><% } %></div>
     <div><div class="label">Balance</div><strong class="<%= balance > 0 ? 'overdue' : 'ok-text' %>"><%= money(balance) %></strong></div>
   </div>
   <p class="muted small">Send the customer link above so they can see the invoice. Record payments below when they come in. Online card payments will be added later.</p>
@@ -454,6 +454,17 @@
       <tr><td><%= fmtDay(p.paid_on) %></td><td><%= p.method || '' %></td><td class="small"><%= p.note || '' %></td><td class="small muted"><%= p.by_name || '' %></td>
         <td class="num"><%= money(p.amount) %></td>
         <td><% if (can('void_invoices')) { %><form method="post" action="/quotes/<%= q.id %>/payments/<%= p.id %>/delete" onsubmit="return confirm('Delete this payment?')"><button class="link danger">Delete</button></form><% } %></td></tr>
+    <% }) %>
+  </table>
+  <% } %>
+  <% if ((locals.finCharges || []).length) { %>
+  <h3 style="margin-top:14px">Late interest</h3>
+  <table class="list">
+    <thead><tr><th>Added</th><th>Days past due</th><th>On balance of</th><th>Rate</th><th class="num">Interest</th><th></th></tr></thead>
+    <% finCharges.forEach(f => { %>
+      <tr class="<%= f.waived_at ? 'dim' : '' %>"><td><%= fmtDay(f.charged_on) %></td><td><%= f.days_late %></td><td><%= money(f.base) %></td><td><%= f.rate %>% / yr</td>
+        <td class="num"><%= f.waived_at ? 'Waived' : money(f.amount) %></td>
+        <td><% if (!f.waived_at && can('statements')) { %><form method="post" action="/finance-charges/<%= f.id %>/waive" onsubmit="return confirm('Waive this <%= money(f.amount) %> interest charge?')"><button class="link danger">Waive</button></form><% } else if (f.waived_at) { %><span class="small muted"><%= f.waived_name || '' %></span><% } %></td></tr>
     <% }) %>
   </table>
   <% } %>

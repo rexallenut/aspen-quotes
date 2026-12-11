@@ -1,6 +1,10 @@
 <%- include('partials/header') %>
 <div class="pagehead">
   <div><h1>Invoices</h1><p class="muted">Unpaid balance across all invoices: <strong><%= money(outstanding) %></strong></p></div>
+  <div class="row noprint">
+    <% if (can('view_reports', 'statements')) { %><a class="btn" href="/reports/ar">A/R aging report</a><% } %>
+    <% if (can('statements')) { %><a class="btn" href="/statements">Statements</a><% } %>
+  </div>
 </div>
 <div class="tabs">
   <a href="/invoices?show=unpaid" class="<%= show === 'unpaid' ? 'on' : '' %>">Unpaid</a>
@@ -10,7 +14,7 @@
 <table class="list">
   <thead><tr><th>#</th><th>Customer</th><th>Invoiced</th><th>Due</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th></tr></thead>
   <tbody>
-  <% invoices.forEach(i => { const bal = Math.round((i.inv_total - i.paid) * 100) / 100; const late = !i.paid_at && i.invoice_due && i.invoice_due < today; %>
+  <% invoices.forEach(i => { const bal = Math.round((i.inv_total + (i.fin_total || 0) - i.paid) * 100) / 100; const late = !i.paid_at && i.invoice_due && i.invoice_due < today; %>
     <tr class="clickable" onclick="location='/quotes/<%= i.id %>'">
       <td><a href="/quotes/<%= i.id %>">#<%= i.number %></a></td>
       <td><%= i.customer_company || i.customer_name %><% if (i.title) { %><div class="muted small"><%= i.title %></div><% } %></td>

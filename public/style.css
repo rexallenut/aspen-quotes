@@ -378,3 +378,26 @@ label.check input { flex: none; margin-top: 3px; }
   .weekday { min-height: 0; }
 }
 @media (max-width: 1000px) { .calwrap.dayview { grid-template-columns: 1fr; } }
+/* statements & A/R */
+table.aging { width: 100%; border-collapse: collapse; margin: 14px 0 18px; table-layout: fixed; }
+table.aging th { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 700; padding: 6px; background: #f6f8fb; border: 1px solid var(--line); }
+table.aging td { text-align: center; padding: 8px 6px; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+table.aging td.late { color: #9b1c13; font-weight: 700; background: #fdf3f2; }
+table.stmt td, table.stmt th { vertical-align: top; }
+.statement .notes p { margin: 0 0 8px; }
+.pagebreak { page-break-before: always; break-before: page; }
+.arlist td, .artable td { vertical-align: top; }
+.artable tr.arcust td { border-top: 2px solid var(--line); }
+.artable tr.arline td { border-top: 0; padding-top: 2px; padding-bottom: 2px; }
+.statcard { border-left: 4px solid var(--accent); }
+@media print {
+  table.aging th { background: #fff; }
+  .artable a { color: inherit; text-decoration: none; }
+}
+table.stmt th { text-align: left; font-size: 12px; white-space: nowrap; }
+table.stmt th.num { text-align: right; }
+table.stmt { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+table.stmt th { padding: 8px 8px; border-bottom: 2px solid var(--line); color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: .03em; }
+table.stmt td { padding: 9px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+table.stmt td:first-child, table.stmt th:first-child { padding-left: 0; }
+table.stmt td:last-child, table.stmt th:last-child { padding-right: 0; }

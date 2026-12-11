@@ -435,6 +435,13 @@ app.post('/pricing/:type/reset', requireLogin, requirePerm('edit_pricing'), (req
 });
 
 // ---------- customers ----------
+// Late-interest rate: blank = shop default, 0 = none. Only people who handle statements can change it.
+function saveInterestRate(req, id) {
+  if (!req.can('statements') || req.body.interest_rate === undefined) return;
+  const v = String(req.body.interest_rate).trim();
+  const n = Number(v);
+  db.prepare('UPDATE customers SET interest_rate = ? WHERE id = ?').run(v === '' || !Number.isFinite(n) || n < 0 || n > 36 ? null : Math.round(n * 100) / 100, id);
+}
 function customerFromBody(b) {
   return [String(b.name || '').trim(), String(b.company || '').trim(), String(b.email || '').trim(),
     String(b.phone || '').trim(), String(b.address || '').trim(), b.tax_exempt ? 1 : 0, validType(b.price_type), String(b.notes || '').trim()];
@@ -456,6 +463,7 @@ app.post('/customers', requireLogin, (req, res) => {
   const vals = customerFromBody(req.body);
   if (!vals[0]) return res.render('customer_form', { title: 'New customer', c: req.body, error: 'Name is required.' });
   const r = db.prepare('INSERT INTO customers (name, company, email, phone, address, tax_exempt, price_type, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(...vals);
+  saveInterestRate(req, Number(r.lastInsertRowid));
   if (req.body.then === 'quote') return createQuote(req, res, Number(r.lastInsertRowid));
   res.redirect(`/customers/${r.lastInsertRowid}`);
 });
@@ -463,18 +471,22 @@ app.get('/customers/:id(\\d+)', requireLogin, (req, res) => {
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(req.params.id));
   if (!c) return res.status(404).render('error', { title: 'Not found', message: 'That customer doesn\'t exist.' });
   const quotes = db.prepare('SELECT * FROM quotes WHERE customer_id = ? ORDER BY number DESC').all(c.id);
-  res.render('customer', { title: c.name, c, quotes });
+  const money2 = req.can('view_invoices') || req.can('statements');
+  res.render('customer', { title: c.name, c, quotes, bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
+    stmts: req.can('statements') && ctx.statementsFor ? ctx.statementsFor(c.id) : [], rate: ctx.interestRateFor ? ctx.interestRateFor(c) : null,
+    BUCKETS: ctx.AGING_BUCKETS || [] });
 });
 app.get('/customers/:id(\\d+)/edit', requireLogin, (req, res) => {
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(req.params.id));
   if (!c) return res.status(404).render('error', { title: 'Not found', message: 'That customer doesn\'t exist.' });
-  res.render('customer_form', { title: `Edit ${c.name}`, c, error: null });
+  res.render('customer_form', { title: `Edit ${c.name}`, c, error: null, defaultRate: ctx.statementSettings ? ctx.statementSettings().defaultRate : 12 });
 });
 app.post('/customers/:id(\\d+)', requireLogin, (req, res) => {
   const id = Number(req.params.id);
   const vals = customerFromBody(req.body);
   if (!vals[0]) return res.render('customer_form', { title: 'Edit customer', c: { ...req.body, id }, error: 'Name is required.' });
   db.prepare('UPDATE customers SET name=?, company=?, email=?, phone=?, address=?, tax_exempt=?, price_type=?, notes=? WHERE id=?').run(...vals, id);
+  saveInterestRate(req, id);
   flash(req, 'ok', 'Customer saved.');
   res.redirect(`/customers/${id}`);
 });
@@ -887,7 +899,7 @@ app.get('/q/:token', (req, res) => {
   if ((data.q.status === 'draft' || data.q.status === 'request') && !preview) return res.render('public_missing', { title: 'Quote not ready', notReady: true });
   const x = ctx.jobExtras(data.q);
   res.render('public_quote', { title: `${data.q.stage === 'invoice' ? 'Invoice' : 'Quote'} #${data.q.number}`, ...data,
-    payments: x.payments, paid: x.paid, balance: x.balance, amountDue: x.amountDue,
+    payments: x.payments, paid: x.paid, balance: x.balance, amountDue: x.amountDue, finCharges: x.finCharges,
     preview, token: req.params.token, done: String(req.query.done || '') || null });
 });
 app.get('/q/:token/mockups/:mid', (req, res) => {
@@ -969,6 +981,7 @@ require('./lib/backup')(app, ctx);
 require('./lib/importCustomers')(app, ctx);
 require('./lib/twofactorRoutes')(app, ctx);
 require('./lib/estimate')(app, ctx);
+require('./lib/statements')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);
