@@ -348,10 +348,10 @@ label.check input { flex: none; margin-top: 3px; }
 .esth { font-weight: 700; color: #334155; background: #e9eef5; border-radius: 8px; padding: 0 5px; font-size: 10.5px; margin-left: 3px; white-space: nowrap; }
 .esth.manual { background: #fff1c2; }
 /* calendar: day / week / month */
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
-.seg a { padding: 5px 12px; font-size: 13px; color: var(--muted); text-decoration: none; border-right: 1px solid var(--line); }
-.seg a:last-child { border-right: 0; }
-.seg a.on { background: var(--accent); color: #fff; font-weight: 600; }
+.seg { display: inline-flex; gap: 8px; margin-right: 10px; }
+.seg a { padding: 5px 14px; font-size: 13px; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.seg a:hover { border-color: var(--accent); color: var(--ink); }
+.seg a.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .dayhead { display: flex; justify-content: space-between; align-items: center; }
 .dayhead a.daynum { color: inherit; text-decoration: none; }
 .dayhead a.daynum:hover { text-decoration: underline; }
