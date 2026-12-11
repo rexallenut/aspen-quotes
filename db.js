@@ -226,6 +226,10 @@ addColumn('quote_items', 'imprint', 'TEXT');
 
 // Version 4: online quote requests.
 addColumn('quotes', 'request_info', 'TEXT');          // JSON of what the customer typed on the request form
+// Production time estimate: calculated from designs and quantities, or typed in to override.
+addColumn('quotes', 'est_minutes', 'REAL');           // calculated total
+addColumn('quotes', 'est_detail', 'TEXT');            // JSON: minutes by decoration method + the working
+addColumn('quotes', 'est_hours', 'REAL');             // typed-in override (hours); NULL = use the calculation
 db.exec(`CREATE TABLE IF NOT EXISTS request_files (
   id INTEGER PRIMARY KEY,
   quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,

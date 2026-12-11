@@ -146,6 +146,13 @@ Admin → **Sign-in security** (owner only).
 
 Text-message codes will be added once Podium or Twilio texting is connected.
 
+## Version 9
+
+- **Changing invoiced jobs:** Owners and Managers can change approved jobs and invoices without voiding or reopening them. The invoice total and paid/unpaid status update, and every change to the total is recorded in the activity history. Only Owners and Managers can void invoices. The permission is "Change approved jobs and invoices without reopening them" on Admin → Positions & permissions.
+- **Calendar:** Day, Week and Month buttons. Each production entry shows estimated hours, and each day shows its total. Click a day number to open that day.
+- **Time estimates:** every job gets an estimated production time from its designs and quantities. Embroidery uses a changeover per design plus runs on the 8-head; screen print uses setup per screen plus seconds per piece. Change the rates on Admin → Production times, or type your own hours on any job.
+- The promo product form now sits below the garment form on quotes.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

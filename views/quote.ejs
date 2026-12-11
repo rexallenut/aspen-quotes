@@ -19,7 +19,10 @@
   </div>
 </div>
 
-<% if (q.status === 'approved' && q.stage === 'quote') { %>
+<% if (locals.lockedEdit) { %>
+  <div class="flash warn noprint"><%= q.stage === 'invoice' ? 'This is invoiced.' : q.stage === 'job' ? 'This job was approved by the customer.' : 'The customer approved this quote.' %>
+    As an Owner or Manager you can still change it. Changes to the total are recorded in the activity history<%= q.stage === 'invoice' ? ', and the invoice total and paid/unpaid status update' : '' %>.</div>
+<% } else if (q.status === 'approved' && q.stage === 'quote') { %>
   <div class="flash ok">Approved by <strong><%= q.approved_name %></strong> on <%= fmtDate(q.approved_at) %>. Editing is locked. Convert it to a job below.</div>
 <% } else if (q.status === 'changes_requested') { %>
   <div class="flash warn">The customer asked for changes. See the activity history at the bottom of the page.</div>
@@ -165,6 +168,7 @@
     </div>
     </fieldset>
   </form>
+  <%- include('partials/estimate', { q }) %>
   <div class="row" style="justify-content:space-between;margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
     <span class="muted small">Became a job <%= fmtDate(q.job_at) %>. Approved by <%= q.approved_name || 'customer' %>.</span>
     <div class="row">
@@ -183,7 +187,7 @@
     <div><div class="label">Invoice total</div><strong><%= money(amountDue) %></strong></div>
     <div><div class="label">Balance</div><strong class="<%= balance > 0 ? 'overdue' : 'ok-text' %>"><%= money(balance) %></strong></div>
   </div>
-  <p class="muted small">Send the customer link above so they can see the invoice. Online payment (Stripe) comes in the next build; for now, record payments below.</p>
+  <p class="muted small">Send the customer link above so they can see the invoice. Record payments below when they come in. Online card payments will be added later.</p>
   <% if (can('void_invoices')) { %>
   <form method="post" action="/invoices/<%= q.id %>/void" onsubmit="return confirm('Void this invoice and move it back to a job? Recorded payments are kept.')"><button class="btn small danger">Void invoice</button></form>
   <% } %>
@@ -304,34 +308,6 @@
   </div>
   <% }) %>
 
-  <% if (!locked) { const ep = editItem && editItem.kind === 'product' ? editItem : null; %>
-  <details class="card formbox promoform" id="productform" <%= ep ? 'open' : '' %>>
-    <summary><%= ep ? 'Edit promo product' : '+ Add a promo product (flat price, no sizes or decoration pricing)' %></summary>
-    <form method="post" action="/quotes/<%= q.id %>/products<%= ep ? '/' + ep.id : '' %>" id="productForm" class="stack">
-      <div class="grid4">
-        <label>Supplier <input name="supplier" list="promoSuppliers" value="<%= ep ? ep.supplier || '' : '' %>" placeholder="HitPromo, PCNA, 4imprint…"></label>
-        <label>Item # <input name="item_number" value="<%= ep ? ep.item_number || '' : '' %>" placeholder="e.g. 16017"></label>
-        <label>Color <input name="color" value="<%= ep ? ep.color || '' : '' %>" placeholder="Blue barrel, white ink"></label>
-        <label>Quantity <input type="number" min="0" step="1" name="qty" value="<%= ep ? ep.qty : '' %>" required></label>
-      </div>
-      <datalist id="promoSuppliers"><option>HitPromo</option><option>PCNA</option><option>Gemline</option><option>Bic Graphic</option><option>Starline</option><option>Leed's</option><option>4imprint</option></datalist>
-      <label>Description shown to the customer <input name="description" value="<%= ep ? ep.description : '' %>" placeholder="Bic Clic Stic pen" required></label>
-      <label>Imprint / decoration notes <input name="imprint" value="<%= ep ? ep.imprint || '' : '' %>" placeholder="1-color pad print, 1.5&quot; x 0.5&quot; logo on barrel"></label>
-      <div class="grid4">
-        <label>Your cost each (staff only) <input type="number" min="0" step="0.001" name="unit_cost" id="pCost" value="<%= ep && ep.unit_cost !== null ? ep.unit_cost : '' %>"></label>
-        <label>Markup % <input type="number" min="0" step="1" id="pMarkup" placeholder="e.g. 60"><small class="muted">Fills in the price from your cost.</small></label>
-        <label>Price each (customer) <input type="number" min="0" step="0.01" name="unit_price" id="pPrice" value="<%= ep ? ep.unit_price : '' %>" required></label>
-        <label>Setup fee (one time) <input type="number" min="0" step="0.01" name="setup_fee" value="<%= ep && ep.setup_fee ? ep.setup_fee : '' %>"></label>
-      </div>
-      <div class="preview" id="pPreview"></div>
-      <div class="row">
-        <button class="btn primary"><%= ep ? 'Save product' : 'Add promo product' %></button>
-        <% if (ep) { %><a class="btn" href="/quotes/<%= q.id %>#items">Cancel</a><% } %>
-      </div>
-    </form>
-  </details>
-  <% } %>
-
   <% if (!locked && !(editItem && editItem.kind === 'product')) { const e = editItem; %>
   <div class="card" id="itemform">
     <h3><%= e ? 'Edit garment' : '+ Add a garment' %></h3>
@@ -370,6 +346,34 @@
       </div>
     </form>
   </div>
+  <% } %>
+
+  <% if (!locked) { const ep = editItem && editItem.kind === 'product' ? editItem : null; %>
+  <details class="card formbox promoform" id="productform" <%= ep ? 'open' : '' %>>
+    <summary><%= ep ? 'Edit promo product' : '+ Add a promo product (flat price, no sizes or decoration pricing)' %></summary>
+    <form method="post" action="/quotes/<%= q.id %>/products<%= ep ? '/' + ep.id : '' %>" id="productForm" class="stack">
+      <div class="grid4">
+        <label>Supplier <input name="supplier" list="promoSuppliers" value="<%= ep ? ep.supplier || '' : '' %>" placeholder="HitPromo, PCNA, 4imprint…"></label>
+        <label>Item # <input name="item_number" value="<%= ep ? ep.item_number || '' : '' %>" placeholder="e.g. 16017"></label>
+        <label>Color <input name="color" value="<%= ep ? ep.color || '' : '' %>" placeholder="Blue barrel, white ink"></label>
+        <label>Quantity <input type="number" min="0" step="1" name="qty" value="<%= ep ? ep.qty : '' %>" required></label>
+      </div>
+      <datalist id="promoSuppliers"><option>HitPromo</option><option>PCNA</option><option>Gemline</option><option>Bic Graphic</option><option>Starline</option><option>Leed's</option><option>4imprint</option></datalist>
+      <label>Description shown to the customer <input name="description" value="<%= ep ? ep.description : '' %>" placeholder="Bic Clic Stic pen" required></label>
+      <label>Imprint / decoration notes <input name="imprint" value="<%= ep ? ep.imprint || '' : '' %>" placeholder="1-color pad print, 1.5&quot; x 0.5&quot; logo on barrel"></label>
+      <div class="grid4">
+        <label>Your cost each (staff only) <input type="number" min="0" step="0.001" name="unit_cost" id="pCost" value="<%= ep && ep.unit_cost !== null ? ep.unit_cost : '' %>"></label>
+        <label>Markup % <input type="number" min="0" step="1" id="pMarkup" placeholder="e.g. 60"><small class="muted">Fills in the price from your cost.</small></label>
+        <label>Price each (customer) <input type="number" min="0" step="0.01" name="unit_price" id="pPrice" value="<%= ep ? ep.unit_price : '' %>" required></label>
+        <label>Setup fee (one time) <input type="number" min="0" step="0.01" name="setup_fee" value="<%= ep && ep.setup_fee ? ep.setup_fee : '' %>"></label>
+      </div>
+      <div class="preview" id="pPreview"></div>
+      <div class="row">
+        <button class="btn primary"><%= ep ? 'Save product' : 'Add promo product' %></button>
+        <% if (ep) { %><a class="btn" href="/quotes/<%= q.id %>#items">Cancel</a><% } %>
+      </div>
+    </form>
+  </details>
   <% } %>
 </section>
 
@@ -434,7 +438,7 @@
       <tr><td>Sales tax (<%= totals.taxRate %>%)</td><td class="num"><%= money(totals.tax) %></td></tr>
       <tr class="grand"><td>Total</td><td class="num"><%= money(totals.total) %></td></tr>
     </table>
-    <p class="muted small">Online payment (Stripe) and sending by email or text are coming in the next build.</p>
+    <p class="muted small">Card payments online will be added later. For now, record payments on the job.</p>
   </div>
 </section>
 

@@ -1,0 +1,32 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Production times</h1></div>
+<div class="twocol">
+  <section class="card">
+    <p class="small">These numbers work out the estimated hours shown on each job and on the calendar. You can still type a different number on any job.</p>
+    <form method="post" action="/settings/production" class="stack">
+      <h3>Embroidery</h3>
+      <% FIELDS.slice(0, 3).forEach(([k, label, min, max, step]) => { %>
+        <label><%= label %> <input type="number" name="<%= k %>" value="<%= rates[k] %>" min="<%= min %>" max="<%= max %>" step="<%= step %>" required style="width:110px"></label>
+      <% }) %>
+      <h3>Screen printing</h3>
+      <% FIELDS.slice(3).forEach(([k, label, min, max, step]) => { %>
+        <label><%= label %> <input type="number" name="<%= k %>" value="<%= rates[k] %>" min="<%= min %>" max="<%= max %>" step="<%= step %>" required style="width:110px"></label>
+      <% }) %>
+      <div class="row"><button class="btn primary">Save and recalculate</button>
+        <button class="btn" name="reset" value="1" formnovalidate onclick="return confirm('Go back to the starting numbers?')">Reset to starting numbers</button></div>
+    </form>
+  </section>
+  <section class="card small">
+    <h2>How it's worked out</h2>
+    <p><strong>Embroidery</strong>, for each design on the job:<br>
+      changeover + (pieces ÷ heads, rounded up) × sewing time.<br>
+      Sewing time is <%= rates.embMinPer7000 %> min per 7,000 stitches, using the top of the design's stitch range. A 6,001–7,000 design counts as 7,000.</p>
+    <p class="muted">Example: 48 left-chest logos at 7,000 stitches on an <%= rates.embHeads %>-head = <%= rates.embChangeoverMin %> + <%= Math.ceil(48 / rates.embHeads) %> × <%= rates.embMinPer7000 %> = <%= rates.embChangeoverMin + Math.ceil(48 / rates.embHeads) * rates.embMinPer7000 %> min.</p>
+    <p>The estimate assumes one machine per job. For a huge job split across machines, type the hours on the job instead.</p>
+    <p><strong>Screen printing</strong>, for each print location:<br>
+      screens × setup time + pieces × seconds per piece.</p>
+    <p class="muted">Example: 144 shirts, 3-color front = 3 × <%= rates.screenSetupMin %> min + 144 × <%= rates.screenSecPerPiece %> sec = <%= Math.round(3 * rates.screenSetupMin + 144 * rates.screenSecPerPiece / 60) %> min.</p>
+    <p><strong>DTF, vinyl, heat transfers, laser and promo items</strong> have no calculation yet. Type the hours on those jobs.</p>
+  </section>
+</div>
+<%- include('partials/footer') %>

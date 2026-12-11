@@ -1,0 +1,20 @@
+<% let est = null; try { est = q.est_detail ? JSON.parse(q.est_detail) : null; } catch (e) {}
+   const manual = q.est_hours !== null && q.est_hours !== undefined; %>
+<div class="estbox" id="estimate">
+  <div>
+    <div class="label">Estimated production time</div>
+    <div class="esttotal"><% if (manual) { %><%= Math.round(q.est_hours * 10) / 10 %> h <span class="tag">typed in</span><% } else if (q.est_minutes !== null && q.est_minutes !== undefined) { %><%= fmtMin(q.est_minutes) %> <span class="muted small">calculated</span><% } else { %><span class="muted">No estimate</span><% } %></div>
+    <% if (est && est.lines && est.lines.length) { %>
+      <details class="small"><summary class="muted">How it was worked out<%= manual && q.est_minutes ? ' (calculated: ' + fmtMin(q.est_minutes) + ')' : '' %></summary>
+        <ul class="estlines"><% est.lines.forEach(l => { %><li><%= l.text %></li><% }) %></ul>
+      </details>
+    <% } %>
+  </div>
+  <% if (can('edit_jobs')) { %>
+  <form method="post" action="/jobs/<%= q.id %>/estimate" class="row">
+    <input type="number" name="hours" step="0.25" min="0" max="1000" placeholder="Hours" value="<%= manual ? q.est_hours : '' %>" style="width:90px">
+    <button class="btn small">Set hours</button>
+    <% if (manual) { %><button class="btn small" name="clear" value="1">Use calculated</button><% } %>
+  </form>
+  <% } %>
+</div>

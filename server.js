@@ -505,15 +505,32 @@ function loadQuote(id) {
   return { q, customer, items, designs, charges, mockups, events, config, priced, totals: priced.totals, pricingOutdated };
 }
 // Recalculate and store the total (used by lists and reports) after any change.
-function saveTotal(id) {
+function saveTotal(id, req) {
   const data = loadQuote(id);
-  if (data) db.prepare('UPDATE quotes SET total = ?, updated_at = datetime(\'now\') WHERE id = ?').run(data.totals.total, id);
+  if (!data) return;
+  const before = data.q.stage === 'invoice' ? data.q.inv_total : data.q.total, t = data.totals;
+  if (data.q.stage === 'invoice') {
+    // Owner/Manager changed an invoice: re-lock the new totals and recheck whether it's paid.
+    db.prepare(`UPDATE quotes SET total = ?, inv_subtotal = ?, inv_discount = ?, inv_tax = ?, inv_tax_rate = ?, inv_total = ?,
+      updated_at = datetime('now') WHERE id = ?`).run(t.total, t.subtotal, t.discount, t.tax, t.taxRate, t.total, id);
+    if (ctx.refreshPaid) ctx.refreshPaid(id);
+  } else {
+    db.prepare('UPDATE quotes SET total = ?, updated_at = datetime(\'now\') WHERE id = ?').run(t.total, id);
+  }
+  if (ctx.recomputeEstimate) ctx.recomputeEstimate(id, data);
+  if (req && data.q.status === 'approved' && Math.abs((before || 0) - t.total) >= 0.005) {
+    logEvent(id, req.user.name, data.q.stage === 'invoice' ? 'Changed invoice' : 'Changed after approval',
+      `Total ${money(before || 0)} → ${money(t.total)}`, clientIp(req));
+  }
 }
 function editableQuote(req, res) {
   const id = Number(req.params.id);
   const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
   if (!q) { res.redirect('/quotes'); return null; }
-  if (isLocked(q)) { flash(req, 'err', 'This quote is approved. Reopen it to make changes.'); res.redirect(`/quotes/${id}`); return null; }
+  if (isLocked(q) && !req.can('edit_locked')) {
+    flash(req, 'err', q.stage === 'invoice' ? 'This is invoiced. Only an Owner or Manager can change it.' : 'This quote is approved. Reopen it to make changes.');
+    res.redirect(`/quotes/${id}`); return null;
+  }
   return q;
 }
 
@@ -576,7 +593,7 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
   res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, editItem, editDesign, publicUrl,
     requestInfo, requestFiles: requestInfo ? ctx.requestFilesFor(data.q.id) : [],
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
-    locked: isLocked(data.q) || !req.can('edit_quotes'), followDays: followUpDays() });
+    locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
 });
 
 app.post('/quotes/:id/details', requireLogin, (req, res) => {
@@ -595,7 +612,7 @@ app.post('/quotes/:id/details', requireLogin, (req, res) => {
     String(req.body.notes || '').trim() || null,
     String(req.body.due_date || '').trim() || null,
     id);
-  saveTotal(id);
+  saveTotal(id, req);
   flash(req, 'ok', newType !== q.price_type ? `Saved. Now using ${typeName(newType)} prices.` : 'Quote details saved.');
   res.redirect(`/quotes/${id}`);
 });
@@ -629,7 +646,7 @@ app.post('/quotes/:id/designs', requireLogin, (req, res) => {
     }
   }
   logEvent(q.id, req.user.name, 'Added design', d.name, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#designs`);
 });
 app.post('/quotes/:id/designs/:did', requireLogin, (req, res) => {
@@ -638,7 +655,7 @@ app.post('/quotes/:id/designs/:did', requireLogin, (req, res) => {
   db.prepare(`UPDATE designs SET name=?, location=?, method_id=?, level_index=?, screens=?, adder_ids=?, waive_setup=?, extra_each=?, notes=? WHERE id=? AND quote_id=?`)
     .run(d.name, d.location, d.method_id, d.level_index, d.screens, d.adder_ids, d.waive_setup, d.extra_each, d.notes, Number(req.params.did), q.id);
   logEvent(q.id, req.user.name, 'Edited design', d.name, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#designs`);
 });
 app.post('/quotes/:id/designs/:did/delete', requireLogin, (req, res) => {
@@ -650,7 +667,7 @@ app.post('/quotes/:id/designs/:did/delete', requireLogin, (req, res) => {
     db.prepare('UPDATE quote_items SET design_ids = ? WHERE id = ?').run(JSON.stringify(parse(it.design_ids, []).filter(x => x !== did)), it.id);
   }
   if (d) logEvent(q.id, req.user.name, 'Removed design', d.name, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#designs`);
 });
 
@@ -682,7 +699,7 @@ app.post('/quotes/:id/items', requireLogin, (req, res) => {
   db.prepare(`INSERT INTO quote_items (quote_id, position, description, style, color, supplier, blank_cost, sizes, design_ids)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(q.id, pos, it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids);
   logEvent(q.id, req.user.name, 'Added garment', it.description, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
 });
 app.post('/quotes/:id/items/:itemId', requireLogin, (req, res) => {
@@ -691,7 +708,7 @@ app.post('/quotes/:id/items/:itemId', requireLogin, (req, res) => {
   db.prepare(`UPDATE quote_items SET description=?, style=?, color=?, supplier=?, blank_cost=?, sizes=?, design_ids=? WHERE id=? AND quote_id=?`)
     .run(it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, Number(req.params.itemId), q.id);
   logEvent(q.id, req.user.name, 'Edited garment', it.description, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
 });
 // ----- promo products (flat price, no sizes or decoration) -----
@@ -719,7 +736,7 @@ app.post('/quotes/:id/products', requireLogin, (req, res) => {
     VALUES (?, ?, 'product', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{}', '[]')`)
     .run(q.id, pos, p.description, p.supplier, p.item_number, p.color, p.imprint, p.qty, p.unit_price, p.unit_cost, p.setup_fee);
   logEvent(q.id, req.user.name, 'Added promo product', `${p.description}: ${p.qty} × ${money(p.unit_price)}`, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
 });
 app.post('/quotes/:id/products/:itemId', requireLogin, (req, res) => {
@@ -729,7 +746,7 @@ app.post('/quotes/:id/products/:itemId', requireLogin, (req, res) => {
     WHERE id=? AND quote_id=? AND kind='product'`)
     .run(p.description, p.supplier, p.item_number, p.color, p.imprint, p.qty, p.unit_price, p.unit_cost, p.setup_fee, Number(req.params.itemId), q.id);
   logEvent(q.id, req.user.name, 'Edited promo product', `${p.description}: ${p.qty} × ${money(p.unit_price)}`, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
 });
 app.post('/quotes/:id/items/:itemId/delete', requireLogin, (req, res) => {
@@ -737,7 +754,7 @@ app.post('/quotes/:id/items/:itemId/delete', requireLogin, (req, res) => {
   const it = db.prepare('SELECT description FROM quote_items WHERE id = ? AND quote_id = ?').get(Number(req.params.itemId), q.id);
   db.prepare('DELETE FROM quote_items WHERE id = ? AND quote_id = ?').run(Number(req.params.itemId), q.id);
   if (it) logEvent(q.id, req.user.name, 'Removed garment', it.description, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
 });
 
@@ -749,20 +766,20 @@ app.post('/quotes/:id/charges', requireLogin, (req, res) => {
   if (!desc || !Number.isFinite(qty) || !Number.isFinite(price)) { flash(req, 'err', 'Enter a description, quantity and price.'); return res.redirect(`/quotes/${q.id}#charges`); }
   db.prepare('INSERT INTO charges (quote_id, description, qty, unit_price) VALUES (?, ?, ?, ?)').run(q.id, desc, qty, Pricing.r2(price));
   logEvent(q.id, req.user.name, 'Added charge', `${desc}: ${qty} × ${money(price)}`, clientIp(req));
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#charges`);
 });
 app.post('/quotes/:id/charges/:cid/delete', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   db.prepare('DELETE FROM charges WHERE id = ? AND quote_id = ?').run(Number(req.params.cid), q.id);
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#charges`);
 });
 
 app.post('/quotes/:id/reprice', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   db.prepare('UPDATE quotes SET pricing = ? WHERE id = ?').run(JSON.stringify(pricingConfig(q.price_type)), q.id);
-  saveTotal(q.id);
+  saveTotal(q.id, req);
   logEvent(q.id, req.user.name, 'Repriced with current pricing', null, clientIp(req));
   flash(req, 'ok', `Quote repriced using the current ${typeName(q.price_type)} price list.`);
   res.redirect(`/quotes/${q.id}`);
@@ -951,6 +968,7 @@ require('./lib/labels')(app, ctx);
 require('./lib/backup')(app, ctx);
 require('./lib/importCustomers')(app, ctx);
 require('./lib/twofactorRoutes')(app, ctx);
+require('./lib/estimate')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);
