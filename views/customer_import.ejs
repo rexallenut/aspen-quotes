@@ -1,0 +1,56 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Import customers</h1><a class="btn" href="/customers">← Customers</a></div>
+
+<% if (!preview) { %>
+<div class="twocol">
+  <section class="card">
+    <h2>1. Choose the file</h2>
+    <form method="post" action="/customers/import/preview" enctype="multipart/form-data" class="stack">
+      <input type="file" name="file" accept=".csv,text/csv" required>
+      <div><button class="btn primary">Preview import</button></div>
+    </form>
+    <p class="muted small">Nothing is saved until you check the preview and confirm.</p>
+  </section>
+  <section class="card">
+    <h2>Getting your customers out of Printavo</h2>
+    <ol class="small steps">
+      <li>In Printavo, go to <strong>My Account → Import/Export Data</strong>.</li>
+      <li>Under Export, choose <strong>Customers</strong> and download the file (.csv).</li>
+      <li>Upload that file here.</li>
+    </ol>
+    <p class="small muted">Other spreadsheets work too. Save them as .csv with a header row such as <em>Name, Company, Email, Phone, Address</em>. Printavo's tax-exempt flag and resale number come across; resale numbers go into the customer's notes.</p>
+  </section>
+</div>
+<% } else { %>
+<section class="card">
+  <h2>2. Check the preview: <%= preview.fileName %></h2>
+  <div class="stats">
+    <div class="stat"><div class="n"><%= preview.newCount %></div><div>Will be added</div></div>
+    <div class="stat"><div class="n <%= preview.skipCount ? 'warn' : '' %>"><%= preview.skipCount %></div><div>Will be skipped</div></div>
+  </div>
+  <p class="small muted">Columns matched: <%= preview.matched.map(m => m.header).join(' · ') %></p>
+  <form method="post" action="/customers/import/confirm" class="row">
+    <input type="hidden" name="token" value="<%= preview.token %>">
+    <label class="row">Import them as
+      <select name="price_type"><% PRICE_TYPES.forEach(t => { %><option value="<%= t.id %>"><%= t.name %></option><% }) %></select>
+    </label>
+    <button class="btn primary" <%= preview.newCount ? '' : 'disabled' %>>Import <%= preview.newCount %> customer<%= preview.newCount === 1 ? '' : 's' %></button>
+    <a class="btn" href="/customers/import">Start over</a>
+  </form>
+  <p class="small muted">Everyone in this file gets the same customer type. Change individual customers (Wholesale, BYU) afterward on their customer page.</p>
+</section>
+<table class="list">
+  <thead><tr><th></th><th>Name</th><th>Company</th><th>Email</th><th>Phone</th><th>Tax exempt</th><th>Address</th></tr></thead>
+  <tbody>
+  <% preview.list.slice(0, 300).forEach(c => { %>
+    <tr class="<%= c.status === 'skip' ? 'dim' : '' %>">
+      <td class="small nowrap"><%= c.status === 'new' ? '✓ Add' : 'Skip: ' + c.why %></td>
+      <td><%= c.name %></td><td><%= c.company || '' %></td><td class="small"><%= c.email || '' %></td><td class="small"><%= c.phone || '' %></td>
+      <td><%= c.tax_exempt ? 'Yes' : '' %></td><td class="small pre"><%= c.address || '' %></td>
+    </tr>
+  <% }) %>
+  <% if (preview.list.length > 300) { %><tr><td colspan="7" class="empty">…and <%= preview.list.length - 300 %> more</td></tr><% } %>
+  </tbody>
+</table>
+<% } %>
+<%- include('partials/footer') %>

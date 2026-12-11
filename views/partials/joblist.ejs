@@ -1,0 +1,21 @@
+<%# Compact list of quotes/jobs/invoices. Expects: rows, show (array of extra columns), empty %>
+<% if (!rows.length) { %>
+  <p class="empty small"><%= empty %></p>
+<% } else { %>
+<table class="mini">
+  <% rows.forEach(q => { %>
+  <tr class="clickable" onclick="location='/quotes/<%= q.id %>'">
+    <td class="nowrap"><a href="/quotes/<%= q.id %>">#<%= q.number %></a></td>
+    <td><%= q.customer_company || q.customer_name %><% if (q.title) { %><div class="muted small"><%= q.title %></div><% } %></td>
+    <% if (show.includes('sent')) { %><td class="muted small nowrap"><% if (q.status === 'request') { %>received <%= fmtDate(q.created_at) %><% } else { %>sent <%= fmtDate(q.last_followup_at || q.sent_at).split(',').slice(0,1) %><%= q.last_followup_at ? ' (followed up)' : '' %><% } %></td><% } %>
+    <% if (show.includes('due')) { %><td class="small nowrap <%= q.due_date && q.due_date < today ? 'overdue' : '' %>"><%= q.due_date ? 'due ' + fmtDay(q.due_date) : 'no due date' %></td><% } %>
+    <% if (show.includes('prod')) { %><td class="small nowrap"><%= q.production_date ? fmtDay(q.production_date) : '' %></td><% } %>
+    <% if (show.includes('order')) { %><td class="small nowrap <%= q.order_date < today ? 'overdue' : '' %>">order by <%= fmtDay(q.order_date) %></td><% } %>
+    <% if (show.includes('who')) { %><td class="small muted"><%= q.assignee_name || 'Unassigned' %></td><% } %>
+    <% if (show.includes('status')) { %><td><span class="status j-<%= q.job_status %>"><%= JOB_STATUSES[q.job_status] %></span></td><% } %>
+    <% if (show.includes('balance')) { %><td class="num small <%= q.invoice_due && q.invoice_due < today ? 'overdue' : '' %>"><%= money(q.inv_total - q.paid) %><div class="muted">due <%= fmtDay(q.invoice_due) %></div></td><% } %>
+    <% if (show.includes('total') && can('see_prices')) { %><td class="num"><%= money(q.total) %></td><% } %>
+  </tr>
+  <% }) %>
+</table>
+<% } %>

@@ -1,0 +1,18 @@
+<%- include('partials/header') %>
+<h1>Edit time entry</h1>
+<div class="card" style="max-width:560px">
+  <p><strong><%= entry.user_name %></strong></p>
+  <form method="post" action="/time/<%= entry.id %>" class="stack">
+    <input type="hidden" name="back" value="<%= backTo.replace(/^https?:\/\/[^/]+/, '') %>">
+    <div class="grid2">
+      <label>Clock in <input type="datetime-local" name="clock_in" value="<%= toLocalInput(entry.clock_in) %>" required></label>
+      <label>Clock out <input type="datetime-local" name="clock_out" value="<%= toLocalInput(entry.clock_out) %>"><small class="muted">Leave empty if still on the clock.</small></label>
+    </div>
+    <label>Department
+      <select name="department_id"><option value="">—</option><% departments.forEach(d => { %><option value="<%= d.id %>" <%= entry.department_id === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %></select></label>
+    <label>Note <input name="note" value="<%= entry.note || '' %>"></label>
+    <div class="row"><button class="btn primary">Save</button><a class="btn" href="/time">Cancel</a></div>
+  </form>
+  <form method="post" action="/time/<%= entry.id %>/delete" onsubmit="return confirm('Delete this time entry?')" style="margin-top:16px"><button class="btn small danger">Delete entry</button></form>
+</div>
+<%- include('partials/footer') %>

@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %></title><link rel="stylesheet" href="/static/style.css"></head>
+<body class="public"><main class="narrow"><div class="card center-logo">
+<% if (locals.logoUrl) { %><img class="cardlogo" src="<%= logoUrl %>" alt="<%= shop.name %>"><% } %>
+<% if (typeof notReady !== 'undefined' && notReady) { %>
+  <h1>This quote isn't ready yet</h1><p><%= shop.name %> is still working on it. You'll get a link when it's ready.</p>
+<% } else { %>
+  <h1>Quote not found</h1><p>Check that you used the full link from your email or text.</p>
+<% } %>
+<% if (shop.phone || shop.email) { %><p class="muted">Questions? <%= shop.phone %> <%= shop.email %></p><% } %>
+</div></main></body></html>

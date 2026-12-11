@@ -1,0 +1,186 @@
+<%- include('partials/header') %>
+<h1>Pricing</h1>
+<div class="tabs">
+  <% PRICE_TYPES.forEach(t => { %>
+    <a href="/pricing?type=<%= t.id %>" class="<%= t.id === type ? 'on' : '' %>"><%= t.name %></a>
+  <% }) %>
+</div>
+<p class="muted">You're editing the <strong><%= typeName(type) %></strong> price list. Quotes for <%= typeName(type) %> customers use these numbers. A quote keeps its prices until someone clicks <em>Reprice</em> on it, so changes here won't silently change quotes you've already sent.</p>
+<% if (error) { %><div class="flash err"><%= error %></div><% } %>
+
+<form method="post" action="/pricing/<%= type %>" id="pricingForm">
+  <input type="hidden" name="config" id="configField">
+
+  <section class="card">
+    <h2>Garment markup</h2>
+    <p class="muted">Garment price = supplier cost × multiplier. The row used is the largest "from qty" that the garment's quantity reaches. Enter $0 blank cost on a quote when the customer supplies the garments.</p>
+    <div class="flash warn small">These markup numbers are placeholders. The price sheets don't list garment markup, so enter yours here.</div>
+    <table class="grid" id="markupTable"><thead><tr><th>From qty</th><th>Multiplier</th><th></th></tr></thead><tbody></tbody></table>
+    <button type="button" class="btn small" id="addTier">+ Add tier</button>
+  </section>
+
+  <section class="card">
+    <h2>Sizes and upcharges</h2>
+    <label>Sizes, in order, separated by commas
+      <input id="sizesInput" class="wide">
+    </label>
+    <p class="muted">Extra $ per piece for each size (leave blank for none):</p>
+    <div id="upcharges" class="upcharges"></div>
+  </section>
+
+  <section class="card">
+    <h2>Decoration methods</h2>
+    <p class="muted">Price per piece for one design. Laid out like your price sheets: rows are colors, stitch counts or sizes; columns are quantity ranges. Click a method to open it.</p>
+    <div id="methods"></div>
+    <button type="button" class="btn small" id="addMethod">+ Add decoration method</button>
+  </section>
+
+  <div class="savebar"><button class="btn primary">Save <%= typeName(type) %> pricing</button></div>
+</form>
+
+<section class="card" style="margin-top:16px">
+  <h2>Shortcuts</h2>
+  <div class="row">
+    <form method="post" action="/pricing/<%= type %>/copy" class="row" onsubmit="return confirm('Replace <%= typeName(type) %> pricing with a copy of the other list?')">
+      <label class="row">Copy everything from
+        <select name="from"><% PRICE_TYPES.filter(t => t.id !== type).forEach(t => { %><option value="<%= t.id %>"><%= t.name %></option><% }) %></select>
+      </label>
+      <button class="btn small">Copy</button>
+    </form>
+    <form method="post" action="/pricing/<%= type %>/reset" onsubmit="return confirm('Reset <%= typeName(type) %> pricing to the 2026 price sheet? Any edits you made here will be lost.')">
+      <button class="btn small danger">Reset to the 2026 price sheet</button>
+    </form>
+  </div>
+</section>
+
+<script>
+const config = <%- safeJson(config) %>;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const list = s => String(s).split(',').map(x => x.trim()).filter(Boolean);
+
+function renderMarkup() {
+  $('#markupTable tbody').innerHTML = config.markupTiers.map((t, i) => `
+    <tr><td><input type="number" min="0" step="1" value="${esc(t.minQty)}" data-k="minQty" data-i="${i}"></td>
+        <td><input type="number" min="0" step="0.01" value="${esc(t.multiplier)}" data-k="multiplier" data-i="${i}"></td>
+        <td><button type="button" class="btn small" data-del="${i}">Remove</button></td></tr>`).join('');
+}
+$('#markupTable').addEventListener('input', e => { const d = e.target.dataset; if (d.k) config.markupTiers[d.i][d.k] = e.target.value; });
+$('#markupTable').addEventListener('click', e => { if (e.target.dataset.del !== undefined) { config.markupTiers.splice(+e.target.dataset.del, 1); renderMarkup(); } });
+$('#addTier').onclick = () => { config.markupTiers.push({ minQty: '', multiplier: '' }); renderMarkup(); };
+
+function renderSizes() {
+  $('#sizesInput').value = config.sizes.join(', ');
+  config.sizeUpcharges = config.sizeUpcharges || {};
+  $('#upcharges').innerHTML = config.sizes.map(s => `
+    <label>${esc(s)} <input type="number" min="0" step="0.01" value="${esc(config.sizeUpcharges[s] ?? '')}" data-size="${esc(s)}"></label>`).join('');
+}
+$('#sizesInput').addEventListener('change', e => { config.sizes = list(e.target.value); renderSizes(); });
+$('#upcharges').addEventListener('input', e => { if (e.target.dataset.size) config.sizeUpcharges[e.target.dataset.size] = e.target.value; });
+
+function resizeGrid(m) {
+  const rows = m.qtyBreaks.length, cols = m.levels.length;
+  m.prices = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => (m.prices[r] || [])[c] ?? ''));
+  m.setup = m.setup || { mode: 'none', label: 'Setup', waiveOverQty: null };
+  if (m.setup.mode === 'perLevel') m.setup.fees = Array.from({ length: cols }, (_, c) => (m.setup.fees || [])[c] ?? 0);
+  m.adders = m.adders || [];
+}
+function setupHtml(m) {
+  const s = m.setup;
+  return `<div class="setupbox row">
+    <label>Setup fee type
+      <select data-sf="mode">
+        <option value="none" ${s.mode === 'none' ? 'selected' : ''}>No setup fee</option>
+        <option value="perScreen" ${s.mode === 'perScreen' ? 'selected' : ''}>Per screen (screens × fee)</option>
+        <option value="perLevel" ${s.mode === 'perLevel' ? 'selected' : ''}>Flat fee by ${esc(m.levelLabel.toLowerCase())} (last column of the table)</option>
+      </select></label>
+    ${s.mode !== 'none' ? `<label>Fee name <input data-sf="label" value="${esc(s.label)}"></label>` : ''}
+    ${s.mode === 'perScreen' ? `<label>Fee per screen ($) <input type="number" step="0.01" min="0" data-sf="fee" value="${esc(s.fee ?? '')}"></label>` : ''}
+    ${s.mode !== 'none' ? `<label>Free when one design is on more than <input type="number" min="0" step="1" data-sf="waiveOverQty" value="${esc(s.waiveOverQty ?? '')}" placeholder="never"> pieces</label>` : ''}
+  </div>`;
+}
+function addersHtml(m) {
+  return `<div class="label" style="margin-top:12px">Upcharges (checkboxes on each design)</div>
+    <table class="grid adders"><thead><tr><th>Name</th><th>+ %</th><th>+ $ each</th><th>At qty</th><th>+ $ each at that qty</th><th></th></tr></thead><tbody>
+    ${m.adders.map((a, ai) => `<tr>
+      <td><input class="wide" data-ad="name" data-ai="${ai}" value="${esc(a.name)}"></td>
+      <td><input type="number" step="0.01" min="0" data-ad="percent" data-ai="${ai}" value="${esc(a.percent ?? '')}"></td>
+      <td><input type="number" step="0.01" min="0" data-ad="each" data-ai="${ai}" value="${esc(a.each ?? '')}"></td>
+      <td><input type="number" step="1" min="0" data-ad="overQty" data-ai="${ai}" value="${esc(a.overQty ?? '')}"></td>
+      <td><input type="number" step="0.01" min="0" data-ad="eachOver" data-ai="${ai}" value="${esc(a.eachOver ?? '')}"></td>
+      <td><button type="button" class="btn small" data-deladder="${ai}">Remove</button></td></tr>`).join('')}
+    </tbody></table>
+    <button type="button" class="btn small" data-addadder="1">+ Add upcharge</button>`;
+}
+function renderMethods() {
+  $('#methods').innerHTML = config.methods.map((m, mi) => {
+    resizeGrid(m);
+    const perLevel = m.setup.mode === 'perLevel';
+    return `<details class="method" data-mi="${mi}" ${openMethods.has(mi) ? 'open' : ''}>
+      <summary><strong>${esc(m.name)}</strong> <span class="muted small">${m.levels.length} ${esc(m.levelLabel.toLowerCase())} options × ${m.qtyBreaks.length} quantity breaks</span></summary>
+      <div class="grid4">
+        <label>Name <input value="${esc(m.name)}" data-f="name"></label>
+        <label>Row label <input value="${esc(m.levelLabel)}" data-f="levelLabel"></label>
+        <label>Rows (comma separated) <input value="${esc(m.levels.join(', '))}" data-f="levels"></label>
+        <label>Quantity breaks, the low end of each range <input value="${esc(m.qtyBreaks.join(', '))}" data-f="qtyBreaks"></label>
+      </div>
+      <div class="scroll"><table class="grid">
+        <thead><tr><th>${esc(m.levelLabel)} \\ Qty</th>${m.qtyBreaks.map((q, i) => `<th>${esc(q)}${i < m.qtyBreaks.length - 1 ? '–' + (Number(m.qtyBreaks[i + 1]) - 1) : '+'}</th>`).join('')}${perLevel ? `<th class="setupcol">${esc(m.setup.label)}</th>` : ''}</tr></thead>
+        <tbody>${m.levels.map((l, c) => `<tr><th>${esc(l)}</th>${m.qtyBreaks.map((_, r) =>
+          `<td><input type="number" min="0" step="0.01" value="${esc(m.prices[r][c])}" data-r="${r}" data-c="${c}"></td>`).join('')}
+          ${perLevel ? `<td class="setupcol"><input type="number" min="0" step="0.01" value="${esc(m.setup.fees[c])}" data-s="${c}"></td>` : ''}</tr>`).join('')}
+        </tbody></table></div>
+      ${setupHtml(m)}
+      ${addersHtml(m)}
+      <div style="margin-top:12px"><button type="button" class="btn small danger" data-delmethod="${mi}">Remove ${esc(m.name || 'method')}</button></div>
+    </details>`;
+  }).join('');
+}
+const openMethods = new Set();
+$('#methods').addEventListener('toggle', e => {
+  const box = e.target.closest('.method'); if (!box) return;
+  box.open ? openMethods.add(+box.dataset.mi) : openMethods.delete(+box.dataset.mi);
+}, true);
+$('#methods').addEventListener('input', e => {
+  const box = e.target.closest('.method'); if (!box) return;
+  const m = config.methods[+box.dataset.mi], d = e.target.dataset;
+  if (d.r !== undefined) m.prices[+d.r][+d.c] = e.target.value;
+  else if (d.s !== undefined) m.setup.fees[+d.s] = e.target.value;
+  else if (d.f === 'name' || d.f === 'levelLabel') m[d.f] = e.target.value;
+  else if (d.sf === 'label' || d.sf === 'fee' || d.sf === 'waiveOverQty') m.setup[d.sf] = e.target.value === '' && d.sf === 'waiveOverQty' ? null : e.target.value;
+  else if (d.ad) { const v = e.target.value; m.adders[+d.ai][d.ad] = d.ad === 'name' ? v : (v === '' ? undefined : v); }
+});
+$('#methods').addEventListener('change', e => {
+  const box = e.target.closest('.method'); if (!box) return;
+  const m = config.methods[+box.dataset.mi], d = e.target.dataset;
+  if (d.f === 'levels') { m.levels = list(e.target.value); renderMethods(); }
+  if (d.f === 'qtyBreaks') {
+    const old = m.qtyBreaks.map(String), next = list(e.target.value);
+    const byQty = Object.fromEntries(old.map((q, i) => [q, m.prices[i]]));
+    m.qtyBreaks = next; m.prices = next.map(q => byQty[q] || []);
+    renderMethods();
+  }
+  if (d.sf === 'mode') { m.setup.mode = e.target.value; if (m.setup.mode === 'perLevel' && !m.setup.fees) m.setup.fees = []; renderMethods(); }
+});
+$('#methods').addEventListener('click', e => {
+  const box = e.target.closest('.method'); if (!box) return;
+  const mi = +box.dataset.mi, m = config.methods[mi];
+  if (e.target.dataset.delmethod !== undefined && confirm('Remove this decoration method?')) { config.methods.splice(mi, 1); openMethods.clear(); renderMethods(); }
+  if (e.target.dataset.addadder) { m.adders.push({ id: 'adder-' + Date.now(), name: '' }); renderMethods(); }
+  if (e.target.dataset.deladder !== undefined) { m.adders.splice(+e.target.dataset.deladder, 1); renderMethods(); }
+});
+$('#addMethod').onclick = () => {
+  config.methods.push({ name: 'New method', levelLabel: 'Size', levels: ['Standard'], qtyBreaks: [1, 12, 24], prices: [], setup: { mode: 'none', label: 'Setup', waiveOverQty: null }, adders: [] });
+  openMethods.add(config.methods.length - 1);
+  renderMethods();
+};
+
+document.getElementById('pricingForm').addEventListener('submit', () => {
+  document.activeElement && document.activeElement.blur();
+  config.sizes = list($('#sizesInput').value);
+  $('#configField').value = JSON.stringify(config);
+});
+
+renderMarkup(); renderSizes(); renderMethods();
+</script>
+<%- include('partials/footer') %>

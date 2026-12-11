@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Box label #<%= q.number %></title>
+<style>
+  @page { size: 4in 6in; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
+  body.screen { background: #e5e7eb; }
+
+  /* ----- on-screen controls (never printed) ----- */
+  .controls { max-width: 720px; margin: 20px auto 10px; background: #fff; border-radius: 10px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.1); font-size: 14px; }
+  .controls h1 { font-size: 18px; margin: 0 0 10px; }
+  .controls form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .controls input[type=number] { width: 70px; padding: 6px 8px; font-size: 15px; }
+  .controls button, .controls a.btn { font: inherit; font-weight: 700; padding: 9px 16px; border-radius: 6px; border: 1px solid #1f5fbf; background: #1f5fbf; color: #fff; cursor: pointer; text-decoration: none; }
+  .controls a.btn.secondary, .controls button.secondary { background: #fff; color: #1f5fbf; }
+  .controls .tip { color: #555; font-size: 12.5px; margin-top: 10px; line-height: 1.5; }
+  .sheets { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; padding: 10px 0 40px; }
+
+  /* ----- the 4x6 label ----- */
+  .label { width: 4in; height: 6in; background: #fff; padding: 0.22in 0.24in; display: flex; flex-direction: column; overflow: hidden; }
+  body.screen .label { box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+  .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #000; padding-bottom: 0.06in; }
+  .top img { max-height: 0.42in; max-width: 1.9in; object-fit: contain; }
+  .top .shop { font-weight: 700; font-size: 13pt; }
+  .top .kind { font-size: 9pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .jobno { font-size: 66pt; font-weight: 900; line-height: 1; margin: 0.08in 0 0; letter-spacing: -1px; }
+  .jobno small { font-size: 20pt; font-weight: 700; margin-right: 4px; vertical-align: 0.45in; }
+  .cust { font-size: 19pt; font-weight: 700; line-height: 1.15; margin-top: 0.02in; overflow-wrap: anywhere; max-height: 0.95in; overflow: hidden; }
+  .contact { font-size: 12pt; margin-top: 2px; }
+  .title { font-size: 11pt; margin-top: 4px; color: #222; max-height: 0.4in; overflow: hidden; }
+  .facts { display: flex; gap: 0.12in; margin-top: 0.08in; font-size: 10.5pt; }
+  .facts div { border: 1.5px solid #000; border-radius: 4px; padding: 3px 6px; }
+  .facts b { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .05em; }
+  .items { margin-top: 0.08in; font-size: 9.5pt; line-height: 1.3; flex: 1; overflow: hidden; }
+  .items div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .box { border: 3px solid #000; border-radius: 6px; padding: 0.08in 0.12in 0.1in; display: flex; align-items: flex-end; justify-content: center; gap: 0.12in; font-size: 22pt; font-weight: 900; margin-top: 0.06in; }
+  .box .blank { display: inline-block; min-width: 0.95in; border-bottom: 3px solid #000; text-align: center; font-size: 30pt; line-height: 1; height: 0.5in; }
+  @media print {
+    .controls { display: none !important; }
+    body.screen { background: #fff; }
+    .sheets { display: block; padding: 0; }
+    .label { box-shadow: none !important; page-break-after: always; break-after: page; }
+    .label:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body class="screen">
+<div class="controls">
+  <h1>Box label · Job #<%= q.number %></h1>
+  <form method="get" action="/quotes/<%= q.id %>/label">
+    <label>How many labels <input type="number" name="copies" min="1" max="50" value="<%= copies %>"></label>
+    <label><input type="checkbox" name="numbered" value="1" <%= numbered ? 'checked' : '' %>> Fill in box numbers for me (1 of <%= copies %>, 2 of <%= copies %>…)</label>
+    <button type="submit" class="secondary">Update</button>
+    <button type="button" onclick="logPrint(); window.print()">🖨 Print</button>
+    <a class="btn secondary" href="/quotes/<%= q.id %>">Back to job</a>
+  </form>
+  <div class="tip">
+    <strong>Printing on your Dymo:</strong> in the print window, choose your Dymo LabelWriter, set paper size to <strong>4 × 6 in</strong> (the shipping label, e.g. 1744907), margins <strong>None</strong>, and scale <strong>100%</strong>. Turn off "Headers and footers." Your browser remembers these after the first time.
+  </div>
+</div>
+
+<div class="sheets">
+<% for (let i = 1; i <= copies; i++) { %>
+  <div class="label">
+    <div class="top">
+      <% if (locals.logoUrl) { %><img src="<%= logoUrl %>" alt=""><% } else { %><span class="shop"><%= shop.name %></span><% } %>
+      <span class="kind">Incoming blanks</span>
+    </div>
+    <div class="jobno"><small>JOB</small>#<%= q.number %></div>
+    <div class="cust"><%= customer.company || customer.name %></div>
+    <% if (customer.company) { %><div class="contact"><%= customer.name %></div><% } %>
+    <% if (q.title) { %><div class="title"><%= q.title %></div><% } %>
+    <div class="facts">
+      <% if (q.due_date) { %><div><b>Due</b><%= new Date(q.due_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %></div><% } %>
+      <% if (q.production_date) { %><div><b>Production</b><%= new Date(q.production_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %></div><% } %>
+      <% if (calendars.length) { %><div><b>Dept</b><%= calendars.join(' / ') %></div><% } %>
+      <div><b>Pieces</b><%= totalPieces %></div>
+    </div>
+    <div class="items">
+      <% lines.slice(0, 5).forEach(l => { %><div><strong><%= l.qty %></strong> · <%= l.what %><%= l.supplier ? ' (' + l.supplier + ')' : '' %></div><% }) %>
+      <% if (lines.length > 5) { %><div>+ <%= lines.length - 5 %> more item<%= lines.length - 5 === 1 ? '' : 's' %></div><% } %>
+    </div>
+    <div class="box">BOX <span class="blank"><%= numbered ? i : '' %></span> OF <span class="blank"><%= numbered ? copies : '' %></span></div>
+  </div>
+<% } %>
+</div>
+<script>
+  function logPrint() { try { fetch(location.pathname + '?print=1&copies=<%= copies %>', { credentials: 'same-origin' }); } catch (e) {} }
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Shop settings</h1><a class="btn" href="/settings/email">✉️ Email settings</a></div>
+<div class="card" style="max-width:640px">
+  <form method="post" action="/settings" class="stack" enctype="multipart/form-data">
+    <div class="logo-setting">
+      <div class="logo-preview"><% if (locals.logoUrl) { %><img src="<%= logoUrl %>" alt="Logo"><% } else { %><span class="muted small">No logo</span><% } %></div>
+      <div class="stack" style="flex:1">
+        <label>Logo (shown on quotes, the customer page, and sign-in)
+          <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif">
+          <small class="muted">PNG with a transparent background looks best. Square or wide logos both work. Max 5 MB.</small></label>
+        <div class="row small">
+          <label class="check"><input type="radio" name="logo_action" value="keep" checked> Keep current</label>
+          <% if (locals.logoUrl) { %><label class="check"><input type="radio" name="logo_action" value="none"> Remove logo</label><% } %>
+        </div>
+      </div>
+    </div>
+    <label>Shop name <input name="name" value="<%= shop.name %>" required></label>
+    <div class="grid2">
+      <label>Email shown to customers <input type="email" name="email" value="<%= shop.email %>"></label>
+      <label>Phone shown to customers <input name="phone" value="<%= shop.phone %>"></label>
+    </div>
+    <label>Address <textarea name="address" rows="2"><%= shop.address %></textarea></label>
+    <label>Default sales tax rate (%) <input type="number" step="0.001" min="0" name="defaultTaxRate" value="<%= shop.defaultTaxRate %>">
+      <small class="muted">Used for new quotes. You can change the rate on each quote (for example, for a delivery address in another city). Tax-exempt customers are always 0%.</small></label>
+    <div class="grid2">
+      <label>Follow up on unanswered quotes after (days) <input type="number" min="1" step="1" name="followUpDays" value="<%= shop.followUpDays || 5 %>"></label>
+      <label>Invoices are due (days after invoicing) <input type="number" min="0" step="1" name="invoiceTermsDays" value="<%= shop.invoiceTermsDays || 0 %>">
+        <small class="muted">0 = due on receipt</small></label>
+    </div>
+    <label>Terms shown at the bottom of every quote <textarea name="terms" rows="4" placeholder="e.g. 50% deposit to start production. Turnaround 10 business days after art approval."><%= shop.terms %></textarea></label>
+    <button class="btn primary">Save settings</button>
+  </form>
+</div>
+<%- include('partials/footer') %>

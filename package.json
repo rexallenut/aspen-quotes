@@ -1,0 +1,25 @@
+{
+  "name": "shop-quote-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype quoting, mockup approval and invoicing app for a print shop",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "demo-data": "node --disable-warning=ExperimentalWarning seed.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "ejs": "^7.0.2",
+    "express": "^4.22.3",
+    "express-session": "^1.19.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.6",
+    "qrcode": "^1.5.4",
+    "yazl": "^3.3.1"
+  }
+}

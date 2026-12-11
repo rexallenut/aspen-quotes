@@ -1,0 +1,151 @@
+# Shop Quote App (prototype)
+
+Quoting, mockup approval, and customer approval for Anderson Embroidery.
+Runs on your own computer for now. Nothing is on the internet yet.
+
+## Run it on your computer
+
+1. Install **Node.js 22 or newer** from https://nodejs.org (choose the "LTS" version).
+2. Unzip this folder somewhere, e.g. `Documents/quote-app`.
+3. Open a terminal in that folder:
+   - **Mac:** right-click the folder in Finder → *New Terminal at Folder*
+   - **Windows:** open the folder, click the address bar, type `cmd`, press Enter
+4. First time only: `npm install`
+5. Start it: `npm start`
+6. Open **http://localhost:3000** in your browser. The first visit asks you to create the owner account.
+7. Add your logo under **Settings**. It shows on quotes, the customer page, and the sign-in screen.
+8. Optional sample customers and quotes: open a second terminal in the folder and run `npm run demo-data`.
+
+Stop the app with **Ctrl+C** in the terminal window.
+
+## What's in this version
+
+- **Employee logins.** Owner and Staff roles. Owners can also edit pricing, settings, and the team.
+- **Customers.** Each customer is Retail, Wholesale, or BYU, which decides their price list. You can mark them tax exempt.
+- **Price lists.** Each type has its own list, loaded from the 2026 price sheets: screen print, silicone, specialty ink, embroidery, DTF, vinyl and screen-print heat transfers, laser, and patches. Edit them under **Pricing**.
+- **Quotes:**
+  1. **Designs:** each piece of artwork at one location with one method. Screens and digitizing are charged once per design.
+  2. **Garments:** style, color, blank cost, sizes, and which designs go on each garment.
+  3. **Other charges:** art time, rush, packaging, names and numbers, and so on.
+- **Setup rules.**
+  - Screen fees are free when one design runs on more than 200 pieces (Retail) or more than 100 pieces (Wholesale and BYU), counted across all garments.
+  - Digitizing can be skipped for a repeat design or a customer-provided file.
+- **Customer link.** The customer can view the quote, approve each mockup or ask for changes, and approve the quote. It records who approved and when.
+- **Locked prices.** A quote keeps the prices it was built with. If you change a price list, use *Reprice* to update a quote to the new prices.
+
+## Version 2: jobs, invoices, time clock, expenses, reports
+
+- **Stages.** Every record moves Quote → Job → Invoice and keeps its number (#1001 is Quote #1001, then Job #1001, then Invoice #1001).
+- **Dashboard.** Your home page. It shows quotes needing a follow-up, approved quotes waiting to become jobs, unscheduled jobs, blanks to order, today's production, jobs due soon, jobs ready to invoice, unpaid invoices, and your assigned jobs.
+- **Follow-ups.** Quotes → *Needs follow-up* lists sent quotes with no answer after 5 days (change the number under Admin → Settings). *Log follow-up* takes a quote off the list for another 5 days.
+- **Jobs.** Open an approved quote and click *Convert to job*. If the customer approved by phone, use *Convert it anyway* and type who approved it. Set the order-blanks date, production date, due date, department and assignee; the assignee gets a notification. Change status as the job moves: New → Blanks ordered → Blanks received → In production → Complete.
+- **Calendar.** Shows blank orders, production and due dates by month. Filter by department or person, and schedule unscheduled jobs from the side panel.
+- **Invoices.** On a completed job, click *Create invoice*. The amounts are locked for reporting. Record deposits and payments (card, check, cash…), and an invoice is marked *Paid* when the balance reaches $0. The customer link shows the invoice and balance.
+- **Notifications (bell icon).** Sent when a quote is approved, changes are requested, a mockup gets a response, a job is assigned to you, or (owners) a job is complete.
+- **Time clock.** *Clock in* / *Clock out* is in the top bar. Owners can fix missed punches under Time. Set each employee's department and optional hourly rate under Admin → Team.
+- **Expenses.** Anyone can enter expenses, with an optional receipt photo, job and department. Owners see all expenses; staff see their own.
+- **Reports (owners).** Sales, sales tax, time & labor, expenses, and job profit, for any date range. Use *Print* or *Download CSV* to open them in Excel.
+
+Updating from version 1: stop the app, replace the files (keep your `data` and `uploads` folders), and start it again. Your existing quotes carry over.
+
+## Version 3: positions, permissions, and department calendars
+
+- **Positions.** Every employee has a position: Production, Graphic Design, Sales, Dept Manager, Manager, or Owner. Set it under Admin → Team.
+- **Permissions.** Owners decide what each position can see and do under Admin → Positions & permissions. The starting setup:
+  - Production sees jobs as **work orders** (sizes, designs, mockups, dates, no prices) and can't change anything.
+  - Graphic Design, Sales, Dept Manager, Manager and Owner can make changes.
+  - Sales and up handle invoices and payments.
+  - Dept Managers see reports for their own department only.
+  - Managers and Owners see all reports, pricing, team, and settings.
+  - Only Owners and Managers can add employees, and only an Owner can create another Owner or change permissions.
+- **Calendars.** Calendar has tabs: All jobs, Embroidery, Screen Print, Heat Press.
+  - When a quote becomes a job, it's put on a calendar automatically from its designs (embroidery → Embroidery; screen print/silicone → Screen Print; DTF/vinyl/transfers → Heat Press). A job with two kinds of decoration goes on both.
+  - Change a job's calendars with the checkboxes on the job. The dashboard warns about any job that isn't on a calendar.
+  - People in a production department open to their own calendar and job list first.
+  - Add or rename calendars under Admin → Team & departments (the "Calendar" box), and change which decoration goes where in the table below it.
+
+## Version 4: online quote request form
+
+- **Quotes → "Request form: link & embed"** gives you:
+  - A **link** to share anywhere: Facebook, Messenger, forums, texts, email signatures. Facebook shows your logo in the preview.
+  - An **embed code** to paste into a "Custom HTML" / "Embed" block on your website.
+- **When a customer submits a request:**
+  - It becomes a quote marked **New request**, with their contact details filled in and their artwork attached.
+  - It's matched to an existing customer by email or phone, or a new Retail customer is created.
+  - Staff who can edit quotes get a notification, and the request shows at the top of the dashboard.
+- **Spam protection:** a hidden trap field, a minimum time on the page, and a limit of 5 requests per hour per connection.
+- **These links only work for customers once the app is online.**
+
+## Version 5: promo products
+
+- On any quote, **"+ Add a promo product"** adds a flat-price item with no sizes and no decoration pricing (pens, koozies, mugs, drinkware, and so on). Enter:
+  - Supplier, item #, description, color, and imprint notes
+  - Quantity, price each, and an optional one-time setup fee
+  - Optionally your cost. It's staff-only and shows your margin, and the Markup % box fills in the price from it.
+- Promo products can be mixed with apparel on the same quote. They don't affect design piece counts or screen-fee waivers.
+- Jobs with promo products go on the **Promo** calendar automatically. If you'd already added a department whose name starts with "Promo", that one is used.
+- **Fix:** the screen-print "Non-standard location" upcharge on Retail (+$0.75) and BYU (+$0.50) was being added as $0. It's now charged correctly.
+
+## Version 6: email and texting
+
+- **Send to customer** panel on every quote and invoice:
+  - **Email** sends a branded email from your Google Workspace address, with your logo, the total, and a "View & approve" button. It shows up in that account's Sent folder, and replies go to your inbox. Emailing a draft or request also marks it as sent.
+  - **Text it (Podium)** gives you a ready-to-paste message with the link. Paste it into Podium, then click "Mark as texted." (Sending directly through Podium can be added once Podium approves API access.)
+  - **Copy link only.**
+- **Set up:** go to Admin → Settings → **Email settings**. Enter your Workspace address and a Google **app password**; the steps are on that page. Then click "Send test email."
+- **The app's web address** (also on that page) is what links in emails and texts use. Leave it blank until the app is online.
+- This version adds a new component, so run `npm install` when updating.
+
+## Box labels (4x6 Dymo)
+
+- On any job, click **🏷 Print box label**. It's also on the work order and next to each job on the Jobs list.
+- Each label shows the job number in large print, the customer, the job title, due and production dates, the department, total pieces, what's coming in (style, color, supplier), and a large **BOX ___ OF ___** area to write in.
+- Choose how many labels to print. You can also check "Fill in box numbers for me" to print 1 of 6, 2 of 6, and so on.
+- **The first time you print**, pick your Dymo printer, set paper size to **4 × 6 in**, margins **None**, scale **100%**, and turn off headers and footers. The browser remembers these settings.
+
+## Your data
+
+Everything is stored in the `data` folder (`app.db`), and uploaded mockups are in `uploads`.
+To back up, copy both folders. To start over, stop the app and delete both.
+
+## Putting it online (Render)
+
+The app runs on Render (render.com) and updates itself from GitHub. Expect to pay about $7–9 a month: the Starter web service plus a 5 GB disk.
+
+**One-time setup**
+1. Create a free GitHub account, make a **private** repository called `aspen-quotes`, and upload this folder to it. Leave out `node_modules`, `data` and `uploads`; the `.gitignore` file already skips them.
+2. Create a Render account and sign in with GitHub. Choose **New + → Blueprint**, then pick the `aspen-quotes` repository. Render reads `render.yaml` and sets up the web service, disk and settings. Approve the plan.
+3. When the deploy finishes, open the `…onrender.com` address Render shows you and create the Owner account. The first-run page asks for a **setup code**. Find it in Render under your service → **Environment** → `SETUP_TOKEN` (click the eye icon). Strangers can't claim the shop without that code.
+4. **Your own address:** in Render, go to the service, then **Settings → Custom Domains → Add**, and enter `app.aspenbrandworks.com`. Then in GoDaddy, go to **My Products → Domains → DNS** and add a **CNAME** record: Name `app`, Value the `…onrender.com` address Render gives you. Render adds the HTTPS certificate on its own, usually within an hour.
+5. In the app, open **Admin → Email** and set the public web address to `https://app.aspenbrandworks.com`, so links in emails and the request form point to the right place.
+
+**Updating:** replace the changed files in the GitHub repository. Render redeploys within a few minutes. The site goes down for about 30 seconds while it restarts, and your data on the disk is kept.
+
+**Backups:** the app makes a backup every night and keeps the last 7 on the Render disk. Render also takes its own daily disk snapshot. Once a week, go to **Admin → Backups → Download a fresh backup** and save it somewhere off Render, such as Google Drive.
+
+## Importing customers from Printavo
+
+In Printavo, go to **My Account → Import/Export Data → Export → Customers**. In this app, go to **Customers → Import from Printavo / spreadsheet**, upload the file, check the preview, choose the customer type, and import. Customers whose email or phone already exists are skipped, so running the same file twice is safe.
+
+## Security notes (version 7)
+
+- Email settings (and the Google app password) are owner-only. If the email address or mail server changes, the app password must be typed again.
+- A wrong password 5 times locks that account for 15 minutes, but only from that internet connection.
+- The online request form allows 3 files of 10 MB each, 5 requests per hour per connection and 40 a day overall. It stops taking files if the disk gets low.
+- Once a customer approves a mockup, they can't change that answer from their link. Ask them to call, or upload a new version.
+- Run `npm test` before every update to check pricing rules and permissions.
+
+## 2-step sign-in (version 8)
+
+Admin → **Sign-in security** (owner only).
+1. While at the shop, click **Add this connection**. Sign-ins from the shop's internet connection need only a password.
+2. Check **Require a code when signing in away from the shop**. Then choose whether a device that passed the check is remembered for 30 days, or asked every time.
+3. Everyone else gets a 6-digit code after their password. The code comes from an **authenticator app** they set up under My account (recommended), or by **email** to their sign-in address.
+4. Someone who signs in at the shop and then takes the device home is asked for a code at that point.
+5. Lost or new phone: Team → **Reset 2-step** next to their name.
+
+Text-message codes will be added once Podium or Twilio texting is connected.
+
+## Coming next
+
+Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

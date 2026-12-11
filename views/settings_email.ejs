@@ -1,0 +1,44 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Email settings</h1><a class="btn" href="/settings">← Shop settings</a></div>
+<div class="twocol">
+<section class="card">
+  <h2>Send from your Google Workspace account</h2>
+  <form method="post" action="/settings/email" class="stack" autocomplete="off">
+    <label>Send from (your Google Workspace email) <input type="email" name="address" value="<%= e.address %>" placeholder="quotes@aspenbrandworks.com"></label>
+    <label>Google app password
+      <input type="password" name="appPassword" value="<%= e.appPassword %>" placeholder="16 letters from Google" autocomplete="new-password">
+      <small class="muted"><%= hasPassword ? 'Saved. Leave it as is to keep it, or paste a new one.' : 'Not set yet. See the steps on the right.' %> This is not your normal Google password.</small></label>
+    <% if (hasPassword) { %><label class="check small"><input type="checkbox" name="clearPassword" value="1"> Remove the saved app password</label><% } %>
+    <label>Name customers see <input name="fromName" value="<%= e.fromName %>" placeholder="<%= shop.name %>"></label>
+    <label>Send a copy of every email to (optional) <input type="email" name="bcc" value="<%= e.bcc %>" placeholder="office@aspenbrandworks.com"></label>
+    <label>The app's web address
+      <input name="publicUrl" value="<%= e.publicUrl %>" placeholder="https://app.aspenbrandworks.com">
+      <small class="muted">Used for the links in emails and texts. Leave it blank until the app is online. Right now links use <strong><%= base %></strong><%= local ? ", which only works on this computer" : '' %>.</small></label>
+    <details class="small"><summary>Advanced</summary>
+      <div class="grid2" style="margin-top:8px">
+        <label>Mail server <input name="host" value="<%= e.host %>"></label>
+        <label>Port <input type="number" name="port" value="<%= e.port %>"></label>
+      </div>
+    </details>
+    <div><button class="btn primary">Save</button></div>
+  </form>
+  <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+  <form method="post" action="/settings/email/test" class="row">
+    <input type="email" name="to" placeholder="Send a test to…" value="<%= e.address %>" style="flex:1">
+    <button class="btn">Send test email</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Getting a Google app password (about 5 minutes)</h2>
+  <ol class="small steps">
+    <li>Sign in to the Google account you'll send from (for example quotes@ or your own address).</li>
+    <li>Turn on <strong>2-Step Verification</strong> if it isn't on: <em>myaccount.google.com → Security</em>. App passwords only appear once it's on.</li>
+    <li>Go to <strong>myaccount.google.com/apppasswords</strong>, type a name like "Quote app", and click <strong>Create</strong>.</li>
+    <li>Copy the 16-letter password Google shows and paste it on the left. Spaces don't matter.</li>
+    <li>Click <strong>Save</strong>, then <strong>Send test email</strong>.</li>
+  </ol>
+  <p class="small muted">If the App passwords page says the setting isn't available, your Google Workspace admin needs to allow 2-Step Verification for your account (Admin console → Security → 2-Step Verification).</p>
+  <p class="small muted">Workspace accounts can send up to about 2,000 emails a day this way. Emails sent this way show up in that account's Gmail <strong>Sent</strong> folder, and customer replies come back to your inbox.</p>
+</section>
+</div>
+<%- include('partials/footer') %>

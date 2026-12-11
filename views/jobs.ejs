@@ -1,0 +1,53 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <h1>Jobs</h1>
+  <div class="row"><a class="btn" href="/calendar">Calendar view</a></div>
+</div>
+<div class="tabs">
+  <a href="/jobs" class="<%= !f.status && !f.who && f.sched !== 'no' ? 'on' : '' %>">All open</a>
+  <% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %>
+    <a href="/jobs?status=<%= k %>" class="<%= f.status === k ? 'on' : '' %>"><%= v %> <span class="count"><%= counts[k] || 0 %></span></a>
+  <% }) %>
+</div>
+<form class="row filters" method="get">
+  <% if (f.status) { %><input type="hidden" name="status" value="<%= f.status %>"><% } %>
+  <select name="who" onchange="this.form.submit()">
+    <option value="">Anyone</option>
+    <option value="me" <%= f.who === user.id ? 'selected' : '' %>>Assigned to me</option>
+    <% users.forEach(u => { %><option value="<%= u.id %>" <%= f.who === u.id && u.id !== user.id ? 'selected' : '' %>><%= u.name %></option><% }) %>
+  </select>
+  <select name="dept" onchange="this.form.submit()">
+    <option value="0">All calendars</option>
+    <% departments.forEach(d => { %><option value="<%= d.id %>" <%= f.dept === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %>
+    <option value="-1" <%= f.dept === -1 ? 'selected' : '' %>>⚠ Not on a calendar</option>
+  </select>
+  <label class="check"><input type="checkbox" name="sched" value="no" <%= f.sched === 'no' ? 'checked' : '' %> onchange="this.form.submit()"> Not scheduled only</label>
+</form>
+<table class="list">
+  <thead><tr><th>#</th><th>Customer</th><th>Order blanks</th><th>Production</th><th>Due</th><th>Calendar</th><th>Assigned</th><th>Status</th><% if (can('see_prices')) { %><th class="num">Total</th><% } %></tr></thead>
+  <tbody>
+  <% jobs.forEach(j => { %>
+    <tr>
+      <td class="nowrap"><a href="/quotes/<%= j.id %>">#<%= j.number %></a> <a class="labellink" href="/quotes/<%= j.id %>/label" target="_blank" title="Print box label">🏷</a></td>
+      <td><a href="/quotes/<%= j.id %>" class="plain"><%= j.customer_company || j.customer_name %></a><% if (j.title) { %><div class="muted small"><%= j.title %></div><% } %></td>
+      <td class="small nowrap <%= j.order_date && j.order_date < today && j.job_status === 'new' ? 'overdue' : '' %>"><%= j.order_date ? fmtDay(j.order_date) : '—' %></td>
+      <td class="small nowrap"><%= j.production_date ? fmtDay(j.production_date) : '' %><% if (!j.production_date) { %><span class="tag warnbg">Not scheduled</span><% } %></td>
+      <td class="small nowrap <%= j.due_date && j.due_date < today ? 'overdue' : '' %>"><%= j.due_date ? fmtDay(j.due_date) : '—' %></td>
+      <td class="small"><% if (calMap[j.id]) { calMap[j.id].forEach(n => { %><span class="calchip"><%= n %></span><% }) } else { %><span class="tag warnbg">None</span><% } %></td>
+      <td class="small"><%= j.assignee_name || '—' %></td>
+      <td>
+        <% if (can('edit_jobs', 'job_status')) { %>
+        <form method="post" action="/jobs/<%= j.id %>/status">
+          <select name="job_status" class="j-<%= j.job_status %> compact" onchange="this.form.submit()">
+            <% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>" <%= j.job_status === k ? 'selected' : '' %>><%= v %></option><% }) %>
+          </select>
+        </form>
+        <% } else { %><span class="status j-<%= j.job_status %>"><%= JOB_STATUSES[j.job_status] %></span><% } %>
+      </td>
+      <% if (can('see_prices')) { %><td class="num"><%= money(j.total) %></td><% } %>
+    </tr>
+  <% }) %>
+  <% if (!jobs.length) { %><tr><td colspan="9" class="empty">No jobs here. Approved quotes become jobs when you click "Convert to job."</td></tr><% } %>
+  </tbody>
+</table>
+<%- include('partials/footer') %>

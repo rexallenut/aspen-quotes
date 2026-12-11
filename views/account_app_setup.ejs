@@ -1,0 +1,16 @@
+<%- include('partials/header') %>
+<h1>Set up an authenticator app</h1>
+<div class="card" style="max-width:520px">
+  <ol class="small steps">
+    <li>On your phone, install <strong>Google Authenticator</strong> or <strong>Microsoft Authenticator</strong> (free), or use the one built into your password app.</li>
+    <li>In the app, tap <strong>+</strong> and scan this code.</li>
+  </ol>
+  <p style="text-align:center"><img src="<%= qr %>" alt="Setup code to scan" width="220" height="220"></p>
+  <p class="small muted" style="text-align:center">Can't scan? Choose "enter a setup key" and type:<br><code style="font-size:1rem"><%= secret %></code></p>
+  <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+  <form method="post" action="/account/2fa/app/confirm" class="stack">
+    <label>3. Type the 6-digit code the app shows <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus></label>
+    <div class="row"><button class="btn primary">Finish setup</button><a class="btn" href="/account">Cancel</a></div>
+  </form>
+</div>
+<%- include('partials/footer') %>

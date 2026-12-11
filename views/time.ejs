@@ -1,0 +1,74 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div><h1><%= title %></h1><p class="muted"><%= fmtDay(f.from) %> – <%= fmtDay(f.to) %></p></div>
+  <div class="row noprint">
+    <% if (locals.clockedIn) { %>
+      <form method="post" action="/clock/out" class="row"><input name="note" placeholder="Note (optional)"><button class="btn primary big">Clock out</button></form>
+    <% } else { %>
+      <form method="post" action="/clock/in" class="row">
+        <select name="department_id"><option value="">My usual department</option><% departments.forEach(d => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select>
+        <button class="btn primary big">Clock in</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+<% if (locals.clockedIn) { %><div class="flash ok noprint">You've been clocked in since <%= new Date(clockedIn.clock_in).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) %>.</div><% } %>
+
+<% if (owner && onClock.length) { %>
+<section class="card noprint">
+  <h2>On the clock now</h2>
+  <div class="row"><% onClock.forEach(e => { %><span class="tag ok"><%= e.user_name %> · since <%= e.inTime %><%= e.day !== new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) ? ' ' + e.day : '' %></span><% }) %></div>
+</section>
+<% } %>
+
+<form class="row filters noprint" method="get">
+  <label class="row">From <input type="date" name="from" value="<%= f.from %>"></label>
+  <label class="row">To <input type="date" name="to" value="<%= f.to %>"></label>
+  <% if (owner) { %>
+    <select name="user"><option value="">All employees</option><% users.forEach(u => { %><option value="<%= u.id %>" <%= f.user === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select>
+  <% } %>
+  <select name="dept"><option value="">All departments</option><% departments.forEach(d => { %><option value="<%= d.id %>" <%= f.dept === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %></select>
+  <button class="btn">Show</button>
+  <button type="button" class="btn" onclick="window.print()">Print</button>
+  <% if (owner) { %><a class="btn" href="/reports?tab=time&from=<%= f.from %>&to=<%= f.to %><%= f.user ? '&user=' + f.user : '' %><%= f.dept ? '&dept=' + f.dept : '' %>">Full report</a><% } %>
+</form>
+
+<div class="stats">
+  <div class="stat"><div class="n"><%= sum.hours.toFixed(2) %></div><div>Total hours</div></div>
+  <% sum.byDept.forEach(d => { %><div class="stat"><div class="n small-n"><%= d.hours.toFixed(2) %></div><div><%= d.name %></div></div><% }) %>
+</div>
+
+<table class="list">
+  <thead><tr><% if (owner) { %><th>Employee</th><% } %><th>Date</th><th>In</th><th>Out</th><th class="num">Hours</th><th>Department</th><th>Note</th><% if (owner) { %><th class="noprint"></th><% } %></tr></thead>
+  <tbody>
+  <% entries.forEach(e => { %>
+    <tr>
+      <% if (owner) { %><td><%= e.user_name %></td><% } %>
+      <td><%= e.day %></td><td><%= e.inTime %></td>
+      <td><%= e.open ? '' : e.outTime %><% if (e.open) { %><span class="tag ok">On the clock</span><% } %></td>
+      <td class="num"><%= e.hours.toFixed(2) %></td>
+      <td class="small"><%= e.department_name || '—' %></td>
+      <td class="small"><%= e.note || '' %><% if (e.edited_by) { %> <span class="muted">(edited)</span><% } %></td>
+      <% if (owner) { %><td class="noprint"><a class="btn small" href="/time/<%= e.id %>/edit">Edit</a></td><% } %>
+    </tr>
+  <% }) %>
+  <% if (!entries.length) { %><tr><td colspan="8" class="empty">No time entries in this range.</td></tr><% } %>
+  </tbody>
+</table>
+
+<% if (owner) { %>
+<section class="card noprint" style="margin-top:16px">
+  <h2>Add a missed punch</h2>
+  <form method="post" action="/time" class="row">
+    <select name="user_id" required><option value="">Employee…</option><% users.forEach(u => { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select>
+    <label class="row">In <input type="datetime-local" name="clock_in" value="<%= nowInput.slice(0, 11) %>08:00" required></label>
+    <label class="row">Out <input type="datetime-local" name="clock_out" value="<%= nowInput.slice(0, 11) %>17:00"></label>
+    <select name="department_id"><option value="">Department…</option><% departments.forEach(d => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select>
+    <input name="note" placeholder="Reason, e.g. forgot to clock in">
+    <button class="btn">Add</button>
+  </form>
+</section>
+<% } else { %>
+<p class="muted small">Missed a punch? Ask an owner to fix it.</p>
+<% } %>
+<%- include('partials/footer') %>

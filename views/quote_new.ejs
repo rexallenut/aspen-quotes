@@ -1,0 +1,21 @@
+<%- include('partials/header') %>
+<h1>New quote</h1>
+<div class="card" style="max-width:560px">
+  <% if (customers.length) { %>
+  <form method="post" action="/quotes" class="stack">
+    <label>Customer
+      <select name="customer_id" required>
+        <option value="">Choose a customer…</option>
+        <% customers.forEach(c => { %><option value="<%= c.id %>" <%= preselect === c.id ? 'selected' : '' %>><%= c.name %><%= c.company ? ' · ' + c.company : '' %></option><% }) %>
+      </select>
+    </label>
+    <label>Title (optional) <input name="title" placeholder="e.g. Spring league tees"></label>
+    <button class="btn primary">Create quote</button>
+  </form>
+  <p class="muted">Customer not listed? <a href="/customers/new">Add a new customer</a> and choose "Save and start a quote."</p>
+  <% } else { %>
+  <p>Add your first customer to start a quote.</p>
+  <a class="btn primary" href="/customers/new">+ New customer</a>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

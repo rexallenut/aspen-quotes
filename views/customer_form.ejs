@@ -1,0 +1,26 @@
+<%- include('partials/header') %>
+<h1><%= title %></h1>
+<div class="card" style="max-width:640px">
+  <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+  <form method="post" action="<%= c.id ? '/customers/' + c.id : '/customers' %>" class="stack">
+    <div class="grid2">
+      <label>Contact name <input name="name" value="<%= c.name || '' %>" required></label>
+      <label>Company / organization <input name="company" value="<%= c.company || '' %>"></label>
+      <label>Email <input type="email" name="email" value="<%= c.email || '' %>"></label>
+      <label>Mobile phone (for texts) <input type="tel" name="phone" value="<%= c.phone || '' %>"></label>
+    </div>
+    <label>Customer type (which price list they get)
+      <select name="price_type">
+        <% PRICE_TYPES.forEach(t => { %><option value="<%= t.id %>" <%= (c.price_type || 'retail') === t.id ? 'selected' : '' %>><%= t.name %></option><% }) %>
+      </select>
+    </label>
+    <label>Address <textarea name="address" rows="2"><%= c.address || '' %></textarea></label>
+    <label class="check"><input type="checkbox" name="tax_exempt" value="1" <%= c.tax_exempt ? 'checked' : '' %>> Tax exempt (keep their exemption certificate on file)</label>
+    <label>Internal notes (customers never see these) <textarea name="notes" rows="3"><%= c.notes || '' %></textarea></label>
+    <div class="row">
+      <button class="btn primary">Save customer</button>
+      <% if (!c.id) { %><button class="btn" name="then" value="quote">Save and start a quote</button><% } %>
+    </div>
+  </form>
+</div>
+<%- include('partials/footer') %>

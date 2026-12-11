@@ -1,0 +1,36 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div>
+    <h1><%= c.name %></h1>
+    <p class="muted"><%= c.company %>
+      · <span class="type type-<%= c.price_type %>"><%= typeName(c.price_type) %></span>
+      <% if (c.tax_exempt) { %> <span class="tag">Tax exempt</span><% } %></p>
+  </div>
+  <div class="row">
+    <a class="btn" href="/customers/<%= c.id %>/edit">Edit</a>
+    <form method="post" action="/quotes"><input type="hidden" name="customer_id" value="<%= c.id %>"><button class="btn primary">+ New quote</button></form>
+  </div>
+</div>
+<div class="card">
+  <div class="grid3">
+    <div><div class="label">Email</div><%= c.email || '—' %></div>
+    <div><div class="label">Phone</div><%= c.phone || '—' %></div>
+    <div><div class="label">Address</div><span class="pre"><%= c.address || '—' %></span></div>
+  </div>
+  <% if (c.notes) { %><div style="margin-top:12px"><div class="label">Internal notes</div><span class="pre"><%= c.notes %></span></div><% } %>
+</div>
+<h2>Quotes</h2>
+<table class="list">
+  <thead><tr><th>#</th><th>Title</th><th>Status</th><th>Updated</th><th class="num">Total</th></tr></thead>
+  <tbody>
+  <% quotes.forEach(q => { %>
+    <tr class="clickable" onclick="location='/quotes/<%= q.id %>'">
+      <td><a href="/quotes/<%= q.id %>"><%= q.number %></a></td><td><%= q.title || '' %></td>
+      <td><span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span></td>
+      <td><%= fmtDate(q.updated_at) %></td><td class="num"><%= money(q.total) %></td>
+    </tr>
+  <% }) %>
+  <% if (!quotes.length) { %><tr><td colspan="5" class="empty">No quotes yet.</td></tr><% } %>
+  </tbody>
+</table>
+<%- include('partials/footer') %>

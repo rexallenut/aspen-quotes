@@ -1,0 +1,105 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div><h1>Dashboard</h1><p class="muted"><%= fmtDay(today) %></p></div>
+  <div class="row">
+    <a class="btn" href="/calendar">Production calendar</a>
+    <% if (can('edit_quotes')) { %><a class="btn primary" href="/quotes/new">+ New quote</a><% } %>
+  </div>
+</div>
+
+<div class="stats">
+  <% if (can('view_quotes')) { %>
+  <a class="stat" href="/quotes?status=followup"><div class="n <%= d.followups.length ? 'warn' : '' %>"><%= d.followups.length %></div><div>Quotes to follow up</div></a>
+  <a class="stat" href="#approved"><div class="n <%= d.approved.length ? 'warn' : '' %>"><%= d.approved.length %></div><div>Approved, not a job yet</div></a>
+  <% } %>
+  <a class="stat" href="/jobs?sched=no"><div class="n"><%= d.unscheduled.length %></div><div>Jobs not scheduled</div></a>
+  <a class="stat" href="<%= can('view_invoices', 'edit_invoices') ? '#toinvoice' : '/jobs?status=complete' %>"><div class="n"><%= d.toInvoice.length %></div><div>Done, ready to invoice</div></a>
+  <% if (can('view_invoices')) { %>
+  <a class="stat" href="/invoices"><div class="n small-n"><%= money(d.outstanding) %></div><div>Unpaid invoices (<%= d.unpaid.length %>)</div></a>
+  <a class="stat" href="/reports?tab=sales"><div class="n small-n"><%= money(d.monthSales) %></div><div>Invoiced this month</div></a>
+  <% } %>
+</div>
+
+<% if (can('view_quotes') && d.requests.length) { %>
+<section class="card attention">
+  <div class="pagehead"><h2>📨 New quote requests (<%= d.requests.length %>)</h2><a class="small" href="/quotes?status=request">See all</a></div>
+  <%- include('partials/joblist', { rows: d.requests, show: ['sent'], empty: '' }) %>
+</section>
+<% } %>
+
+<% if (d.notes.length) { %>
+<section class="card">
+  <div class="pagehead"><h2>New notifications</h2>
+    <form method="post" action="/notifications/read-all"><button class="btn small">Mark all read</button></form></div>
+  <ul class="notelist">
+    <% d.notes.forEach(n => { %><li><a href="/notifications/<%= n.id %>/open"><%= n.message %></a> <span class="muted small"><%= fmtDate(n.created_at) %></span></li><% }) %>
+  </ul>
+</section>
+<% } %>
+
+<div class="dashgrid">
+  <% if (can('view_quotes')) { %>
+  <section class="card">
+    <h2>Follow up: no answer in <%= days %>+ days</h2>
+    <%- include('partials/joblist', { rows: d.followups, show: ['sent', 'total'], empty: 'Nothing waiting. Every sent quote has an answer or a recent follow-up.' }) %>
+    <% if (d.followups.length) { %><a class="small" href="/quotes?status=followup">Open the follow-up list →</a><% } %>
+  </section>
+
+  <section class="card" id="approved">
+    <h2>Approved: convert to a job</h2>
+    <%- include('partials/joblist', { rows: d.approved, show: ['due', 'total'], empty: 'No approved quotes waiting.' }) %>
+  </section>
+
+  <section class="card">
+    <h2>Customer asked for changes</h2>
+    <%- include('partials/joblist', { rows: d.changes, show: ['total'], empty: 'No change requests.' }) %>
+  </section>
+  <% } %>
+
+  <% if (d.noCalendar.length) { %>
+  <section class="card attention">
+    <h2>⚠ Jobs not on a production calendar</h2>
+    <%- include('partials/joblist', { rows: d.noCalendar, show: ['due'], empty: '' }) %>
+    <p class="muted small">Open each job and check Embroidery, Screen Print or Heat Press.</p>
+  </section>
+  <% } %>
+  <section class="card">
+    <h2>Jobs not scheduled yet</h2>
+    <%- include('partials/joblist', { rows: d.unscheduled, show: ['due', 'who'], empty: 'Every job has a production date.' }) %>
+  </section>
+
+  <section class="card">
+    <h2>Order blanks (due now or in the next 2 days)</h2>
+    <%- include('partials/joblist', { rows: d.toOrder, show: ['order', 'who'], empty: 'No blank orders due.' }) %>
+  </section>
+
+  <section class="card">
+    <h2>In production today</h2>
+    <%- include('partials/joblist', { rows: d.today, show: ['who', 'status'], empty: 'Nothing scheduled for today.' }) %>
+  </section>
+
+  <section class="card">
+    <h2>Due within 7 days (or late)</h2>
+    <%- include('partials/joblist', { rows: d.dueSoon, show: ['due', 'status'], empty: 'No jobs due this week.' }) %>
+  </section>
+
+  <% if (can('view_invoices', 'edit_invoices')) { %>
+  <section class="card" id="toinvoice">
+    <h2>Complete: ready to invoice</h2>
+    <%- include('partials/joblist', { rows: d.toInvoice, show: ['total'], empty: 'No completed jobs waiting for an invoice.' }) %>
+  </section>
+  <% } %>
+
+  <section class="card">
+    <h2>My assigned jobs</h2>
+    <%- include('partials/joblist', { rows: d.mine, show: ['prod', 'status'], empty: 'Nothing assigned to you.' }) %>
+  </section>
+
+  <% if (can('view_invoices')) { %>
+  <section class="card">
+    <h2>Unpaid invoices</h2>
+    <%- include('partials/joblist', { rows: d.unpaid, show: ['balance'], empty: 'Everything is paid.' }) %>
+  </section>
+  <% } %>
+</div>
+<%- include('partials/footer') %>

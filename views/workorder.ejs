@@ -1,0 +1,87 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div>
+    <div class="label">Work order</div>
+    <h1>#<%= q.number %> · <%= customer.company || customer.name %></h1>
+    <p class="muted"><%= q.title || '' %></p>
+  </div>
+  <div class="row noprint">
+    <% if (q.stage === 'job' && can('edit_jobs', 'job_status') && !can('edit_jobs')) { %>
+      <form method="post" action="/jobs/<%= q.id %>/status" class="row">
+        <select name="job_status"><% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>" <%= q.job_status === k ? 'selected' : '' %>><%= v %></option><% }) %></select>
+        <button class="btn">Update status</button>
+      </form>
+    <% } %>
+    <a class="btn" href="/quotes/<%= q.id %>/label" target="_blank">🏷 Box label</a>
+    <button class="btn" onclick="window.print()">Print</button>
+    <% if (can('see_prices')) { %><a class="btn" href="/quotes/<%= q.id %>">Full job page</a><% } %>
+  </div>
+</div>
+
+<div class="card">
+  <div class="grid4">
+    <div><div class="label">Status</div><span class="status j-<%= q.job_status %>"><%= q.stage === 'invoice' ? 'Invoiced' : (q.stage === 'quote' ? 'Quote' : JOB_STATUSES[q.job_status]) %></span></div>
+    <div><div class="label">Order blanks by</div><%= q.order_date ? fmtDay(q.order_date) : '—' %></div>
+    <div><div class="label">Production</div><strong><%= q.production_date ? fmtDay(q.production_date) : 'Not scheduled' %></strong></div>
+    <div><div class="label">Due to customer</div><strong class="<%= q.due_date && q.due_date < today && q.stage === 'job' ? 'overdue' : '' %>"><%= q.due_date ? fmtDay(q.due_date) : '—' %></strong></div>
+    <div><div class="label">Calendar</div><%= calendars.length ? calendars.map(c => c.name).join(', ') : '—' %></div>
+    <div><div class="label">Assigned to</div><%= assignee ? assignee.name : 'Unassigned' %></div>
+    <div><div class="label">Customer</div><%= customer.name %><% if (customer.phone) { %><div class="small"><%= customer.phone %></div><% } %></div>
+    <div><div class="label">Total pieces</div><strong><%= Object.values(priced.items).reduce((s, i) => s + i.totalQty, 0) %></strong></div>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Designs</h2>
+  <table class="list">
+    <thead><tr><th>Design</th><th>Location</th><th>Decoration</th><th class="num">Pieces</th><th>Notes</th></tr></thead>
+    <% designs.forEach(d => { const r = priced.designs[d.id]; %>
+      <tr><td><strong><%= d.name %></strong></td><td><%= d.location || '—' %></td>
+        <td><%= r.method %><%= r.level ? ' · ' + r.levelLabel + ': ' + r.level : '' %><% if (r.setupMode === 'perScreen') { %> · <%= r.screens %> screen<%= r.screens === 1 ? '' : 's' %><% } %>
+          <% if (r.addersUsed.length) { %><div class="small muted"><%= r.addersUsed.map(a => a.name).join(', ') %></div><% } %></td>
+        <td class="num"><%= r.qty %></td><td class="small"><%= d.notes || '' %></td></tr>
+    <% }) %>
+    <% if (!designs.length) { %><tr><td colspan="5" class="empty">No designs.</td></tr><% } %>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Items</h2>
+  <% items.forEach(it => { const p = priced.items[it.id]; %>
+    <% if (it.kind === 'product') { %>
+    <div class="wo-item">
+      <div><span class="tag promotag">Promo</span> <strong><%= it.description %></strong> <span class="muted"><%= [it.supplier, it.item_number && '#' + it.item_number, it.color].filter(Boolean).join(' · ') %></span></div>
+      <% if (it.imprint) { %><div class="small">Imprint: <%= it.imprint %></div><% } %>
+      <div>Quantity: <strong><%= p.totalQty %></strong></div>
+    </div>
+    <% return; } %>
+    <div class="wo-item">
+      <div><strong><%= it.description %></strong> <span class="muted"><%= [it.supplier, it.style, it.color].filter(Boolean).join(' · ') %></span></div>
+      <% if (p.designs.length) { %><div class="small">Designs: <%= p.designs.map(id => (designs.find(d => d.id === id) || {}).name).join(', ') %></div><% } %>
+      <table class="sizes">
+        <tr><th>Size</th><% p.sizeLines.forEach(s => { %><td><%= s.size %></td><% }) %><th>Total</th></tr>
+        <tr><th>Qty</th><% p.sizeLines.forEach(s => { %><td><strong><%= s.qty %></strong></td><% }) %><td><strong><%= p.totalQty %></strong></td></tr>
+      </table>
+    </div>
+  <% }) %>
+</section>
+
+<% if (mockups.length) { %>
+<section class="card">
+  <h2>Mockups</h2>
+  <div class="mockgrid">
+    <% mockups.forEach(m => { %>
+      <div class="mock">
+        <% if (m.mime === 'application/pdf') { %><a class="pdf" href="/files/mockups/<%= m.id %>" target="_blank">PDF · <%= m.original_name %></a>
+        <% } else { %><a href="/files/mockups/<%= m.id %>" target="_blank"><img src="/files/mockups/<%= m.id %>" alt="<%= m.label %>"></a><% } %>
+        <div class="mock-meta"><strong><%= m.label %></strong>
+          <span class="status m-<%= m.status %>"><%= m.status === 'approved' ? 'Approved by customer' : m.status === 'changes' ? 'Changes requested' : 'Not approved yet' %></span>
+          <% if (m.response_comment) { %><div class="comment">“<%= m.response_comment %>”</div><% } %></div>
+      </div>
+    <% }) %>
+  </div>
+</section>
+<% } %>
+<% if (q.notes) { %><section class="card"><h2>Notes</h2><div class="pre"><%= q.notes %></div></section><% } %>
+<p class="printonly muted small">Printed <%= new Date().toLocaleString('en-US') %></p>
+<%- include('partials/footer') %>

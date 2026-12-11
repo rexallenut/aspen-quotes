@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= s.title %> · <%= shop.name %></title>
+<meta name="description" content="<%= s.intro %>">
+<meta property="og:title" content="<%= s.title %> · <%= shop.name %>">
+<meta property="og:description" content="<%= s.intro %>">
+<meta property="og:type" content="website">
+<% if (locals.logoUrl) { %><meta property="og:image" content="<%= base %>/logo"><% } %>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="<%= embed ? 'embed' : 'public' %>">
+<main class="reqwrap <%= embed ? 'is-embed' : '' %>">
+  <% if (!embed) { %>
+    <div class="reqhead">
+      <% if (locals.logoUrl) { %><img class="reqlogo" src="<%= logoUrl %>" alt="<%= shop.name %>"><% } else { %><div class="shopname"><%= shop.name %></div><% } %>
+    </div>
+  <% } %>
+
+  <% if (done) { %>
+    <div class="reqdone">
+      <div class="check">✓</div>
+      <h1><%= name ? 'Thanks, ' + name + '!' : 'Thanks!' %></h1>
+      <p><%= s.thanks %></p>
+      <% if (shop.phone || shop.email) { %><p class="muted small">Need something sooner? <%= [shop.phone, shop.email].filter(Boolean).join(' · ') %></p><% } %>
+      <p><a href="<%= embed ? '/request/embed' : '/request' %>">Send another request</a></p>
+    </div>
+  <% } else { %>
+  <h1><%= s.title %></h1>
+  <p class="muted"><%= s.intro %></p>
+  <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+  <form method="post" action="<%= embed ? '/request/embed' : '/request' %>" enctype="multipart/form-data" class="stack reqform">
+    <input type="hidden" name="ts" value="<%= stamp %>">
+    <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
+
+    <fieldset>
+      <legend>Your info</legend>
+      <div class="grid2">
+        <label>Name * <input name="name" value="<%= form.name || '' %>" autocomplete="name" required></label>
+        <label>Company / team / organization <input name="company" value="<%= form.company || '' %>" autocomplete="organization"></label>
+        <label>Email <input type="email" name="email" value="<%= form.email || '' %>" autocomplete="email"></label>
+        <label>Phone <input type="tel" name="phone" value="<%= form.phone || '' %>" autocomplete="tel"></label>
+      </div>
+      <div class="row small">
+        <span class="muted">Best way to reach you:</span>
+        <% ['Email', 'Text', 'Call'].forEach(c => { %><label class="check"><input type="radio" name="contact" value="<%= c %>" <%= (form.contact || 'Email') === c ? 'checked' : '' %>> <%= c %></label><% }) %>
+      </div>
+      <p class="muted small" style="margin:0">* Name and an email or phone number are required.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>What do you need?</legend>
+      <div class="chips">
+        <% PRODUCTS.forEach(p => { %><label class="chip"><input type="checkbox" name="products" value="<%= p %>" <%= (form.products || []).includes(p) ? 'checked' : '' %>><span><%= p %></span></label><% }) %>
+      </div>
+      <div class="label" style="margin-top:12px">Decoration</div>
+      <div class="chips">
+        <% DECORATIONS.forEach(d => { %><label class="chip"><input type="checkbox" name="decorations" value="<%= d %>" <%= (form.decorations || []).includes(d) ? 'checked' : '' %>><span><%= d %></span></label><% }) %>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <label>About how many? <input name="quantity" value="<%= form.quantity || '' %>" placeholder="e.g. 48, or 24 shirts + 12 hats" inputmode="text"></label>
+        <label>Need them by <input type="date" name="needed_by" value="<%= form.needed_by || '' %>" min="<%= minDate %>"></label>
+      </div>
+      <label>Details <textarea name="details" rows="4" placeholder="Garment colors, sizes if you know them, print locations, ink colors, anything else that helps"><%= form.details || '' %></textarea></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Artwork (optional)</legend>
+      <label>Logo or design files <input type="file" name="artwork" multiple accept="image/*,.pdf,.ai,.eps,.svg,.psd,.zip">
+        <small class="muted">Up to 3 files, 10 MB each. Vector files (AI, EPS, PDF, SVG) work best, but a photo or screenshot is fine to start.</small></label>
+      <label>How did you hear about us? <input name="source" value="<%= form.source || '' %>" placeholder="Facebook, a friend, Google…"></label>
+    </fieldset>
+
+    <button class="btn primary big" type="submit">Send my request</button>
+    <p class="muted small">We'll only use your info to reply about this request.</p>
+  </form>
+  <% } %>
+  <% if (!embed) { %><footer class="muted small reqfoot"><%= shop.name %><%= shop.phone ? ' · ' + shop.phone : '' %><%= shop.email ? ' · ' + shop.email : '' %></footer><% } %>
+</main>
+<% if (embed) { %>
+<script>
+  // Tell the website this form sits on how tall it is, so there's no inner scroll bar.
+  (function () {
+    function send() { try { parent.postMessage({ type: 'quote-form-height', height: document.documentElement.scrollHeight }, '*'); } catch (e) {} }
+    window.addEventListener('load', send); window.addEventListener('resize', send);
+    if (window.ResizeObserver) new ResizeObserver(send).observe(document.body);
+    <% if (done) { %>try { parent.postMessage({ type: 'quote-form-sent' }, '*'); } catch (e) {}<% } %>
+  })();
+</script>
+<% } %>
+</body>
+</html>

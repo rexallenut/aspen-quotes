@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quote #<%= q.number %> · <%= shop.name %></title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="public">
+<% if (preview) { %><div class="previewbar">Preview: this is what the customer sees. <% if (q.status === 'draft') { %>Customers can't open it until you click "Mark as sent."<% } %> Buttons are turned off in preview. <a href="/quotes/<%= q.id %>">Back to the quote</a></div><% } %>
+<main class="doc">
+  <header class="dochead">
+    <div class="brandblock">
+      <% if (locals.logoUrl) { %><img class="doclogo" src="<%= logoUrl %>" alt="<%= shop.name %>"><% } %>
+      <div>
+      <% if (!locals.logoUrl) { %><div class="shopname"><%= shop.name %></div><% } %>
+      <div class="muted small pre"><%= [shop.address, shop.phone, shop.email].filter(Boolean).join('\n') %></div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="docnum"><%= q.stage === 'invoice' ? 'Invoice' : 'Quote' %> #<%= q.number %></div>
+      <div class="muted small"><%= fmtDate(q.stage === 'invoice' ? q.invoiced_at : (q.sent_at || q.created_at)) %></div>
+      <% if (q.stage === 'invoice') { %>
+        <div class="small">Due <%= fmtDay(q.invoice_due) %></div>
+        <span class="status <%= q.paid_at ? 's-approved' : 's-sent' %>"><%= q.paid_at ? 'Paid' : 'Balance due ' + money(balance) %></span>
+      <% } else if (q.stage === 'job') { %>
+        <span class="status s-approved">Approved · in production</span>
+      <% } else { %>
+        <span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span>
+      <% } %>
+    </div>
+  </header>
+
+  <% const msgs = { approved: 'Thank you! Your approval has been recorded.', changes: 'Thanks. We got your change request and will follow up.', mockup: 'Thanks. Your response on the mockup was recorded.', mockup_locked: 'That mockup is already approved. Call or email us if something needs to change.', need_name: 'Type your name and check the box to approve.', need_comment: 'Type your name and describe the changes you need.' };
+     const m = done && (msgs[done] || (done.startsWith('need_mockup') ? 'Type your name, and describe the changes if you are asking for any.' : null)); %>
+  <% if (m) { %><div class="flash <%= done.startsWith('need') ? 'err' : 'ok' %>"><%= m %></div><% } %>
+
+  <div class="billto">
+    <div class="label">Prepared for</div>
+    <div><strong><%= customer.name %></strong><%= customer.company ? ', ' + customer.company : '' %></div>
+    <% if (q.title) { %><div><%= q.title %></div><% } %>
+    <% if (q.due_date) { %><div class="muted small">In-hands date: <%= fmtDay(q.due_date) %></div><% } %>
+  </div>
+
+  <table class="doclines">
+    <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+    <% items.forEach(it => { const p = priced.items[it.id]; %>
+      <% if (it.kind === 'product') { %>
+      <tr>
+        <td>
+          <strong><%= it.description %></strong>
+          <div class="muted small"><%= [it.item_number && 'Item #' + it.item_number, it.color].filter(Boolean).join(' · ') %></div>
+          <% if (it.imprint) { %><div class="small"><%= it.imprint %></div><% } %>
+          <div class="small sizesline"><%= p.totalQty %> @ <%= money(p.unitPrice) %><%= p.setupFee ? ' + setup ' + money(p.setupFee) : '' %></div>
+        </td>
+        <td class="num"><%= p.totalQty %></td>
+        <td class="num"><%= money(p.total) %></td>
+      </tr>
+      <% return; } %>
+      <tr>
+        <td>
+          <strong><%= it.description %></strong>
+          <div class="muted small"><%= [it.style, it.color].filter(Boolean).join(' · ') %></div>
+          <% if (p.designs.length) { %><div class="small"><%= p.designs.map(id => { const d = designs.find(x => x.id === id), r = priced.designs[id]; return `${d.name} (${r.method}${r.level ? ', ' + r.levelLabel.toLowerCase() + ': ' + r.level : ''})`; }).join('; ') %></div><% } %>
+          <div class="small sizesline"><%= p.sizeLines.map(s => `${s.size}: ${s.qty} @ ${money(s.unit)}`).join('  ·  ') %></div>
+        </td>
+        <td class="num"><%= p.totalQty %></td>
+        <td class="num"><%= money(p.total) %></td>
+      </tr>
+    <% }) %>
+    <% designs.forEach(d => { const r = priced.designs[d.id]; if (!r.setupFull) return; %>
+      <tr>
+        <td><%= r.setupLabel %>: <%= d.name %><% if (r.setupMode === 'perScreen') { %> <span class="muted small">(<%= r.screens %> × <%= money(r.screenFee) %>)</span><% } %>
+          <% if (r.setupWaived) { %><div class="small ok-text">Waived: <%= r.setupWaived.toLowerCase() %></div><% } %></td>
+        <td class="num"></td>
+        <td class="num"><% if (r.setupWaived) { %><s class="muted"><%= money(r.setupFull) %></s> $0.00<% } else { %><%= money(r.setup) %><% } %></td>
+      </tr>
+    <% }) %>
+    <% charges.forEach(c => { %>
+      <tr><td><%= c.description %></td><td class="num"><%= c.qty %></td><td class="num"><%= money(Math.round(c.qty * c.unit_price * 100) / 100) %></td></tr>
+    <% }) %>
+    </tbody>
+  </table>
+
+  <table class="doctotals">
+    <tr><td>Subtotal</td><td class="num"><%= money(totals.subtotal) %></td></tr>
+    <% if (totals.discount) { %><tr><td>Discount</td><td class="num">−<%= money(totals.discount) %></td></tr><% } %>
+    <tr><td>Sales tax<%= totals.taxRate ? ' (' + totals.taxRate + '%)' : '' %></td><td class="num"><%= money(totals.tax) %></td></tr>
+    <tr class="grand"><td>Total</td><td class="num"><%= money(q.stage === 'invoice' ? amountDue : totals.total) %></td></tr>
+    <% payments.forEach(p => { %><tr class="small"><td>Payment <%= fmtDay(p.paid_on) %><%= p.method ? ' · ' + p.method : '' %></td><td class="num">−<%= money(p.amount) %></td></tr><% }) %>
+    <% if (payments.length || q.stage === 'invoice') { %><tr class="grand"><td><%= balance > 0 ? 'Balance due' : 'Balance' %></td><td class="num"><%= money(balance) %></td></tr><% } %>
+  </table>
+
+  <% if (q.notes) { %><div class="notes pre"><%= q.notes %></div><% } %>
+
+  <% if (mockups.length) { %>
+  <h2>Mockups</h2>
+  <p class="muted small">Please review each mockup. Check spelling, colors, sizes, and placement carefully. We print exactly what you approve.</p>
+  <% mockups.forEach(mk => { %>
+    <div class="pubmock" id="mockup-<%= mk.id %>">
+      <% if (mk.mime === 'application/pdf') { %>
+        <a class="pdf" href="/q/<%= token %>/mockups/<%= mk.id %>" target="_blank">Open PDF · <%= mk.label %></a>
+      <% } else { %>
+        <a href="/q/<%= token %>/mockups/<%= mk.id %>" target="_blank"><img src="/q/<%= token %>/mockups/<%= mk.id %>" alt="<%= mk.label %>"></a>
+      <% } %>
+      <div class="pubmock-body">
+        <strong><%= mk.label %></strong>
+        <% if (mk.status === 'approved') { %>
+          <div class="status m-approved">Approved by <%= mk.response_name %> · <%= fmtDate(mk.responded_at) %></div>
+        <% } else { %>
+          <% if (mk.status === 'changes') { %><div class="status m-changes">Changes requested by <%= mk.response_name %>: “<%= mk.response_comment %>”</div><% } %>
+          <form method="post" action="/q/<%= token %>/mockups/<%= mk.id %>/respond" class="stack">
+            <label>Your name <input name="name" required <%= preview ? 'disabled' : '' %>></label>
+            <label>Comments (required if you need changes) <textarea name="comment" rows="2" <%= preview ? 'disabled' : '' %>></textarea></label>
+            <div class="row">
+              <button class="btn primary" name="decision" value="approve" <%= preview ? 'disabled' : '' %>>Approve this mockup</button>
+              <button class="btn" name="decision" value="changes" formnovalidate <%= preview ? 'disabled' : '' %>>Request changes</button>
+            </div>
+          </form>
+        <% } %>
+      </div>
+    </div>
+  <% }) %>
+  <% } %>
+
+  <% if (q.status === 'approved') { %>
+    <div class="approvedbox">Quote approved by <strong><%= q.approved_name %></strong> on <%= fmtDate(q.approved_at) %>.</div>
+  <% } else { %>
+  <div class="approvebox" id="approve">
+    <h2>Approve this quote</h2>
+    <form method="post" action="/q/<%= token %>/approve" class="stack">
+      <label>Your name <input name="name" required <%= preview ? 'disabled' : '' %>></label>
+      <label class="check"><input type="checkbox" name="agree" value="1" required <%= preview ? 'disabled' : '' %>> I approve this quote for <%= money(totals.total) %><%= shop.terms ? ' and agree to the terms below' : '' %>.</label>
+      <button class="btn primary big" <%= preview ? 'disabled' : '' %>>Approve quote</button>
+    </form>
+    <details id="changes" <%= done === 'need_comment' ? 'open' : '' %>>
+      <summary>Need something changed?</summary>
+      <form method="post" action="/q/<%= token %>/changes" class="stack">
+        <label>Your name <input name="name" required <%= preview ? 'disabled' : '' %>></label>
+        <label>What should we change? <textarea name="comment" rows="3" required <%= preview ? 'disabled' : '' %>></textarea></label>
+        <button class="btn" <%= preview ? 'disabled' : '' %>>Send change request</button>
+      </form>
+    </details>
+  </div>
+  <% } %>
+
+  <% if (shop.terms) { %><div class="terms"><div class="label">Terms</div><div class="pre small"><%= shop.terms %></div></div><% } %>
+  <footer class="muted small">Questions? Contact <%= shop.name %><%= shop.phone ? ' · ' + shop.phone : '' %><%= shop.email ? ' · ' + shop.email : '' %></footer>
+</main>
+</body>
+</html>

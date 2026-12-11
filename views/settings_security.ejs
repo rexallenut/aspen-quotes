@@ -1,0 +1,52 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Sign-in security</h1></div>
+<% if (error) { %><div class="flash err"><%= error %></div><% } %>
+<div class="twocol">
+  <section class="card">
+    <h2>1. Your shop's internet address</h2>
+    <p class="small">Sign-ins from these addresses only need a password. From anywhere else (phones on cellular, home Wi-Fi), a code is needed too.</p>
+    <p class="small">You're connected from <strong><%= ip %></strong> right now<%= atShop ? ', which is on the list (shop).' : '.' %></p>
+    <% if (privateIp) { %><div class="flash err small">This looks like an internal address, not your real one. If you're seeing this on the live site, tell Claude: the hosting setup needs a change before shop addresses will work.</div><% } %>
+    <% if (!atShop && !privateIp) { %>
+      <form method="post" action="/settings/security/networks" class="row">
+        <input type="hidden" name="current" value="1"><input name="label" placeholder="Name (e.g. Shop Wi-Fi)" value="Shop">
+        <button class="btn primary">Add this connection (<%= ipNet %>)</button>
+      </form>
+      <p class="small muted">Only do this while you're at the shop, on the shop's Wi-Fi or network.</p>
+    <% } %>
+    <table class="list" style="margin-top:12px">
+      <thead><tr><th>Name</th><th>Address</th><th>Added</th><th></th></tr></thead>
+      <tbody>
+      <% sec.shopNetworks.forEach(n => { %>
+        <tr><td><%= n.label %></td><td><code><%= n.net %></code></td><td class="small"><%= n.added %></td>
+          <td><form method="post" action="/settings/security/networks/remove"><input type="hidden" name="net" value="<%= n.net %>"><button class="btn small">Remove</button></form></td></tr>
+      <% }) %>
+      <% if (!sec.shopNetworks.length) { %><tr><td colspan="4" class="empty">No shop addresses yet.</td></tr><% } %>
+      </tbody>
+    </table>
+    <details style="margin-top:10px"><summary class="small">Add an address by hand</summary>
+      <form method="post" action="/settings/security/networks" class="row" style="margin-top:8px">
+        <input name="label" placeholder="Name"><input name="net" placeholder="203.0.113.25" required><button class="btn">Add</button>
+      </form>
+    </details>
+    <p class="small muted">If your internet company changes the shop's address, everyone at the shop will be asked for codes until you add the new one here.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Require a code away from the shop</h2>
+    <form method="post" action="/settings/security" class="stack">
+      <label class="check"><input type="checkbox" name="enforce" value="1" <%= sec.enforce ? 'checked' : '' %>> <strong>Require a code when signing in away from the shop</strong></label>
+      <label class="check"><input type="radio" name="mode" value="remember" <%= sec.mode !== 'every' ? 'checked' : '' %>> Ask on new devices, then remember that device for 30 days</label>
+      <label class="check"><input type="radio" name="mode" value="every" <%= sec.mode === 'every' ? 'checked' : '' %>> Ask every time someone signs in away from the shop</label>
+      <div><button class="btn primary">Save</button></div>
+    </form>
+    <h3 style="margin-top:18px">How people get codes</h3>
+    <ul class="small">
+      <li><strong>Authenticator app</strong>: each person sets it up under <a href="/account">My account</a>. Free, works without cell signal, and it's the most secure option. <%= ownerHasApp ? '✓ You have it set up.' : '' %></li>
+      <li><strong>Email</strong>: a code sent to their sign-in email. <%= emailReady ? '✓ Email is set up.' : '✗ Set up email first (Admin → Email).' %></li>
+      <li><strong>Text message</strong>: available once Podium or Twilio texting is connected.</li>
+    </ul>
+    <p class="small muted">Someone with a lost or new phone: go to Team and click <em>Reset 2-step</em> next to their name.</p>
+  </section>
+</div>
+<%- include('partials/footer') %>

@@ -1,0 +1,608 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div>
+    <div class="stagebar"><span class="<%= q.stage === 'quote' ? 'on' : 'done' %>">Quote</span><span class="<%= q.stage === 'job' ? 'on' : q.stage === 'invoice' ? 'done' : '' %>">Job</span><span class="<%= q.stage === 'invoice' ? 'on' : '' %>">Invoice</span><% if (q.paid_at) { %><span class="done">Paid</span><% } %></div>
+    <h1><%= stageName %> #<%= q.number %><% if (q.title) { %> <span class="muted">· <%= q.title %></span><% } %></h1>
+    <p class="muted">
+      <a href="/customers/<%= customer.id %>"><%= customer.name %></a><%= customer.company ? ' · ' + customer.company : '' %>
+      · <span class="type type-<%= q.price_type %>"><%= typeName(q.price_type) %> pricing</span>
+      · <span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span>
+    </p>
+  </div>
+  <div class="row">
+    <a class="btn" href="/q/<%= q.public_token %>" target="_blank">Preview customer view</a>
+    <% if (!locked) { %>
+      <form method="post" action="/quotes/<%= q.id %>/send"><button class="btn primary"><%= q.sent_at ? 'Mark as re-sent' : 'Mark as sent' %></button></form>
+    <% } else if (q.stage !== 'invoice') { %>
+      <form method="post" action="/quotes/<%= q.id %>/reopen" onsubmit="return confirm('Reopen for editing? The customer will need to approve it again.')"><button class="btn">Reopen for editing</button></form>
+    <% } %>
+  </div>
+</div>
+
+<% if (q.status === 'approved' && q.stage === 'quote') { %>
+  <div class="flash ok">Approved by <strong><%= q.approved_name %></strong> on <%= fmtDate(q.approved_at) %>. Editing is locked. Convert it to a job below.</div>
+<% } else if (q.status === 'changes_requested') { %>
+  <div class="flash warn">The customer asked for changes. See the activity history at the bottom of the page.</div>
+<% } %>
+<% if (pricingOutdated && !locked) { %>
+  <div class="flash warn row" style="justify-content:space-between">
+    <span>The <%= typeName(q.price_type) %> price list changed after this quote was started. This quote still uses the old prices.</span>
+    <form method="post" action="/quotes/<%= q.id %>/reprice"><button class="btn small">Reprice with current prices</button></form>
+  </div>
+<% } %>
+
+<% if (can('edit_quotes', 'edit_invoices')) { const w = sendWording; %>
+<section class="card sendbox" id="send">
+  <div class="pagehead"><h2>Send to customer</h2>
+    <% if (q.sent_at) { %><span class="muted small">Last sent <%= fmtDate(q.sent_at) %></span><% } %></div>
+  <% if (linkIsLocal) { %><div class="flash warn small">Links point to this computer, so customers can't open them yet. This starts working once the app is online and its web address is set under Settings → Email.</div><% } %>
+  <div class="sendgrid">
+    <details class="sendopt" <%= emailReady ? '' : '' %>>
+      <summary><span class="sendicon">✉️</span> Email <%= w.kind %></summary>
+      <% if (!emailReady) { %>
+        <p class="small">Email isn't set up yet. <% if (can('manage_settings')) { %><a href="/settings/email">Set it up</a> (takes about 5 minutes).<% } else { %>Ask a manager to set it up under Settings → Email.<% } %></p>
+      <% } else { %>
+      <form method="post" action="/quotes/<%= q.id %>/email" class="stack" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Sending…'">
+        <label>To <input name="to" value="<%= customer.email || '' %>" placeholder="customer@example.com" required></label>
+        <label>Subject <input name="subject" value="<%= w.subject %>"></label>
+        <label>Message <textarea name="message" rows="7"><%= w.message %></textarea>
+          <small class="muted">The email adds your logo, the <%= w.kind %> total, and a "<%= w.button %>" button automatically.</small></label>
+        <div><button class="btn primary">Send email</button></div>
+      </form>
+      <% } %>
+    </details>
+    <details class="sendopt">
+      <summary><span class="sendicon">💬</span> Text it (Podium)</summary>
+      <p class="small muted">Copy this, paste it into a Podium conversation with <%= customer.name %><%= customer.phone ? ' (' + customer.phone + ')' : '' %>, then click "Mark as texted."</p>
+      <textarea id="smsText" rows="3" readonly><%= w.text + publicUrl %></textarea>
+      <div class="row">
+        <button type="button" class="btn" onclick="const t=document.getElementById('smsText');t.select();navigator.clipboard.writeText(t.value);this.textContent='Copied'">Copy text message</button>
+        <form method="post" action="/quotes/<%= q.id %>/texted"><input type="hidden" name="to" value="<%= customer.phone || '' %>"><button class="btn">Mark as texted</button></form>
+      </div>
+    </details>
+    <details class="sendopt">
+      <summary><span class="sendicon">🔗</span> Copy link only</summary>
+      <div class="row"><input id="publicUrl" readonly value="<%= publicUrl %>" style="flex:1"><button type="button" class="btn small" onclick="navigator.clipboard.writeText(document.getElementById('publicUrl').value);this.textContent='Copied'">Copy</button></div>
+      <% if (['draft', 'request'].includes(q.status)) { %><p class="small muted">The link starts working for the customer once the quote is sent (emailing, texting, or "Mark as sent" all count).</p><% } %>
+    </details>
+  </div>
+</section>
+<% } %>
+
+
+
+<% if (requestInfo) { const r = requestInfo; %>
+<section class="card reqpanel">
+  <div class="pagehead"><h2>📨 Online request<%= q.status === 'request' ? '' : ' (original)' %></h2><span class="muted small">Received <%= fmtDate(r.submitted_at) %> via <%= r.page %></span></div>
+  <div class="grid4">
+    <div><div class="label">Name</div><%= r.name %><% if (r.company) { %><div class="small"><%= r.company %></div><% } %></div>
+    <div><div class="label">Contact</div><% if (r.email) { %><a href="mailto:<%= r.email %>"><%= r.email %></a><br><% } %><% if (r.phone) { %><a href="tel:<%= r.phone %>"><%= r.phone %></a><% } %><div class="small muted">Prefers: <%= r.contact || 'Email' %></div></div>
+    <div><div class="label">Quantity</div><%= r.quantity || '—' %></div>
+    <div><div class="label">Needed by</div><%= r.needed_by ? fmtDay(r.needed_by) : '—' %></div>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div><div class="label">Products</div><%= (r.products || []).join(', ') || '—' %></div>
+    <div><div class="label">Decoration</div><%= (r.decorations || []).join(', ') || '—' %></div>
+  </div>
+  <% if (r.details) { %><div style="margin-top:12px"><div class="label">Details</div><div class="pre reqdetails"><%= r.details %></div></div><% } %>
+  <% if (requestFiles.length) { %>
+  <div style="margin-top:12px"><div class="label">Artwork</div>
+    <div class="row">
+    <% requestFiles.forEach(f => { const img = /^image\/(png|jpeg|webp|gif)$/.test(f.mime); %>
+      <div class="reqfile">
+        <% if (img) { %><a href="/files/requests/<%= f.id %>?view=1" target="_blank"><img src="/files/requests/<%= f.id %>?view=1" alt=""></a><% } %>
+        <a href="/files/requests/<%= f.id %>"><%= f.original_name %></a> <span class="muted small"><%= Math.max(1, Math.round((f.size || 0) / 1024)) %> KB</span>
+      </div>
+    <% }) %>
+    </div>
+  </div>
+  <% } %>
+  <% if (r.source) { %><p class="muted small">Heard about us: <%= r.source %></p><% } %>
+</section>
+<% } %>
+<!-- ================= STAGE PANEL ================= -->
+<section class="card workflow" id="workflow">
+<% if (q.stage === 'quote') { %>
+  <h2>Next step</h2>
+  <div class="twocol">
+    <div>
+      <% if (q.status === 'sent' || q.status === 'changes_requested') {
+           const lastTouch = q.last_followup_at || q.sent_at;
+           const age = Math.floor((Date.now() - new Date(lastTouch.replace(' ', 'T') + 'Z').getTime()) / 86400000); %>
+        <p><strong>Waiting on the customer.</strong> Sent <%= fmtDate(q.sent_at) %><% if (q.last_followup_at) { %>; last follow-up <%= fmtDate(q.last_followup_at) %><% } %>.
+          <% if (age >= followDays) { %><span class="tag warnbg"><%= age %> days, follow up</span><% } %></p>
+        <form method="post" action="/quotes/<%= q.id %>/followup" class="row">
+          <input name="note" placeholder="Follow-up note, e.g. Left voicemail" style="flex:1">
+          <button class="btn">Log follow-up</button>
+        </form>
+      <% } else if (q.status === 'request') { %>
+        <p><strong>New request from the website.</strong> Check the customer's type (Retail, Wholesale, BYU) on their customer page, add designs and garments below, then click <strong>Mark as sent</strong> and send them the link.</p>
+      <% } else if (q.status === 'draft') { %>
+        <p class="muted">Build the quote, then click <strong>Mark as sent</strong> and send the customer the link.</p>
+      <% } else if (q.status === 'approved') { %>
+        <p><strong>Approved.</strong> Turn it into a job to schedule production, order blanks, and assign it.</p>
+      <% } %>
+    </div>
+    <div>
+      <% if (q.status === 'approved') { %>
+        <form method="post" action="/quotes/<%= q.id %>/convert"><button class="btn primary big">Convert to job →</button></form>
+      <% } else if (q.status !== 'draft') { %>
+        <details>
+          <summary class="small">Customer approved by phone or email? Convert it anyway</summary>
+          <form method="post" action="/quotes/<%= q.id %>/convert" class="stack" style="margin-top:8px">
+            <label>Who approved, and how? <input name="approved_name" placeholder="Jordan Miller, by phone" required></label>
+            <button class="btn">Mark approved and convert to job</button>
+          </form>
+        </details>
+      <% } %>
+    </div>
+  </div>
+<% } else if (q.stage === 'job') { %>
+  <div class="pagehead"><h2>Job schedule and assignment</h2>
+    <span class="status j-<%= q.job_status %>"><%= JOB_STATUSES[q.job_status] %></span></div>
+  <form method="post" action="/jobs/<%= q.id %>/schedule" class="stack">
+    <fieldset class="plainfs" <%= can('edit_jobs') ? '' : 'disabled' %>>
+    <div class="grid4">
+      <label>Order blanks by <input type="date" name="order_date" value="<%= q.order_date || '' %>"></label>
+      <label>Production date <input type="date" name="production_date" value="<%= q.production_date || '' %>"></label>
+      <label>Due to customer (in-hands) <input type="date" name="due_date" value="<%= q.due_date || '' %>"></label>
+      <label>Status
+        <select name="job_status"><% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>" <%= q.job_status === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
+    </div>
+    <div class="grid4">
+      <div class="calpick <%= calendars.length ? '' : 'missing' %>">
+        <div class="label">Production calendar<%= calendars.length ? '' : ' (required)' %></div>
+        <input type="hidden" name="calendars_sent" value="1">
+        <% prodDepts.forEach(d => { const on = calendars.some(c => c.id === d.id); %>
+          <label class="check"><input type="checkbox" name="cal_<%= d.id %>" value="1" <%= on ? 'checked' : '' %>> <%= d.name %><% if (!on && suggestedCalendars.includes(d.id)) { %> <span class="muted small">(suggested)</span><% } %></label>
+        <% }) %>
+      </div>
+      <label>Assigned to
+        <select name="assigned_to"><option value="">Unassigned</option><% users.forEach(u => { %><option value="<%= u.id %>" <%= q.assigned_to === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select>
+        <small class="muted">They'll get a notification.</small></label>
+      <div></div>
+      <div class="row" style="align-items:flex-end"><% if (can('edit_jobs')) { %><button class="btn primary">Save job</button><% } %></div>
+    </div>
+    </fieldset>
+  </form>
+  <div class="row" style="justify-content:space-between;margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+    <span class="muted small">Became a job <%= fmtDate(q.job_at) %>. Approved by <%= q.approved_name || 'customer' %>.</span>
+    <div class="row">
+      <% if (can('edit_quotes')) { %><form method="post" action="/quotes/<%= q.id %>/reopen" onsubmit="return confirm('Move this back to a quote? The customer will need to approve it again.')"><button class="btn small">Back to quote</button></form><% } %>
+      <a class="btn small" href="/quotes/<%= q.id %>/label" target="_blank">🏷 Print box label</a>
+      <a class="btn small" href="/quotes/<%= q.id %>?view=workorder" target="_blank">Print work order</a>
+      <% if (can('edit_invoices')) { %><form method="post" action="/jobs/<%= q.id %>/invoice" onsubmit="return confirm('Create the invoice for <%= money(totals.total) %>? The prices are locked once invoiced.')"><button class="btn primary">Create invoice →</button></form><% } %>
+    </div>
+  </div>
+<% } else { %>
+  <div class="pagehead"><h2>Invoice</h2>
+    <% if (q.paid_at) { %><span class="status s-approved">Paid <%= fmtDate(q.paid_at).split(',').slice(0, 2).join(',') %></span><% } else if (q.invoice_due && q.invoice_due < today) { %><span class="status s-changes_requested">Past due</span><% } else { %><span class="status s-sent">Open</span><% } %></div>
+  <div class="grid4">
+    <div><div class="label">Invoiced</div><%= fmtDate(q.invoiced_at) %></div>
+    <div><div class="label">Due</div><%= fmtDay(q.invoice_due) %></div>
+    <div><div class="label">Invoice total</div><strong><%= money(amountDue) %></strong></div>
+    <div><div class="label">Balance</div><strong class="<%= balance > 0 ? 'overdue' : 'ok-text' %>"><%= money(balance) %></strong></div>
+  </div>
+  <p class="muted small">Send the customer link above so they can see the invoice. Online payment (Stripe) comes in the next build; for now, record payments below.</p>
+  <% if (can('void_invoices')) { %>
+  <form method="post" action="/invoices/<%= q.id %>/void" onsubmit="return confirm('Void this invoice and move it back to a job? Recorded payments are kept.')"><button class="btn small danger">Void invoice</button></form>
+  <% } %>
+<% } %>
+</section>
+
+<!-- ================= DESIGNS ================= -->
+<section class="card" id="designs">
+  <h2>1. Designs</h2>
+  <p class="muted small">One design per piece of artwork and location. Price breaks and setup fees count every piece the design goes on, across all garments on this quote.</p>
+  <% if (designs.length) { %>
+  <table class="list">
+    <thead><tr><th>Design</th><th>Decoration</th><th class="num">Pieces</th><th class="num">Each</th><th>Setup</th><th></th></tr></thead>
+    <tbody>
+    <% designs.forEach(d => { const r = priced.designs[d.id]; %>
+      <tr class="<%= editDesign && editDesign.id === d.id ? 'editing-row' : '' %>">
+        <td><strong><%= d.name %></strong><% if (d.notes) { %><div class="muted small"><%= d.notes %></div><% } %></td>
+        <td><%= r.method %><%= r.level ? ' · ' + r.levelLabel + ': ' + r.level : '' %>
+          <div class="muted small"><%= r.qtyBreak ? r.qtyBreak + '+ rate ' + money(r.base) : '' %><% r.addersUsed.forEach(a => { %> · <%= a.name %> +<%= money(a.amount) %><% }) %><% if (r.extra) { %> · extra +<%= money(r.extra) %><% } %></div>
+          <% r.warnings.forEach(w => { %><div class="warnline">⚠ <%= w %></div><% }) %></td>
+        <td class="num"><%= r.qty %></td>
+        <td class="num"><%= money(r.each) %></td>
+        <td><% if (r.setupFull) { %>
+              <% if (r.setupWaived) { %><s class="muted"><%= money(r.setupFull) %></s> <span class="tag ok">Waived</span><div class="muted small"><%= r.setupWaived %></div>
+              <% } else { %><%= money(r.setup) %><div class="muted small"><%= r.setupLabel %><%= r.setupMode === 'perScreen' ? ': ' + r.screens + ' × ' + money(r.screenFee) : '' %></div><% } %>
+            <% } else { %><span class="muted">None</span><% } %></td>
+        <td class="actions"><% if (!locked) { %>
+          <a class="btn small" href="/quotes/<%= q.id %>?design=<%= d.id %>#designform">Edit</a>
+          <form method="post" action="/quotes/<%= q.id %>/designs/<%= d.id %>/delete" onsubmit="return confirm('Remove this design from the quote?')"><button class="btn small danger">Remove</button></form>
+        <% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+
+  <% if (!locked) { const e = editDesign; %>
+  <details class="formbox" id="designform" <%= e || (!designs.length && !items.length) ? 'open' : '' %>>
+    <summary><%= e ? 'Edit design: ' + e.name : '+ Add a design' %></summary>
+    <form method="post" action="/quotes/<%= q.id %>/designs<%= e ? '/' + e.id : '' %>" id="designForm" class="stack">
+      <div class="grid3">
+        <label>Method
+          <select name="method_id" id="dMethod">
+            <% config.methods.forEach(m => { %><option value="<%= m.id %>" <%= e && e.methodId === m.id ? 'selected' : '' %>><%= m.name %></option><% }) %>
+          </select></label>
+        <label><span id="dLevelLabel">Option</span> <select name="level_index" id="dLevel" data-selected="<%= e ? e.levelIndex : 0 %>"></select></label>
+        <label>Location <input name="location" list="locations" value="<%= e ? e.location || '' : '' %>" placeholder="Front, Left chest…"></label>
+      </div>
+      <datalist id="locations"><option>Front</option><option>Full back</option><option>Left chest</option><option>Right chest</option><option>Left sleeve</option><option>Right sleeve</option><option>Back neck</option><option>Hat front</option><option>Leg</option></datalist>
+      <label>Design name <input name="name" value="<%= e ? e.name : '' %>" placeholder="e.g. Team logo (left blank, we'll name it from the location)"></label>
+      <div class="grid3">
+        <label id="dScreensWrap">Screens <input type="number" min="0" step="1" name="screens" id="dScreens" value="<%= e ? e.screens : '' %>">
+          <small class="muted">Usually one per color. Add one for a white underbase on dark garments.</small></label>
+        <label>Extra per piece ($) <input type="number" min="0" step="0.01" name="extra_each" value="<%= e && e.extraEach ? e.extraEach : '' %>">
+          <small class="muted">For anything not on the price sheet.</small></label>
+        <label>Notes <input name="notes" value="<%= e ? e.notes || '' : '' %>" placeholder="PMS colors, size, etc."></label>
+      </div>
+      <div id="dAdders" class="checks"></div>
+      <label class="check" id="dWaiveWrap"><input type="checkbox" name="waive_setup" value="1" <%= e && e.waiveSetup ? 'checked' : '' %>> <span id="dWaiveText">No setup fee: repeat design or customer-provided file</span></label>
+      <% if (!e && items.length) { %><label class="check"><input type="checkbox" name="add_to_all" value="1" checked> Put this design on every garment already on the quote</label><% } %>
+      <div class="row">
+        <button class="btn primary"><%= e ? 'Save design' : 'Add design' %></button>
+        <% if (e) { %><a class="btn" href="/quotes/<%= q.id %>#designs">Cancel</a><% } %>
+      </div>
+    </form>
+  </details>
+  <% } %>
+</section>
+
+<!-- ================= GARMENTS ================= -->
+<section id="items">
+  <h2>2. Items <span class="muted small" style="font-weight:400">garments and promo products</span></h2>
+  <% items.forEach(it => { const p = priced.items[it.id]; %>
+  <% if (it.kind === 'product') { %>
+  <div class="item card promo <%= editItem && editItem.id === it.id ? 'editing' : '' %>">
+    <div class="item-head">
+      <div>
+        <span class="tag promotag">Promo product</span> <strong><%= it.description %></strong>
+        <div class="muted small"><%= [it.supplier, it.item_number && '#' + it.item_number, it.color].filter(Boolean).join(' · ') %></div>
+        <% if (it.imprint) { %><div class="small">Imprint: <%= it.imprint %></div><% } %>
+        <div class="small"><strong><%= p.totalQty %></strong> × <%= money(p.unitPrice) %><% if (p.setupFee) { %> + setup <%= money(p.setupFee) %><% } %>
+          <% if (p.unitCost !== null) { %><span class="muted"> · your cost <%= money(p.unitCost) %>/ea · margin <strong class="<%= p.margin < 25 ? 'overdue' : '' %>"><%= p.margin %>%</strong></span><% } %></div>
+      </div>
+      <div class="item-total"><%= money(p.total) %></div>
+    </div>
+    <% p.warnings.forEach(w => { %><div class="warnline">⚠ <%= w %></div><% }) %>
+    <% if (!locked) { %>
+    <div class="row item-actions">
+      <a class="btn small" href="/quotes/<%= q.id %>?edit=<%= it.id %>#productform">Edit</a>
+      <form method="post" action="/quotes/<%= q.id %>/items/<%= it.id %>/delete" onsubmit="return confirm('Remove this product?')"><button class="btn small danger">Remove</button></form>
+    </div>
+    <% } %>
+  </div>
+  <% return; } %>
+  <div class="item card <%= editItem && editItem.id === it.id ? 'editing' : '' %>">
+    <div class="item-head">
+      <div>
+        <strong><%= it.description %></strong>
+        <div class="muted small"><%= [it.supplier, it.style, it.color].filter(Boolean).join(' · ') %>
+          · garment <%= it.blank_cost ? money(it.blank_cost) + ' × ' + p.markupMultiplier + ' = ' + money(p.garmentEach) : 'customer supplied' %>
+          · decoration <%= money(p.decoEach) %>/pc</div>
+        <% if (p.designs.length) { %><div class="small">Designs: <%= p.designs.map(id => (designs.find(d => d.id === id) || {}).name).join(', ') %></div><% } %>
+      </div>
+      <div class="item-total"><%= money(p.total) %></div>
+    </div>
+    <table class="sizes">
+      <tr><th>Size</th><% p.sizeLines.forEach(s => { %><td><%= s.size %></td><% }) %><th>Total</th></tr>
+      <tr><th>Qty</th><% p.sizeLines.forEach(s => { %><td><%= s.qty %></td><% }) %><td><strong><%= p.totalQty %></strong></td></tr>
+      <tr><th>Each</th><% p.sizeLines.forEach(s => { %><td><%= money(s.unit) %></td><% }) %><td></td></tr>
+    </table>
+    <% p.warnings.forEach(w => { %><div class="warnline">⚠ <%= w %></div><% }) %>
+    <% if (!locked) { %>
+    <div class="row item-actions">
+      <a class="btn small" href="/quotes/<%= q.id %>?edit=<%= it.id %>#itemform">Edit</a>
+      <form method="post" action="/quotes/<%= q.id %>/items/<%= it.id %>/delete" onsubmit="return confirm('Remove this garment?')"><button class="btn small danger">Remove</button></form>
+    </div>
+    <% } %>
+  </div>
+  <% }) %>
+
+  <% if (!locked) { const ep = editItem && editItem.kind === 'product' ? editItem : null; %>
+  <details class="card formbox promoform" id="productform" <%= ep ? 'open' : '' %>>
+    <summary><%= ep ? 'Edit promo product' : '+ Add a promo product (flat price, no sizes or decoration pricing)' %></summary>
+    <form method="post" action="/quotes/<%= q.id %>/products<%= ep ? '/' + ep.id : '' %>" id="productForm" class="stack">
+      <div class="grid4">
+        <label>Supplier <input name="supplier" list="promoSuppliers" value="<%= ep ? ep.supplier || '' : '' %>" placeholder="HitPromo, PCNA, 4imprint…"></label>
+        <label>Item # <input name="item_number" value="<%= ep ? ep.item_number || '' : '' %>" placeholder="e.g. 16017"></label>
+        <label>Color <input name="color" value="<%= ep ? ep.color || '' : '' %>" placeholder="Blue barrel, white ink"></label>
+        <label>Quantity <input type="number" min="0" step="1" name="qty" value="<%= ep ? ep.qty : '' %>" required></label>
+      </div>
+      <datalist id="promoSuppliers"><option>HitPromo</option><option>PCNA</option><option>Gemline</option><option>Bic Graphic</option><option>Starline</option><option>Leed's</option><option>4imprint</option></datalist>
+      <label>Description shown to the customer <input name="description" value="<%= ep ? ep.description : '' %>" placeholder="Bic Clic Stic pen" required></label>
+      <label>Imprint / decoration notes <input name="imprint" value="<%= ep ? ep.imprint || '' : '' %>" placeholder="1-color pad print, 1.5&quot; x 0.5&quot; logo on barrel"></label>
+      <div class="grid4">
+        <label>Your cost each (staff only) <input type="number" min="0" step="0.001" name="unit_cost" id="pCost" value="<%= ep && ep.unit_cost !== null ? ep.unit_cost : '' %>"></label>
+        <label>Markup % <input type="number" min="0" step="1" id="pMarkup" placeholder="e.g. 60"><small class="muted">Fills in the price from your cost.</small></label>
+        <label>Price each (customer) <input type="number" min="0" step="0.01" name="unit_price" id="pPrice" value="<%= ep ? ep.unit_price : '' %>" required></label>
+        <label>Setup fee (one time) <input type="number" min="0" step="0.01" name="setup_fee" value="<%= ep && ep.setup_fee ? ep.setup_fee : '' %>"></label>
+      </div>
+      <div class="preview" id="pPreview"></div>
+      <div class="row">
+        <button class="btn primary"><%= ep ? 'Save product' : 'Add promo product' %></button>
+        <% if (ep) { %><a class="btn" href="/quotes/<%= q.id %>#items">Cancel</a><% } %>
+      </div>
+    </form>
+  </details>
+  <% } %>
+
+  <% if (!locked && !(editItem && editItem.kind === 'product')) { const e = editItem; %>
+  <div class="card" id="itemform">
+    <h3><%= e ? 'Edit garment' : '+ Add a garment' %></h3>
+    <form method="post" action="/quotes/<%= q.id %>/items<%= e ? '/' + e.id : '' %>" id="itemForm" class="stack">
+      <div class="grid4">
+        <label>Supplier <input name="supplier" list="suppliers" value="<%= e ? e.supplier : '' %>" placeholder="SanMar, S&S…"></label>
+        <label>Style # <input name="style" value="<%= e ? e.style : '' %>" placeholder="PC54"></label>
+        <label>Color <input name="color" value="<%= e ? e.color : '' %>" placeholder="Navy"></label>
+        <label>Blank cost (each) <input type="number" step="0.01" min="0" name="blank_cost" value="<%= e ? e.blank_cost : '' %>" placeholder="0 if customer supplied"></label>
+      </div>
+      <datalist id="suppliers"><option>SanMar</option><option>S&amp;S Activewear</option><option>alphabroder</option><option>Customer supplied</option></datalist>
+      <label>Description shown to the customer <input name="description" value="<%= e ? e.description : '' %>" placeholder="Port & Company Core Cotton Tee"></label>
+      <div>
+        <div class="label">Quantities by size</div>
+        <div class="sizegrid">
+          <% config.sizes.forEach(s => { %>
+            <label><%= s %><% if (config.sizeUpcharges[s]) { %> <span class="muted small">+<%= money(config.sizeUpcharges[s]) %></span><% } %>
+              <input type="number" min="0" step="1" name="size_<%= s %>" value="<%= e && e.sizes[s] ? e.sizes[s] : '' %>"></label>
+          <% }) %>
+        </div>
+      </div>
+      <div>
+        <div class="label">Designs on this garment</div>
+        <% if (designs.length) { %>
+          <div class="checks">
+          <% designs.forEach(d => { %>
+            <label class="check"><input type="checkbox" name="design_<%= d.id %>" value="1" <%= (e ? e.designIds.includes(d.id) : true) ? 'checked' : '' %>> <%= d.name %> <span class="muted small">(<%= priced.designs[d.id].method %>)</span></label>
+          <% }) %>
+          </div>
+        <% } else { %><p class="muted small">No designs yet. Add one above, or add the garment now and pick designs later.</p><% } %>
+      </div>
+      <div class="preview" id="preview"></div>
+      <div class="row">
+        <button class="btn primary"><%= e ? 'Save garment' : 'Add garment' %></button>
+        <% if (e) { %><a class="btn" href="/quotes/<%= q.id %>#items">Cancel</a><% } %>
+      </div>
+    </form>
+  </div>
+  <% } %>
+</section>
+
+<!-- ================= CHARGES ================= -->
+<section class="card" id="charges">
+  <h2>3. Other charges</h2>
+  <% if (charges.length) { %>
+  <table class="list">
+    <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th></th></tr></thead>
+    <tbody>
+    <% charges.forEach(c => { %>
+      <tr><td><%= c.description %></td><td class="num"><%= c.qty %></td><td class="num"><%= money(c.unit_price) %></td><td class="num"><%= money(c.qty * c.unit_price) %></td>
+        <td><% if (!locked) { %><form method="post" action="/quotes/<%= q.id %>/charges/<%= c.id %>/delete"><button class="btn small danger">Remove</button></form><% } %></td></tr>
+    <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+  <% if (!locked) { %>
+  <form method="post" action="/quotes/<%= q.id %>/charges" class="row" style="margin-top:10px">
+    <input name="description" list="chargeList" placeholder="Art fee, rush, packaging…" style="flex:2" required>
+    <input type="number" name="qty" step="0.01" value="1" style="width:90px" title="Quantity">
+    <input type="number" name="unit_price" step="0.01" placeholder="Price" style="width:110px" required>
+    <button class="btn">Add charge</button>
+  </form>
+  <datalist id="chargeList">
+    <option>Art fee - vector recreation (per hour)</option><option>Simulated process separations</option><option>Rush charge</option>
+    <option>Folding &amp; poly bag with sizing</option><option>Sorting / un-bagging (per item)</option><option>Names (per piece)</option>
+    <option>Numbers (per piece)</option><option>Personalization</option><option>Color change</option><option>Photo approval</option>
+    <option>Pre-production sample</option><option>Shipping</option>
+  </datalist>
+  <% } %>
+</section>
+
+<section class="twocol">
+  <div class="card">
+    <h2>Quote details</h2>
+    <form method="post" action="/quotes/<%= q.id %>/details" class="stack">
+      <label>Title <input name="title" value="<%= q.title || '' %>" <%= locked ? 'disabled' : '' %>></label>
+      <label>Price list
+        <select name="price_type" <%= locked ? 'disabled' : '' %> onchange="if(!confirm('Switch price lists? Everything will be repriced when you save.')) this.value='<%= q.price_type %>'">
+          <% PRICE_TYPES.forEach(t => { %><option value="<%= t.id %>" <%= q.price_type === t.id ? 'selected' : '' %>><%= t.name %></option><% }) %>
+        </select>
+      </label>
+      <div class="grid2">
+        <label>Sales tax rate (%) <input type="number" step="0.001" min="0" name="tax_rate" value="<%= q.tax_rate %>" <%= locked || customer.tax_exempt ? 'disabled' : '' %>>
+          <% if (customer.tax_exempt) { %><small class="muted">Customer is tax exempt.</small><% } %></label>
+        <label>Discount ($) <input type="number" step="0.01" min="0" name="discount" value="<%= q.discount %>" <%= locked ? 'disabled' : '' %>></label>
+      </div>
+      <label>In-hands date <input type="date" name="due_date" value="<%= q.due_date || '' %>" <%= locked ? 'disabled' : '' %>></label>
+      <label>Notes to the customer <textarea name="notes" rows="3" <%= locked ? 'disabled' : '' %>><%= q.notes || '' %></textarea></label>
+      <% if (customer.tax_exempt) { %><input type="hidden" name="tax_rate" value="<%= q.tax_rate %>"><% } %>
+      <% if (!locked) { %><button class="btn primary">Save details</button><% } %>
+    </form>
+  </div>
+  <div class="card totals">
+    <h2>Totals</h2>
+    <table>
+      <tr><td>Items &amp; decoration</td><td class="num"><%= money(totals.itemsSubtotal) %></td></tr>
+      <tr><td>Setup fees</td><td class="num"><%= money(totals.setupTotal) %></td></tr>
+      <% if (totals.chargesTotal) { %><tr><td>Other charges</td><td class="num"><%= money(totals.chargesTotal) %></td></tr><% } %>
+      <% if (totals.discount) { %><tr><td>Discount</td><td class="num">−<%= money(totals.discount) %></td></tr><% } %>
+      <tr><td>Sales tax (<%= totals.taxRate %>%)</td><td class="num"><%= money(totals.tax) %></td></tr>
+      <tr class="grand"><td>Total</td><td class="num"><%= money(totals.total) %></td></tr>
+    </table>
+    <p class="muted small">Online payment (Stripe) and sending by email or text are coming in the next build.</p>
+  </div>
+</section>
+
+
+<% if ((q.stage !== 'quote' || q.status === 'approved') && can('view_invoices', 'edit_invoices')) { %>
+<section class="card" id="payments">
+  <div class="pagehead"><h2>Payments</h2>
+    <span class="muted">Paid <strong><%= money(paid) %></strong> of <%= money(amountDue) %> · Balance <strong><%= money(balance) %></strong></span></div>
+  <% if (payments.length) { %>
+  <table class="list">
+    <thead><tr><th>Date</th><th>Method</th><th>Note</th><th>Recorded by</th><th class="num">Amount</th><th></th></tr></thead>
+    <% payments.forEach(p => { %>
+      <tr><td><%= fmtDay(p.paid_on) %></td><td><%= p.method || '' %></td><td class="small"><%= p.note || '' %></td><td class="small muted"><%= p.by_name || '' %></td>
+        <td class="num"><%= money(p.amount) %></td>
+        <td><% if (can('void_invoices')) { %><form method="post" action="/quotes/<%= q.id %>/payments/<%= p.id %>/delete" onsubmit="return confirm('Delete this payment?')"><button class="link danger">Delete</button></form><% } %></td></tr>
+    <% }) %>
+  </table>
+  <% } %>
+  <% if (can('edit_invoices')) { %>
+  <form method="post" action="/quotes/<%= q.id %>/payments" class="row" style="margin-top:10px">
+    <input type="number" step="0.01" min="0.01" name="amount" placeholder="Amount" value="<%= balance > 0 ? balance.toFixed(2) : '' %>" style="width:120px" required>
+    <select name="method"><option>Card</option><option>Check</option><option>Cash</option><option>ACH / bank transfer</option><option>Venmo / Zelle</option><option>Other</option></select>
+    <input type="date" name="paid_on" value="<%= today %>">
+    <input name="note" placeholder="Note (check #, deposit…)" style="flex:1">
+    <button class="btn"><%= q.stage === 'invoice' ? 'Record payment' : 'Record deposit' %></button>
+  </form>
+  <% } %>
+</section>
+<% } %>
+
+<% if (q.stage !== 'quote') { %>
+<section class="card" id="jobcosts">
+  <div class="pagehead"><h2>Job expenses</h2>
+    <a class="btn small" href="/expenses?for_job=<%= q.id %>#add">+ Add expense to this job</a></div>
+  <% if (expenses.length) { %>
+  <table class="list">
+    <% expenses.forEach(e => { %><tr><td class="small"><%= fmtDay(e.spent_on) %></td><td><%= e.category %></td><td class="small"><%= [e.vendor, e.description].filter(Boolean).join(' · ') %></td><td class="num"><%= money(e.amount) %></td></tr><% }) %>
+    <tr><td colspan="3"><strong>Total expenses</strong> <span class="muted small">· Sales before tax <%= money(totals.subtotal - totals.discount) %> · Profit after these expenses <strong><%= money(totals.subtotal - totals.discount - expenseTotal) %></strong></span></td><td class="num"><strong><%= money(expenseTotal) %></strong></td></tr>
+  </table>
+  <% } else { %><p class="muted small">No expenses linked yet. Add blank orders, transfers, freight and similar costs here to see this job's profit.</p><% } %>
+</section>
+<% } %>
+
+<section class="card" id="mockups">
+  <h2>Mockups</h2>
+  <form method="post" action="/quotes/<%= q.id %>/mockups" enctype="multipart/form-data" class="row">
+    <input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple required>
+    <input name="label" placeholder="Label (optional), e.g. Front v2">
+    <button class="btn primary">Upload</button>
+  </form>
+  <div class="mockgrid">
+    <% mockups.forEach(m => { %>
+      <div class="mock">
+        <% if (m.mime === 'application/pdf') { %>
+          <a class="pdf" href="/files/mockups/<%= m.id %>" target="_blank">PDF · <%= m.original_name %></a>
+        <% } else { %>
+          <a href="/files/mockups/<%= m.id %>" target="_blank"><img src="/files/mockups/<%= m.id %>" alt="<%= m.label %>"></a>
+        <% } %>
+        <div class="mock-meta">
+          <strong><%= m.label %></strong>
+          <span class="status m-<%= m.status %>"><%= m.status === 'approved' ? 'Approved' : m.status === 'changes' ? 'Changes requested' : 'Waiting on customer' %></span>
+          <% if (m.responded_at) { %><div class="small muted"><%= m.response_name %>, <%= fmtDate(m.responded_at) %></div><% } %>
+          <% if (m.response_comment) { %><div class="comment">“<%= m.response_comment %>”</div><% } %>
+          <form method="post" action="/quotes/<%= q.id %>/mockups/<%= m.id %>/delete" onsubmit="return confirm('Delete this mockup?')"><button class="link danger">Delete</button></form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+  <% if (!mockups.length) { %><p class="empty">No mockups yet. Upload PNG, JPG or PDF files; the customer approves each one separately.</p><% } %>
+</section>
+
+<section class="card">
+  <h2>Activity history</h2>
+  <table class="list log">
+    <% events.forEach(ev => { %>
+      <tr><td class="nowrap muted"><%= fmtDate(ev.created_at) %></td><td><strong><%= ev.actor %></strong></td><td><%= ev.action %><% if (ev.detail) { %><div class="muted small pre"><%= ev.detail %></div><% } %></td></tr>
+    <% }) %>
+  </table>
+  <% if ((q.status === 'draft' || q.status === 'request') && !q.sent_at) { %>
+  <form method="post" action="/quotes/<%= q.id %>/delete" onsubmit="return confirm('Delete this draft quote permanently?')" style="margin-top:12px"><button class="btn small danger">Delete draft</button></form>
+  <% } %>
+</section>
+
+<% if (!locked) { %>
+<script src="/static/js/pricing.js"></script>
+<script>
+const CONFIG = <%- safeJson(config) %>;
+const DATA = <%- safeJson({ items: items.map(i => ({ id: i.id, kind: i.kind, qty: i.qty, unitPrice: i.unit_price, setupFee: i.setup_fee, blankCost: i.blank_cost, sizes: i.sizes, designIds: i.designIds })), designs, charges, discount: q.discount, taxRate: customer.tax_exempt ? 0 : q.tax_rate }) %>;
+const EDIT_ITEM = <%- editItem ? editItem.id : 'null' %>;
+const fmt = n => '$' + Number(n).toFixed(2);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---- design form: options depend on the chosen method ----
+const EDIT_ADDERS = <%- safeJson(editDesign ? editDesign.adderIds : []) %>;
+const dMethod = document.getElementById('dMethod');
+if (dMethod) {
+  const dLevel = document.getElementById('dLevel'), dScreens = document.getElementById('dScreens');
+  let first = true;
+  const refresh = () => {
+    const m = CONFIG.methods.find(x => x.id === dMethod.value);
+    const keep = first ? dLevel.dataset.selected : 0;
+    document.getElementById('dLevelLabel').textContent = m.levelLabel;
+    dLevel.innerHTML = m.levels.map((l, i) => `<option value="${i}" ${String(i) === String(keep) ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    const perScreen = m.setup.mode === 'perScreen';
+    document.getElementById('dScreensWrap').style.display = perScreen ? '' : 'none';
+    if (perScreen && (!first || dScreens.value === '')) dScreens.value = /^\d+$/.test(m.levels[dLevel.value]) ? Number(m.levels[dLevel.value]) : 1;
+    const hasSetup = m.setup.mode !== 'none';
+    document.getElementById('dWaiveWrap').style.display = hasSetup ? '' : 'none';
+    document.getElementById('dWaiveText').textContent = m.id === 'embroidery'
+      ? 'No digitizing fee: customer provided the file, or it repeats a past design'
+      : `No ${m.setup.label.toLowerCase()} fee (repeat design or customer-provided)`;
+    document.getElementById('dAdders').innerHTML = (m.adders || []).map(a => {
+      const amt = a.percent != null ? `+${a.percent}%` : `+${fmt(a.each)}${a.overQty != null && a.eachOver != null ? ` (${fmt(a.eachOver)} at ${a.overQty}+)` : ''}`;
+      const on = first && EDIT_ADDERS.includes(a.id);
+      return `<label class="check"><input type="checkbox" name="adder_${esc(a.id)}" value="1" ${on ? 'checked' : ''}> ${esc(a.name)} <span class="muted small">${amt}</span></label>`;
+    }).join('');
+    first = false;
+  };
+  dMethod.addEventListener('change', refresh);
+  dLevel.addEventListener('change', () => {
+    const m = CONFIG.methods.find(x => x.id === dMethod.value);
+    if (m.setup.mode === 'perScreen' && /^\d+$/.test(m.levels[dLevel.value])) dScreens.value = Number(m.levels[dLevel.value]);
+  });
+  refresh();
+}
+
+// ---- promo product form: markup helper and live total ----
+const pForm = document.getElementById('productForm');
+if (pForm) {
+  const cost = document.getElementById('pCost'), mk = document.getElementById('pMarkup'), price = document.getElementById('pPrice');
+  const showP = () => {
+    const fd = new FormData(pForm), qty = Number(fd.get('qty')) || 0, pr = Number(fd.get('unit_price')) || 0, setup = Number(fd.get('setup_fee')) || 0;
+    const c = fd.get('unit_cost') === '' ? null : Number(fd.get('unit_cost'));
+    const total = Math.round((qty * pr + setup) * 100) / 100;
+    let html = `<div class="preview-head"><span>${qty} × ${fmt(pr)}${setup ? ' + setup ' + fmt(setup) : ''}</span><strong>${fmt(total)}</strong></div>`;
+    if (c !== null && total) { const prof = total - qty * c; html += `<div class="small">Your cost ${fmt(qty * c)} · profit ${fmt(prof)} · margin ${(prof / total * 100).toFixed(1)}%</div>`; }
+    document.getElementById('pPreview').innerHTML = html;
+  };
+  mk.addEventListener('input', () => { if (cost.value !== '' && mk.value !== '') price.value = (Number(cost.value) * (1 + Number(mk.value) / 100)).toFixed(2); showP(); });
+  pForm.addEventListener('input', showP);
+  showP();
+}
+
+// ---- garment form: live price preview using the whole quote ----
+const form = document.getElementById('itemForm');
+if (form) {
+  const update = () => {
+    const fd = new FormData(form);
+    const sizes = {};
+    CONFIG.sizes.forEach(s => { const v = Number(fd.get('size_' + s)); if (v > 0) sizes[s] = v; });
+    const designIds = DATA.designs.filter(d => fd.get('design_' + d.id)).map(d => d.id);
+    const me = { id: EDIT_ITEM ?? 'new', blankCost: Number(fd.get('blank_cost')) || 0, sizes, designIds };
+    const items = DATA.items.filter(i => i.id !== EDIT_ITEM).concat([me]);
+    const r = Pricing.priceQuote(CONFIG, { ...DATA, items });
+    const p = r.items[me.id];
+    const el = document.getElementById('preview');
+    if (!p.totalQty) { el.innerHTML = '<span class="muted">Enter quantities to see the price.</span>'; return; }
+    const setupNotes = designIds.map(id => { const d = r.designs[id], name = DATA.designs.find(x => x.id === id).name;
+      return `${esc(name)}: ${d.qty} pcs on quote → ${fmt(d.each)}/pc${d.setupFull ? (d.setupWaived ? ', setup waived' : `, setup ${fmt(d.setup)}`) : ''}`; });
+    el.innerHTML = `
+      <div class="preview-head"><span>${p.totalQty} pcs · garment ${fmt(p.garmentEach)} + decoration ${fmt(p.decoEach)} each</span><strong>${fmt(p.total)}</strong></div>
+      <div class="small">${p.sizeLines.map(s => `${esc(s.size)}: ${s.qty} × ${fmt(s.unit)}`).join(' &nbsp;·&nbsp; ')}</div>
+      ${setupNotes.length ? `<div class="small muted">${setupNotes.join('<br>')}</div>` : ''}
+      <div class="small">Quote total with this garment: <strong>${fmt(r.totals.total)}</strong></div>`;
+  };
+  form.addEventListener('input', update);
+  update();
+}
+</script>
+<% } %>
+<%- include('partials/footer') %>

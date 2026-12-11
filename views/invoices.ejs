@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div><h1>Invoices</h1><p class="muted">Unpaid balance across all invoices: <strong><%= money(outstanding) %></strong></p></div>
+</div>
+<div class="tabs">
+  <a href="/invoices?show=unpaid" class="<%= show === 'unpaid' ? 'on' : '' %>">Unpaid</a>
+  <a href="/invoices?show=paid" class="<%= show === 'paid' ? 'on' : '' %>">Paid</a>
+  <a href="/invoices?show=all" class="<%= show === 'all' ? 'on' : '' %>">All</a>
+</div>
+<table class="list">
+  <thead><tr><th>#</th><th>Customer</th><th>Invoiced</th><th>Due</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th></tr></thead>
+  <tbody>
+  <% invoices.forEach(i => { const bal = Math.round((i.inv_total - i.paid) * 100) / 100; const late = !i.paid_at && i.invoice_due && i.invoice_due < today; %>
+    <tr class="clickable" onclick="location='/quotes/<%= i.id %>'">
+      <td><a href="/quotes/<%= i.id %>">#<%= i.number %></a></td>
+      <td><%= i.customer_company || i.customer_name %><% if (i.title) { %><div class="muted small"><%= i.title %></div><% } %></td>
+      <td class="small"><%= fmtDate(i.invoiced_at).split(',').slice(0, 2).join(',') %></td>
+      <td class="small <%= late ? 'overdue' : '' %>"><%= fmtDay(i.invoice_due) %></td>
+      <td class="num"><%= money(i.inv_total) %></td>
+      <td class="num"><%= money(i.paid) %></td>
+      <td class="num"><strong><%= money(bal) %></strong></td>
+      <td><% if (i.paid_at) { %><span class="status s-approved">Paid</span><% } else if (late) { %><span class="status s-changes_requested">Past due</span><% } else { %><span class="status s-sent">Open</span><% } %></td>
+    </tr>
+  <% }) %>
+  <% if (!invoices.length) { %><tr><td colspan="8" class="empty">No invoices here.</td></tr><% } %>
+  </tbody>
+</table>
+<%- include('partials/footer') %>

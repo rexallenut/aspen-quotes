@@ -1,0 +1,51 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <h1>Quotes</h1>
+  <div class="row"><a class="btn" href="/share-form">Request form: link &amp; embed</a><% if (can('edit_quotes')) { %><a class="btn primary" href="/quotes/new">+ New quote</a><% } %></div>
+</div>
+<div class="tabs">
+  <a href="/quotes?status=followup" class="<%= status === 'followup' ? 'on' : '' %> followtab">Needs follow-up <span class="count <%= counts.followup ? 'hot' : '' %>"><%= counts.followup || 0 %></span></a>
+  <a href="/quotes" class="<%= !status ? 'on' : '' %>">All open quotes</a>
+  <% Object.entries(STATUS_LABELS).forEach(([k, v]) => { %>
+    <a href="/quotes?status=<%= k %>" class="<%= status === k ? 'on' : '' %>"><%= v %> <span class="count"><%= counts[k] || 0 %></span></a>
+  <% }) %>
+</div>
+<% if (pendingMockups) { %><div class="flash warn"><%= pendingMockups %> mockup<%= pendingMockups > 1 ? 's have' : ' has' %> customer change requests. Open the quote to see them.</div><% } %>
+<% if (status === 'followup') { %>
+<p class="muted">Quotes sent <%= followDays %>+ days ago with no approval and no follow-up since. Log a follow-up to take one off this list for another <%= followDays %> days. Change the number of days under Admin → Settings.</p>
+<table class="list">
+  <thead><tr><th>#</th><th>Customer</th><th>Contact</th><th>Waiting since</th><th class="num">Total</th><th>Log follow-up</th></tr></thead>
+  <tbody>
+  <% quotes.forEach(q => { const since = q.last_followup_at || q.sent_at; const days = Math.floor((Date.now() - new Date(since.replace(' ', 'T') + 'Z').getTime()) / 86400000); %>
+    <tr>
+      <td><a href="/quotes/<%= q.id %>"><%= q.number %></a></td>
+      <td><%= q.customer_name %><% if (q.customer_company) { %> <span class="muted">· <%= q.customer_company %></span><% } %><% if (q.status === 'changes_requested') { %> <span class="status s-changes_requested">Changes requested</span><% } %></td>
+      <td class="small"><% if (q.customer_phone) { %><a href="tel:<%= q.customer_phone %>"><%= q.customer_phone %></a><br><% } %><% if (q.customer_email) { %><a href="mailto:<%= q.customer_email %>"><%= q.customer_email %></a><% } %></td>
+      <td class="small"><strong class="overdue"><%= days %> days</strong><div class="muted"><%= q.last_followup_at ? 'last follow-up' : 'sent' %> <%= fmtDate(since) %></div></td>
+      <td class="num"><%= money(q.total) %></td>
+      <td><form method="post" action="/quotes/<%= q.id %>/followup" class="row nowrap"><input type="hidden" name="back" value="list"><input name="note" placeholder="Note" style="width:150px"><button class="btn small">Logged</button></form></td>
+    </tr>
+  <% }) %>
+  <% if (!quotes.length) { %><tr><td colspan="6" class="empty">Nothing to follow up on.</td></tr><% } %>
+  </tbody>
+</table>
+<% } else { %>
+<table class="list">
+  <thead><tr><th>#</th><th>Customer</th><th>Type</th><th>Title</th><th>Status</th><th>Updated</th><th class="num">Total</th></tr></thead>
+  <tbody>
+  <% quotes.forEach(q => { %>
+    <tr class="clickable" onclick="location='/quotes/<%= q.id %>'">
+      <td><a href="/quotes/<%= q.id %>"><%= q.number %></a></td>
+      <td><%= q.customer_name %><% if (q.customer_company) { %> <span class="muted">· <%= q.customer_company %></span><% } %></td>
+      <td><span class="type type-<%= q.price_type %>"><%= typeName(q.price_type) %></span></td>
+      <td><%= q.title || '' %></td>
+      <td><span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span></td>
+      <td><%= fmtDate(q.updated_at) %></td>
+      <td class="num"><%= money(q.total) %></td>
+    </tr>
+  <% }) %>
+  <% if (!quotes.length) { %><tr><td colspan="7" class="empty">No quotes here yet.</td></tr><% } %>
+  </tbody>
+</table>
+<% } %>
+<%- include('partials/footer') %>

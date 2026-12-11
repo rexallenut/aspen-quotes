@@ -1,0 +1,16 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <h1>Notifications</h1>
+  <form method="post" action="/notifications/read-all"><button class="btn small">Mark all read</button></form>
+</div>
+<p class="muted small">You're notified when a customer approves a quote, asks for changes, or responds to a mockup, when a job is assigned to you, and (owners) when a job is complete and ready to invoice. Email and text alerts come when the app is hosted online.</p>
+<table class="list">
+  <% notes.forEach(n => { %>
+    <tr class="<%= n.read_at ? 'dim' : 'unread' %>">
+      <td class="nowrap small muted"><%= fmtDate(n.created_at) %></td>
+      <td><a href="/notifications/<%= n.id %>/open"><%= n.message %></a></td>
+    </tr>
+  <% }) %>
+  <% if (!notes.length) { %><tr><td class="empty">No notifications yet.</td></tr><% } %>
+</table>
+<%- include('partials/footer') %>

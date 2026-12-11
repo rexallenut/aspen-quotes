@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %> · <%= shop.name %></title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<% if (user) { const isOn = p => path === p || path.startsWith(p + '/'); %>
+<header class="topbar noprint">
+  <a class="brand" href="/dashboard" title="<%= shop.name %>"><% if (locals.logoUrl) { %><img class="brandlogo" src="<%= logoUrl %>" alt="<%= shop.name %>"><% } else { %><%= shop.name %><% } %></a>
+  <nav>
+    <a href="/dashboard" class="<%= isOn('/dashboard') ? 'on' : '' %>">Dashboard</a>
+    <% if (can('view_quotes')) { %><a href="/quotes" class="<%= isOn('/quotes') ? 'on' : '' %>">Quotes</a><% } %>
+    <% if (can('view_jobs')) { %><a href="/jobs" class="<%= isOn('/jobs') ? 'on' : '' %>">Jobs</a><% } %>
+    <% if (can('view_invoices')) { %><a href="/invoices" class="<%= isOn('/invoices') ? 'on' : '' %>">Invoices</a><% } %>
+    <% if (can('view_jobs')) { %><a href="/calendar" class="<%= isOn('/calendar') ? 'on' : '' %>">Calendar</a><% } %>
+    <% if (can('view_quotes')) { %><a href="/customers" class="<%= isOn('/customers') ? 'on' : '' %>">Customers</a><% } %>
+    <a href="/time" class="<%= isOn('/time') ? 'on' : '' %>">Time</a>
+    <a href="/expenses" class="<%= isOn('/expenses') ? 'on' : '' %>">Expenses</a>
+    <% if (can('view_reports', 'view_reports_dept')) { %><a href="/reports" class="<%= isOn('/reports') ? 'on' : '' %>">Reports</a><% } %>
+    <% if (can('edit_pricing', 'manage_team', 'manage_settings') || user.position === 'owner') { %>
+      <details class="adminmenu">
+        <summary class="<%= ['/pricing','/team','/settings','/positions'].some(isOn) ? 'on' : '' %>">Admin ▾</summary>
+        <div class="menu">
+          <% if (can('edit_pricing')) { %><a href="/pricing">Pricing</a><% } %>
+          <% if (can('manage_team')) { %><a href="/team">Team &amp; departments</a><% } %>
+          <% if (user.position === 'owner') { %><a href="/positions">Positions &amp; permissions</a><a href="/settings/security">Sign-in security</a><a href="/backups">Backups</a><% } %>
+          <% if (can('manage_settings')) { %><a href="/settings">Settings</a><% } %>
+        </div>
+      </details>
+    <% } %>
+  </nav>
+  <div class="who">
+    <% if (locals.clockedIn) { %>
+      <form method="post" action="/clock/out" onsubmit="return confirm('Clock out now?')"><button class="clockbtn on" title="Clocked in since <%= new Date(clockedIn.clock_in).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) %>">● Clocked in · Clock out</button></form>
+    <% } else { %>
+      <form method="post" action="/clock/in"><button class="clockbtn">Clock in</button></form>
+    <% } %>
+    <a href="/notifications" class="bell" title="Notifications">🔔<% if (locals.unread) { %><span class="badge"><%= unread %></span><% } %></a>
+    <a href="/account"><%= user.name %></a>
+    <form method="post" action="/logout"><button class="link">Sign out</button></form>
+  </div>
+</header>
+<% } %>
+<main class="<%= user ? '' : 'narrow' %>">
+<% if (flash) { %><div class="flash <%= flash.type %>"><%= flash.msg %></div><% } %>

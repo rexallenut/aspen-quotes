@@ -1,0 +1,64 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div><h1>Quote request form</h1><p class="muted"><%= count %> request<%= count === 1 ? '' : 's' %> in the last 30 days</p></div>
+  <a class="btn" href="/request" target="_blank">Open the form</a>
+</div>
+<% if (isLocal) { %>
+  <div class="flash warn">The app is running on this computer only, so these links only work here for now. Once the app is online they'll use your real web address. Share them after that.</div>
+<% } %>
+
+<div class="twocol">
+  <section class="card">
+    <h2>1. Share a link</h2>
+    <p class="muted small">Works anywhere: Facebook posts and pages, Messenger, Instagram bio, forums, group chats, texts, email signatures. Facebook shows your logo and title in the preview.</p>
+    <div class="row"><input id="link" readonly value="<%= base %>/request" style="flex:1"><button type="button" class="btn" onclick="copy('link', this)">Copy link</button></div>
+  </section>
+  <section class="card">
+    <h2>2. Put it on your website</h2>
+    <p class="muted small">Paste this into your website where you want the form (in Wix, Squarespace, WordPress, or Shopify, add an "Embed" or "Custom HTML" block). It resizes itself to fit.</p>
+    <textarea id="embed" readonly rows="8" class="code"><div id="quote-request-form"></div>
+<script>
+(function () {
+  var f = document.createElement('iframe');
+  f.src = '<%= base %>/request/embed';
+  f.title = 'Request a quote';
+  f.style.cssText = 'width:100%;border:0;min-height:900px;';
+  document.getElementById('quote-request-form').appendChild(f);
+  window.addEventListener('message', function (e) {
+    if (e.source === f.contentWindow && e.data && e.data.type === 'quote-form-height') f.style.height = e.data.height + 'px';
+  });
+})();
+</script></textarea>
+    <div class="row" style="margin-top:8px">
+      <button type="button" class="btn" onclick="copy('embed', this)">Copy embed code</button>
+      <span class="muted small">Website builder won't allow scripts? Use a plain button that links to the address in box 1.</span>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <h2>How requests show up</h2>
+  <ul class="small">
+    <li>Each request becomes a quote marked <span class="status s-request">New request</span>, with the customer's details already filled in and their artwork attached.</li>
+    <li>If the email or phone matches an existing customer, it's added to that customer. Otherwise a new <strong>Retail</strong> customer is created; change their type on the customer page if needed.</li>
+    <li>Everyone who can edit quotes gets a notification, and new requests appear at the top of the dashboard.</li>
+    <li>Spam protection is built in: a hidden trap field, a minimum time on the page, and a limit of 5 requests per hour from one connection.</li>
+  </ul>
+</section>
+
+<% if (can('manage_settings')) { %>
+<section class="card" style="max-width:720px">
+  <h2>Form wording</h2>
+  <form method="post" action="/share-form" class="stack">
+    <label class="check"><input type="checkbox" name="enabled" value="1" <%= s.enabled ? 'checked' : '' %>> Accept requests (uncheck to pause the form)</label>
+    <label>Title <input name="title" value="<%= s.title %>"></label>
+    <label>Intro text <textarea name="intro" rows="2"><%= s.intro %></textarea></label>
+    <label>Thank-you message <textarea name="thanks" rows="2"><%= s.thanks %></textarea></label>
+    <div><button class="btn primary">Save</button></div>
+  </form>
+</section>
+<% } %>
+<script>
+function copy(id, btn) { const el = document.getElementById(id), was = btn.textContent; el.select(); navigator.clipboard.writeText(el.value); btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = was; }, 1500); }
+</script>
+<%- include('partials/footer') %>

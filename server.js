@@ -1,0 +1,973 @@
+// Shop quoting app - prototype.
+// Run with: npm start   (then open http://localhost:3000)
+const express = require('express');
+const session = require('express-session');
+const bcrypt = require('bcryptjs');
+const multer = require('multer');
+const crypto = require('crypto');
+const path = require('path');
+const fs = require('fs');
+const { db, getSetting, setSetting, logEvent, fixFileName, DATA_DIR } = require('./db');
+const twoFactor = require('./lib/twofactor')({ db, getSetting, setSetting });
+const Pricing = require('./pricing');
+const PRICE_SHEETS = require('./price_sheets');
+
+const PORT = Number(process.env.PORT) || 3000;
+const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const app = express();
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+app.set('trust proxy', 1);
+// Exact web addresses only: /Backups or /backups/ must not slip past the permission rules.
+app.set('case sensitive routing', true);
+app.set('strict routing', true);
+app.disable('x-powered-by');
+// Only the public request form may be shown inside another website. Everything else refuses,
+// which stops other sites from tricking staff into clicking buttons inside a hidden frame.
+app.use((req, res, next) => {
+  if (req.path !== '/request/embed') { res.setHeader('X-Frame-Options', 'SAMEORIGIN'); res.setHeader('Content-Security-Policy', "frame-ancestors 'self'"); }
+  next();
+});
+// Safe defaults so any page (including error pages) can always render.
+Object.assign(app.locals, {
+  user: null, flash: null, path: '', logoUrl: null, shop: { name: 'Quote App', email: '', phone: '', address: '', terms: '' },
+  money: n => '$' + (Number(n) || 0).toFixed(2), fmtDate: s => s || '', STATUS_LABELS: {}, PRICE_TYPES: [], typeName: t => t,
+  safeJson: v => JSON.stringify(v).replace(/</g, '\\u003c'),
+  can: () => false, POSITIONS: [], positionName: p => p || ''
+});
+
+// ---------- helpers ----------
+function getSessionSecret() {
+  let s = getSetting('sessionSecret');
+  if (!s) { s = crypto.randomBytes(32).toString('hex'); setSetting('sessionSecret', s); }
+  return s;
+}
+const TYPE_IDS = Pricing.PRICE_TYPES.map(t => t.id);
+const validType = t => (TYPE_IDS.includes(t) ? t : 'retail');
+const typeName = t => (Pricing.PRICE_TYPES.find(x => x.id === t) || { name: t }).name;
+function pricingConfig(type) {
+  type = validType(type);
+  return getSetting(`pricing_${type}`) || PRICE_SHEETS[type];
+}
+function shopInfo() {
+  const s = getSetting('shop', { name: 'Your Shop', email: '', phone: '', address: '', defaultTaxRate: 0, terms: '' });
+  if (s.logo === undefined) s.logo = ''; // '' = no logo, otherwise an uploaded file in uploads
+  return s;
+}
+const money = n => '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function fmtDate(s) {
+  if (!s) return '';
+  const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
+  return isNaN(d) ? s : d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+const STATUS_LABELS = { request: 'New request', draft: 'Draft', sent: 'Sent', changes_requested: 'Changes requested', approved: 'Approved' };
+const JOB_STATUSES = { new: 'New: needs ordering', ordered: 'Blanks ordered', received: 'Blanks received', in_production: 'In production', complete: 'Complete' };
+const STAGE_LABELS = { quote: 'Quote', job: 'Job', invoice: 'Invoice' };
+// Local calendar date (YYYY-MM-DD) on this computer.
+function localDate(d = new Date()) {
+  const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return z.toISOString().slice(0, 10);
+}
+function addDays(ymd, n) {
+  const d = new Date(ymd + 'T12:00:00'); d.setDate(d.getDate() + n); return localDate(d);
+}
+function fmtDay(ymd) {
+  if (!ymd) return '';
+  const d = new Date(ymd + 'T12:00:00');
+  return isNaN(d) ? ymd : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
+// In-app notifications. Sends one to each listed user (skipping duplicates, inactive users, and the person who did it).
+function notify(userIds, message, link, exceptUserId) {
+  const ids = [...new Set(userIds.filter(Boolean).map(Number))].filter(id => id !== exceptUserId);
+  for (const id of ids) {
+    const u = db.prepare('SELECT active FROM users WHERE id = ?').get(id);
+    if (u && u.active) db.prepare('INSERT INTO notifications (user_id, message, link) VALUES (?, ?, ?)').run(id, message, link || null);
+  }
+}
+const ownerIds = () => db.prepare("SELECT id FROM users WHERE position IN ('owner', 'manager') AND active = 1").all().map(r => r.id);
+function watchersOf(q) { return [...ownerIds(), q.created_by, q.assigned_to]; }
+const safeJson = v => JSON.stringify(v).replace(/</g, '\\u003c');
+const userCount = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+const clientIp = req => req.ip || '';
+
+function flash(req, type, msg) { req.session.flash = { type, msg }; }
+function back(req, res, fallback) { res.redirect(req.get('Referer') || fallback || '/'); }
+
+// ---------- middleware ----------
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
+// The hosting service checks this address to know the app is running.
+app.get('/healthz', (req, res) => { try { db.prepare('SELECT 1').get(); res.type('text').send('ok'); } catch { res.status(500).type('text').send('database error'); } });
+app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.get('/logo', (req, res) => {
+  const logo = shopInfo().logo;
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (!logo || !/^logo-[a-f0-9]+\.(png|jpg|webp|gif)$/.test(logo)) return res.sendStatus(404);
+  res.sendFile(path.join(UPLOAD_DIR, logo));
+});
+app.get('/static/js/pricing.js', (req, res) => res.sendFile(path.join(__dirname, 'pricing.js')));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+// Online (NODE_ENV=production) the app is only reachable over https, so cookies are marked secure.
+const IS_PROD = process.env.NODE_ENV === 'production';
+const sessionStore = require('./lib/sessionStore')(session, db);
+app.use(session({
+  name: 'shopq.sid',
+  secret: process.env.SESSION_SECRET || getSessionSecret(),
+  store: sessionStore,
+  resave: false,
+  saveUninitialized: false,
+  rolling: true,                       // stay signed in while you're using it; sign out after 12 idle hours
+  cookie: { httpOnly: true, sameSite: 'lax', secure: IS_PROD || process.env.COOKIE_SECURE === '1', maxAge: 12 * 60 * 60 * 1000 }
+}));
+
+// Basic protection against other websites submitting forms to this app.
+app.use((req, res, next) => {
+  if (req.method === 'POST' && req.headers.origin) {
+    try {
+      if (new URL(req.headers.origin).host !== req.headers.host) return res.status(403).send('Blocked: request came from another site.');
+    } catch { return res.status(403).send('Blocked.'); }
+  }
+  next();
+});
+
+app.use((req, res, next) => {
+  res.locals.user = null;
+  if (req.session.userId) {
+    const u = db.prepare('SELECT id, name, email, role, position, department_id, active FROM users WHERE id = ?').get(req.session.userId);
+    if (u && u.active) { req.user = u; res.locals.user = u; }
+    else delete req.session.userId;
+  }
+  // 2-step sign-in: a session that moved away from the shop is asked for a code (see lib/twofactorRoutes.js).
+  if (req.user && ctx.roamingCheck) return ctx.roamingCheck(req, res, () => afterUser(req, res, next));
+  afterUser(req, res, next);
+});
+function afterUser(req, res, next) {
+  res.locals.shop = shopInfo();
+  res.locals.logoUrl = res.locals.shop.logo ? `/logo?v=${encodeURIComponent(res.locals.shop.logo)}` : null;
+  res.locals.money = money;
+  res.locals.fmtDate = fmtDate;
+  res.locals.STATUS_LABELS = STATUS_LABELS;
+  res.locals.safeJson = safeJson;
+  res.locals.PRICE_TYPES = Pricing.PRICE_TYPES;
+  res.locals.typeName = typeName;
+  res.locals.JOB_STATUSES = JOB_STATUSES;
+  res.locals.STAGE_LABELS = STAGE_LABELS;
+  res.locals.fmtDay = fmtDay;
+  res.locals.today = localDate();
+  res.locals.unread = 0;
+  res.locals.clockedIn = null;
+  if (req.user) {
+    res.locals.unread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(req.user.id).n;
+    res.locals.clockedIn = db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1').get(req.user.id) || null;
+  }
+  res.locals.flash = req.session.flash || null;
+  res.locals.path = req.path;
+  delete req.session.flash;
+  next();
+}
+
+// First run: create the owner account before anything else.
+app.use((req, res, next) => {
+  if (req.path.startsWith('/static') || req.path === '/setup') return next();
+  if (userCount() === 0) return res.redirect('/setup');
+  next();
+});
+
+const Perm = require('./lib/permissions')(app, { db, getSetting, setSetting });
+
+function requireLogin(req, res, next) {
+  if (!req.user) { req.session.returnTo = req.originalUrl; return res.redirect('/login'); }
+  next();
+}
+function requireOwner(req, res, next) {
+  // Login check only; routes use requirePerm(...) below for the actual permission.
+  if (!req.user) return res.redirect('/login');
+  next();
+}
+// A second, independent check for the most sensitive pages, so one rulebook mistake can't open them.
+const requirePerm = (...perms) => (req, res, next) => {
+  if (!req.user) return res.redirect('/login');
+  const ok = perms.some(p => (p === '__owner' ? req.user.position === 'owner' : req.can(p)));
+  if (ok) return next();
+  res.status(403).render('error', { title: 'Not available for your position', message: 'Your position doesn\'t have access to this.' });
+};
+
+// ---------- setup & login ----------
+app.get('/setup', (req, res) => {
+  if (userCount() > 0) return res.redirect('/login');
+  res.render('setup', { title: 'Set up your shop', error: null, form: {}, needToken: Boolean(process.env.SETUP_TOKEN) });
+});
+app.post('/setup', (req, res) => {
+  if (userCount() > 0) return res.redirect('/login');
+  // Online, the first-run page also asks for the SETUP_TOKEN from the host's settings, so a stranger can't claim the shop first.
+  const need = process.env.SETUP_TOKEN;
+  if (need) {
+    const got = Buffer.from(String(req.body.setup_token || '').trim()), want = Buffer.from(need);
+    if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) {
+      return res.status(403).render('setup', { title: 'Set up your shop', error: 'That setup code isn\'t right. Copy SETUP_TOKEN from the Environment page in Render.', form: req.body, needToken: true });
+    }
+  }
+  const { shop_name, name, email, password } = req.body;
+  const error = !shop_name || !name || !email ? 'Fill in every field.' : (!password || password.length < 10 ? 'Use a password of at least 10 characters.' : null);
+  if (error) return res.render('setup', { title: 'Set up your shop', error, form: req.body, needToken: Boolean(need) });
+  setSetting('shop', { ...shopInfo(), name: shop_name.trim() });
+  for (const t of TYPE_IDS) if (!getSetting(`pricing_${t}`)) setSetting(`pricing_${t}`, PRICE_SHEETS[t]);
+  const r = db.prepare('INSERT INTO users (name, email, password_hash, role, position) VALUES (?, ?, ?, ?, ?)')
+    .run(name.trim(), email.trim(), bcrypt.hashSync(password, 12), 'owner', 'owner');
+  req.session.regenerate(() => { req.session.userId = Number(r.lastInsertRowid); req.session.via = 'setup'; res.redirect('/dashboard'); });
+});
+
+// Wrong passwords are limited per account from each internet address (5 per 15 min) and per address overall (30).
+// Everyone in the shop shares one address, so one person's typos shouldn't lock out the others.
+const loginAttempts = new Map(); // key -> {count, first}
+const WINDOW = 15 * 60 * 1000;
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password-' + Date.now(), 12);
+const over = (key, max) => { const r = loginAttempts.get(key); return r && r.count >= max && Date.now() - r.first < WINDOW; };
+const bump = key => { const r = loginAttempts.get(key); const n = r && Date.now() - r.first < WINDOW ? r : { count: 0, first: Date.now() }; n.count++; loginAttempts.set(key, n); };
+setInterval(() => { for (const [k, r] of loginAttempts) if (Date.now() - r.first > WINDOW) loginAttempts.delete(k); }, WINDOW).unref();
+app.get('/login', (req, res) => {
+  if (req.user) return res.redirect('/dashboard');
+  res.render('login', { title: 'Sign in', error: null, email: '' });
+});
+app.post('/login', (req, res) => {
+  const ip = clientIp(req);
+  const email = String(req.body.email || '').trim();
+  const acct = 'acct:' + email.toLowerCase() + '|' + ip, addr = 'ip:' + ip;
+  if (over(acct, 5) || over(addr, 30)) {
+    return res.status(429).render('login', { title: 'Sign in', error: 'Too many attempts. Wait 15 minutes and try again.', email });
+  }
+  const u = db.prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE').get(email);
+  const pwOk = bcrypt.compareSync(String(req.body.password || ''), u ? u.password_hash : DUMMY_HASH); // same time either way
+  if (!u || !u.active || !pwOk) {
+    bump(acct); bump(addr);
+    return res.status(401).render('login', { title: 'Sign in', error: 'That email and password don\'t match an active account.', email });
+  }
+  loginAttempts.delete(acct);
+  const returnTo = req.session.returnTo;
+  if (twoFactor.needed(req, u)) return ctx.startTwoFactor(req, res, u, returnTo);
+  const via = twoFactor.atShop(req) ? 'shop' : (twoFactor.settings().enforce ? 'device' : 'password');
+  req.session.regenerate(() => {
+    req.session.userId = u.id; req.session.via = via;
+    res.redirect(returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/dashboard');
+  });
+});
+app.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/login')));
+
+app.get('/', (req, res) => res.redirect(req.user ? '/dashboard' : '/login'));
+
+// ---------- account & team ----------
+app.get('/account', requireLogin, (req, res) => res.render('account', { title: 'My account', error: null, ...ctx.accountExtras(req) }));
+app.post('/account/password', requireLogin, (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  const { current, next: nextPw } = req.body;
+  if (!bcrypt.compareSync(String(current || ''), u.password_hash)) return res.render('account', { title: 'My account', error: 'Current password is wrong.', ...ctx.accountExtras(req) });
+  if (!nextPw || nextPw.length < 10) return res.render('account', { title: 'My account', error: 'New password must be at least 10 characters.', ...ctx.accountExtras(req) });
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(nextPw, 12), u.id);
+  sessionStore.destroyForUser(u.id);                    // sign out everywhere else
+  const via = req.session.via;
+  req.session.regenerate(() => {
+    req.session.userId = u.id; req.session.via = via;
+    flash(req, 'ok', 'Password changed. Any other devices were signed out.');
+    res.redirect('/account');
+  });
+});
+
+app.get('/team', requireLogin, requirePerm('manage_team'), (req, res) => {
+  const users = db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate FROM users ORDER BY active DESC, name').all();
+  const departments = db.prepare('SELECT * FROM departments ORDER BY active DESC, name').all();
+  res.render('team', { title: 'Team', users, departments, error: null, ...teamExtras() });
+});
+function teamExtras() {
+  const methods = new Map();
+  for (const t of TYPE_IDS) for (const m of pricingConfig(t).methods) if (!methods.has(m.id)) methods.set(m.id, m.name);
+  methods.set('promo-product', 'Promo products (flat-price items)');
+  return { methods: [...methods].map(([id, name]) => ({ id, name })), methodMap: ctx.methodCalendarMap() };
+}
+app.post('/team', requireLogin, requirePerm('manage_team'), (req, res) => {
+  const { name, email, password } = req.body;
+  const users = () => db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate FROM users ORDER BY active DESC, name').all();
+  const departments = db.prepare('SELECT * FROM departments ORDER BY active DESC, name').all();
+  if (!name || !email) return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'Name and email are required.' });
+  if (!password || password.length < 10) return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'Temporary password must be at least 10 characters.' });
+  try {
+    const rate = Number(req.body.hourly_rate);
+    let position = Perm.validPosition(req.body.position);
+    if (position === 'owner' && req.user.position !== 'owner') position = 'manager';   // only owners can create owners
+    db.prepare('INSERT INTO users (name, email, password_hash, role, position, department_id, hourly_rate) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(name.trim(), email.trim(), bcrypt.hashSync(password, 12), position === 'owner' ? 'owner' : 'staff', position,
+        Number(req.body.department_id) || null, Number.isFinite(rate) && rate > 0 ? rate : null);
+  } catch {
+    return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'An account with that email already exists.' });
+  }
+  flash(req, 'ok', `Added ${name}. Give them their temporary password and ask them to change it under My account.`);
+  res.redirect('/team');
+});
+app.post('/team/:id/toggle', requireLogin, requirePerm('manage_team'), (req, res) => {
+  const id = Number(req.params.id);
+  if (id === req.user.id) { flash(req, 'err', 'You can\'t turn off your own account.'); return res.redirect('/team'); }
+  const tgt = db.prepare('SELECT position FROM users WHERE id = ?').get(id);
+  if (tgt && tgt.position === 'owner' && req.user.position !== 'owner') { flash(req, 'err', 'Only an owner can change an owner\'s account.'); return res.redirect('/team'); }
+  db.prepare('UPDATE users SET active = 1 - active WHERE id = ?').run(id);
+  sessionStore.destroyForUser(id);
+  res.redirect('/team');
+});
+app.post('/team/:id/details', requireLogin, requirePerm('manage_team'), (req, res) => {
+  const id = Number(req.params.id), rate = Number(req.body.hourly_rate);
+  const target = db.prepare('SELECT position FROM users WHERE id = ?').get(id);
+  if (!target) return res.redirect('/team');
+  if (target.position === 'owner' && req.user.position !== 'owner') { flash(req, 'err', 'Only an owner can change an owner\'s account.'); return res.redirect('/team'); }
+  let position = Perm.validPosition(req.body.position);
+  if (position === 'owner' && req.user.position !== 'owner') { flash(req, 'err', 'Only an owner can make someone an owner.'); return res.redirect('/team'); }
+  if (id === req.user.id && position !== req.user.position) { flash(req, 'err', 'You can\'t change your own position. Ask an owner.'); return res.redirect('/team'); }
+  if (target.position === 'owner' && position !== 'owner' && db.prepare("SELECT COUNT(*) AS n FROM users WHERE position = 'owner' AND active = 1").get().n <= 1) {
+    flash(req, 'err', 'There must always be at least one owner.'); return res.redirect('/team');
+  }
+  db.prepare('UPDATE users SET department_id = ?, hourly_rate = ?, position = ?, role = ? WHERE id = ?')
+    .run(Number(req.body.department_id) || null, Number.isFinite(rate) && rate > 0 ? rate : null, position, position === 'owner' ? 'owner' : 'staff', id);
+  flash(req, 'ok', 'Saved.');
+  res.redirect('/team');
+});
+app.post('/departments', requireLogin, requirePerm('manage_team'), (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (name) { try { db.prepare('INSERT INTO departments (name, production) VALUES (?, ?)').run(name, req.body.production ? 1 : 0); } catch { flash(req, 'err', 'That department already exists.'); } }
+  res.redirect('/team#departments');
+});
+// Which production calendar each decoration method goes on when a quote becomes a job.
+app.post('/departments/methods', requireLogin, requirePerm('manage_team'), (req, res) => {
+  const map = {};
+  for (const [k, v] of Object.entries(req.body)) if (k.startsWith('m_') && Number(v)) map[k.slice(2)] = Number(v);
+  setSetting('methodCalendars', map);
+  flash(req, 'ok', 'Calendar matching saved. It applies to quotes converted to jobs from now on.');
+  res.redirect('/team#calendars');
+});
+app.post('/departments/:id', requireLogin, requirePerm('manage_team'), (req, res) => {
+  const name = String(req.body.name || '').trim();
+  try { if (name) db.prepare('UPDATE departments SET name = ?, active = ?, production = ? WHERE id = ?').run(name, req.body.active ? 1 : 0, req.body.production ? 1 : 0, Number(req.params.id)); }
+  catch { flash(req, 'err', 'That name is already used.'); }
+  res.redirect('/team#departments');
+});
+app.post('/team/:id/reset', requireLogin, requirePerm('manage_team'), (req, res) => {
+  const pw = String(req.body.password || '');
+  if (pw.length < 10) { flash(req, 'err', 'Temporary password must be at least 10 characters.'); return res.redirect('/team'); }
+  const tgt = db.prepare('SELECT position FROM users WHERE id = ?').get(Number(req.params.id));
+  if (tgt && tgt.position === 'owner' && req.user.position !== 'owner') { flash(req, 'err', 'Only an owner can reset an owner\'s password.'); return res.redirect('/team'); }
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(pw, 12), Number(req.params.id));
+  sessionStore.destroyForUser(Number(req.params.id));
+  twoFactor.forgetDevices(Number(req.params.id));
+  flash(req, 'ok', 'Password reset.');
+  res.redirect('/team');
+});
+
+// ---------- settings & pricing ----------
+app.get('/settings', requireLogin, requirePerm('manage_settings'), (req, res) => res.render('settings', { title: 'Shop settings' }));
+const LOGO_TYPES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
+const logoUpload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (req, file, cb) => cb(null, 'logo-' + crypto.randomBytes(8).toString('hex') + LOGO_TYPES[file.mimetype])
+  }),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => cb(null, Boolean(LOGO_TYPES[file.mimetype]))
+});
+app.post('/settings', requireLogin, requirePerm('manage_settings'), (req, res) => {
+  logoUpload.single('logo')(req, res, err => {
+    if (err) { flash(req, 'err', err.code === 'LIMIT_FILE_SIZE' ? 'Logo must be under 5 MB.' : 'Logo upload failed. Use a PNG, JPG, WEBP or GIF.'); return res.redirect('/settings'); }
+    const b = req.body;
+    const old = shopInfo();
+    let logo = old.logo;
+    if (req.file) logo = req.file.filename;
+    else if (b.logo_action === 'none') logo = '';
+    if (logo !== old.logo && old.logo) fs.rm(path.join(UPLOAD_DIR, old.logo), { force: true }, () => {});
+    const rate = Number(b.defaultTaxRate);
+    setSetting('shop', {
+      name: String(b.name || '').trim() || 'Your Shop',
+      email: String(b.email || '').trim(),
+      phone: String(b.phone || '').trim(),
+      address: String(b.address || '').trim(),
+      defaultTaxRate: Number.isFinite(rate) && rate >= 0 ? rate : 0,
+      terms: String(b.terms || '').trim(),
+      followUpDays: Math.max(1, Math.floor(Number(b.followUpDays) || 5)),
+      invoiceTermsDays: Math.max(0, Math.floor(Number(b.invoiceTermsDays) || 0)),
+      logo
+    });
+    flash(req, 'ok', 'Settings saved.');
+    res.redirect('/settings');
+  });
+});
+app.get('/pricing', requireLogin, requirePerm('edit_pricing'), (req, res) => {
+  const type = validType(req.query.type);
+  res.render('pricing', { title: 'Pricing', type, config: pricingConfig(type), error: null });
+});
+app.post('/pricing/:type', requireLogin, requirePerm('edit_pricing'), (req, res) => {
+  const type = validType(req.params.type);
+  let parsed;
+  try {
+    parsed = Pricing.validateConfig(JSON.parse(req.body.config || '{}'));
+  } catch (e) {
+    let raw; try { raw = JSON.parse(req.body.config); } catch { raw = pricingConfig(type); }
+    return res.status(400).render('pricing', { title: 'Pricing', type, config: raw, error: e.message });
+  }
+  setSetting(`pricing_${type}`, parsed);
+  flash(req, 'ok', `${typeName(type)} pricing saved. Existing quotes keep their old prices until you click "Reprice" on them.`);
+  res.redirect(`/pricing?type=${type}`);
+});
+app.post('/pricing/:type/copy', requireLogin, requirePerm('edit_pricing'), (req, res) => {
+  const type = validType(req.params.type), from = validType(req.body.from);
+  if (from !== type) {
+    setSetting(`pricing_${type}`, pricingConfig(from));
+    flash(req, 'ok', `Copied ${typeName(from)} pricing into ${typeName(type)}. Adjust the numbers and save.`);
+  }
+  res.redirect(`/pricing?type=${type}`);
+});
+app.post('/pricing/:type/reset', requireLogin, requirePerm('edit_pricing'), (req, res) => {
+  const type = validType(req.params.type);
+  setSetting(`pricing_${type}`, PRICE_SHEETS[type]);
+  flash(req, 'ok', `${typeName(type)} pricing reset to the 2026 price sheet.`);
+  res.redirect(`/pricing?type=${type}`);
+});
+
+// ---------- customers ----------
+function customerFromBody(b) {
+  return [String(b.name || '').trim(), String(b.company || '').trim(), String(b.email || '').trim(),
+    String(b.phone || '').trim(), String(b.address || '').trim(), b.tax_exempt ? 1 : 0, validType(b.price_type), String(b.notes || '').trim()];
+}
+app.get('/customers', requireLogin, (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const like = `%${q}%`;
+  const type = TYPE_IDS.includes(req.query.type) ? req.query.type : '';
+  const customers = db.prepare(`
+    SELECT c.*, (SELECT COUNT(*) FROM quotes WHERE customer_id = c.id) AS quote_count
+    FROM customers c
+    WHERE (? = '' OR c.name LIKE ? OR c.company LIKE ? OR c.email LIKE ? OR c.phone LIKE ?)
+      AND (? = '' OR c.price_type = ?)
+    ORDER BY c.name LIMIT 500`).all(q, like, like, like, like, type, type);
+  res.render('customers', { title: 'Customers', customers, q, type });
+});
+app.get('/customers/new', requireLogin, (req, res) => res.render('customer_form', { title: 'New customer', c: {}, error: null }));
+app.post('/customers', requireLogin, (req, res) => {
+  const vals = customerFromBody(req.body);
+  if (!vals[0]) return res.render('customer_form', { title: 'New customer', c: req.body, error: 'Name is required.' });
+  const r = db.prepare('INSERT INTO customers (name, company, email, phone, address, tax_exempt, price_type, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(...vals);
+  if (req.body.then === 'quote') return createQuote(req, res, Number(r.lastInsertRowid));
+  res.redirect(`/customers/${r.lastInsertRowid}`);
+});
+app.get('/customers/:id(\\d+)', requireLogin, (req, res) => {
+  const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(req.params.id));
+  if (!c) return res.status(404).render('error', { title: 'Not found', message: 'That customer doesn\'t exist.' });
+  const quotes = db.prepare('SELECT * FROM quotes WHERE customer_id = ? ORDER BY number DESC').all(c.id);
+  res.render('customer', { title: c.name, c, quotes });
+});
+app.get('/customers/:id(\\d+)/edit', requireLogin, (req, res) => {
+  const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(req.params.id));
+  if (!c) return res.status(404).render('error', { title: 'Not found', message: 'That customer doesn\'t exist.' });
+  res.render('customer_form', { title: `Edit ${c.name}`, c, error: null });
+});
+app.post('/customers/:id(\\d+)', requireLogin, (req, res) => {
+  const id = Number(req.params.id);
+  const vals = customerFromBody(req.body);
+  if (!vals[0]) return res.render('customer_form', { title: 'Edit customer', c: { ...req.body, id }, error: 'Name is required.' });
+  db.prepare('UPDATE customers SET name=?, company=?, email=?, phone=?, address=?, tax_exempt=?, price_type=?, notes=? WHERE id=?').run(...vals, id);
+  flash(req, 'ok', 'Customer saved.');
+  res.redirect(`/customers/${id}`);
+});
+
+// ---------- quotes ----------
+const parse = (v, d) => { try { return v ? JSON.parse(v) : d; } catch { return d; } };
+const quoteConfig = q => parse(q.pricing, null) || pricingConfig(q.price_type);
+const isLocked = q => q.status === 'approved';
+
+function loadQuote(id) {
+  const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
+  if (!q) return null;
+  const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(q.customer_id);
+  const items = db.prepare('SELECT * FROM quote_items WHERE quote_id = ? ORDER BY position, id').all(id)
+    .map(i => ({ ...i, sizes: parse(i.sizes, {}), designIds: parse(i.design_ids, []), blankCost: i.blank_cost,
+      kind: i.kind || 'apparel', unitPrice: i.unit_price, unitCost: i.unit_cost, setupFee: i.setup_fee }));
+  const designs = db.prepare('SELECT * FROM designs WHERE quote_id = ? ORDER BY position, id').all(id)
+    .map(d => ({ ...d, methodId: d.method_id, levelIndex: d.level_index, adderIds: parse(d.adder_ids, []), waiveSetup: !!d.waive_setup, extraEach: d.extra_each }));
+  const charges = db.prepare('SELECT * FROM charges WHERE quote_id = ? ORDER BY id').all(id).map(c => ({ ...c, unitPrice: c.unit_price }));
+  const mockups = db.prepare('SELECT * FROM mockups WHERE quote_id = ? ORDER BY id').all(id);
+  const events = db.prepare('SELECT * FROM events WHERE quote_id = ? ORDER BY id DESC').all(id);
+  const config = quoteConfig(q);
+  const priced = Pricing.priceQuote(config, {
+    items, designs, charges, discount: q.discount, taxRate: customer && customer.tax_exempt ? 0 : q.tax_rate
+  });
+  const current = pricingConfig(q.price_type);
+  const pricingOutdated = JSON.stringify(current) !== JSON.stringify(config);
+  return { q, customer, items, designs, charges, mockups, events, config, priced, totals: priced.totals, pricingOutdated };
+}
+// Recalculate and store the total (used by lists and reports) after any change.
+function saveTotal(id) {
+  const data = loadQuote(id);
+  if (data) db.prepare('UPDATE quotes SET total = ?, updated_at = datetime(\'now\') WHERE id = ?').run(data.totals.total, id);
+}
+function editableQuote(req, res) {
+  const id = Number(req.params.id);
+  const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
+  if (!q) { res.redirect('/quotes'); return null; }
+  if (isLocked(q)) { flash(req, 'err', 'This quote is approved. Reopen it to make changes.'); res.redirect(`/quotes/${id}`); return null; }
+  return q;
+}
+
+function createQuote(req, res, customerId) {
+  const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId);
+  if (!c) { flash(req, 'err', 'Pick a customer first.'); return res.redirect('/quotes/new'); }
+  const next = (db.prepare('SELECT MAX(number) AS n FROM quotes').get().n || 1000) + 1;
+  const token = crypto.randomBytes(18).toString('base64url');
+  const rate = c.tax_exempt ? 0 : (shopInfo().defaultTaxRate || 0);
+  const type = validType(c.price_type);
+  const r = db.prepare('INSERT INTO quotes (number, customer_id, title, public_token, tax_rate, price_type, pricing, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(next, c.id, String(req.body.title || '').trim() || null, token, rate, type, JSON.stringify(pricingConfig(type)), req.user.id);
+  logEvent(Number(r.lastInsertRowid), req.user.name, 'Created quote', `${typeName(type)} pricing`, clientIp(req));
+  res.redirect(`/quotes/${r.lastInsertRowid}`);
+}
+
+const followUpDays = () => Number(shopInfo().followUpDays) || 5;
+// Sent quotes with no customer answer and no follow-up for N days.
+const FOLLOWUP_SQL = `q.stage = 'quote' AND q.status IN ('sent', 'changes_requested')
+  AND julianday('now') - julianday(COALESCE(q.last_followup_at, q.sent_at)) >= ?`;
+app.get('/quotes', requireLogin, (req, res) => {
+  const followup = req.query.status === 'followup';
+  const status = STATUS_LABELS[req.query.status] ? req.query.status : '';
+  const quotes = followup
+    ? db.prepare(`SELECT q.*, c.name AS customer_name, c.company AS customer_company, c.phone AS customer_phone, c.email AS customer_email
+        FROM quotes q JOIN customers c ON c.id = q.customer_id WHERE ${FOLLOWUP_SQL}
+        ORDER BY COALESCE(q.last_followup_at, q.sent_at) LIMIT 300`).all(followUpDays())
+    : db.prepare(`SELECT q.*, c.name AS customer_name, c.company AS customer_company
+        FROM quotes q JOIN customers c ON c.id = q.customer_id
+        WHERE q.stage = 'quote' AND (? = '' OR q.status = ?)
+        ORDER BY q.updated_at DESC LIMIT 300`).all(status, status);
+  const counts = Object.fromEntries(db.prepare("SELECT status, COUNT(*) AS n FROM quotes WHERE stage = 'quote' GROUP BY status").all().map(r => [r.status, r.n]));
+  counts.followup = db.prepare(`SELECT COUNT(*) AS n FROM quotes q WHERE ${FOLLOWUP_SQL}`).get(followUpDays()).n;
+  const pendingMockups = db.prepare(`SELECT COUNT(*) AS n FROM mockups WHERE status = 'changes'`).get().n;
+  res.render('quotes', { title: 'Quotes', quotes, status: followup ? 'followup' : status, counts, pendingMockups, followDays: followUpDays() });
+});
+app.get('/quotes/new', requireLogin, (req, res) => {
+  const customers = db.prepare('SELECT id, name, company, price_type FROM customers ORDER BY name').all();
+  res.render('quote_new', { title: 'New quote', customers, preselect: Number(req.query.customer) || null });
+});
+app.post('/quotes', requireLogin, (req, res) => createQuote(req, res, Number(req.body.customer_id)));
+
+app.get('/quotes/:id', requireLogin, (req, res) => {
+  const data = loadQuote(Number(req.params.id));
+  if (!data) return res.status(404).render('error', { title: 'Not found', message: 'That quote doesn\'t exist.' });
+  if (data.q.stage === 'quote' && !req.can('view_quotes')) {
+    return res.status(403).render('error', { title: 'Not available for your position', message: 'This is still a quote. It will show up for you once it becomes a job.' });
+  }
+  if (data.q.stage !== 'quote' && !req.can('view_jobs', 'view_quotes')) {
+    return res.status(403).render('error', { title: 'Not available for your position', message: 'Your position doesn\'t have access to jobs.' });
+  }
+  if (!req.can('see_prices') || req.query.view === 'workorder') {
+    return res.render('workorder', { title: `Work order #${data.q.number}`, ...data, ...ctx.jobExtras(data.q) });
+  }
+  const editItem = req.query.edit ? data.items.find(i => i.id === Number(req.query.edit)) : null;
+  const editDesign = req.query.design ? data.designs.find(d => d.id === Number(req.query.design)) : null;
+  const publicUrl = `${ctx.publicBase(req)}/q/${data.q.public_token}`;
+  const stageName = STAGE_LABELS[data.q.stage] || 'Quote';
+  const requestInfo = data.q.request_info ? JSON.parse(data.q.request_info) : null;
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, editItem, editDesign, publicUrl,
+    requestInfo, requestFiles: requestInfo ? ctx.requestFilesFor(data.q.id) : [],
+    sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
+    locked: isLocked(data.q) || !req.can('edit_quotes'), followDays: followUpDays() });
+});
+
+app.post('/quotes/:id/details', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const id = q.id;
+  const rate = Number(req.body.tax_rate), disc = Number(req.body.discount);
+  const newType = validType(req.body.price_type || q.price_type);
+  if (newType !== q.price_type) {
+    db.prepare('UPDATE quotes SET price_type = ?, pricing = ? WHERE id = ?').run(newType, JSON.stringify(pricingConfig(newType)), id);
+    logEvent(id, req.user.name, 'Changed price list', `${typeName(q.price_type)} to ${typeName(newType)} (repriced)`, clientIp(req));
+  }
+  db.prepare('UPDATE quotes SET title=?, tax_rate=?, discount=?, notes=?, due_date=? WHERE id=?').run(
+    String(req.body.title || '').trim() || null,
+    Number.isFinite(rate) && rate >= 0 ? rate : 0,
+    Number.isFinite(disc) && disc >= 0 ? Pricing.r2(disc) : 0,
+    String(req.body.notes || '').trim() || null,
+    String(req.body.due_date || '').trim() || null,
+    id);
+  saveTotal(id);
+  flash(req, 'ok', newType !== q.price_type ? `Saved. Now using ${typeName(newType)} prices.` : 'Quote details saved.');
+  res.redirect(`/quotes/${id}`);
+});
+
+// ----- designs -----
+function designFromBody(body, config) {
+  const m = config.methods.find(x => x.id === body.method_id) || config.methods[0];
+  const levelIndex = Math.min(Math.max(0, Number(body.level_index) || 0), m.levels.length - 1);
+  let screens = Math.max(0, Math.floor(Number(body.screens) || 0));
+  if (m.setup.mode === 'perScreen' && body.screens === undefined) screens = levelIndex + 1;
+  const adderIds = (m.adders || []).filter(a => body[`adder_${a.id}`]).map(a => a.id);
+  const location = String(body.location || '').trim();
+  return {
+    name: String(body.name || '').trim() || [location, m.name].filter(Boolean).join(' - '),
+    location, method_id: m.id, level_index: levelIndex, screens: m.setup.mode === 'perScreen' ? screens : 0,
+    adder_ids: JSON.stringify(adderIds), waive_setup: body.waive_setup ? 1 : 0,
+    extra_each: Pricing.r2(Math.max(0, Number(body.extra_each) || 0)), notes: String(body.notes || '').trim() || null
+  };
+}
+app.post('/quotes/:id/designs', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const d = designFromBody(req.body, quoteConfig(q));
+  const pos = (db.prepare('SELECT MAX(position) AS p FROM designs WHERE quote_id = ?').get(q.id).p || 0) + 1;
+  const r = db.prepare(`INSERT INTO designs (quote_id, position, name, location, method_id, level_index, screens, adder_ids, waive_setup, extra_each, notes)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(q.id, pos, d.name, d.location, d.method_id, d.level_index, d.screens, d.adder_ids, d.waive_setup, d.extra_each, d.notes);
+  const newId = Number(r.lastInsertRowid);
+  if (req.body.add_to_all) {
+    for (const it of db.prepare("SELECT id, design_ids FROM quote_items WHERE quote_id = ? AND COALESCE(kind, 'apparel') != 'product'").all(q.id)) {
+      const ids = parse(it.design_ids, []); ids.push(newId);
+      db.prepare('UPDATE quote_items SET design_ids = ? WHERE id = ?').run(JSON.stringify(ids), it.id);
+    }
+  }
+  logEvent(q.id, req.user.name, 'Added design', d.name, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#designs`);
+});
+app.post('/quotes/:id/designs/:did', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const d = designFromBody(req.body, quoteConfig(q));
+  db.prepare(`UPDATE designs SET name=?, location=?, method_id=?, level_index=?, screens=?, adder_ids=?, waive_setup=?, extra_each=?, notes=? WHERE id=? AND quote_id=?`)
+    .run(d.name, d.location, d.method_id, d.level_index, d.screens, d.adder_ids, d.waive_setup, d.extra_each, d.notes, Number(req.params.did), q.id);
+  logEvent(q.id, req.user.name, 'Edited design', d.name, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#designs`);
+});
+app.post('/quotes/:id/designs/:did/delete', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const did = Number(req.params.did);
+  const d = db.prepare('SELECT name FROM designs WHERE id = ? AND quote_id = ?').get(did, q.id);
+  db.prepare('DELETE FROM designs WHERE id = ? AND quote_id = ?').run(did, q.id);
+  for (const it of db.prepare('SELECT id, design_ids FROM quote_items WHERE quote_id = ?').all(q.id)) {
+    db.prepare('UPDATE quote_items SET design_ids = ? WHERE id = ?').run(JSON.stringify(parse(it.design_ids, []).filter(x => x !== did)), it.id);
+  }
+  if (d) logEvent(q.id, req.user.name, 'Removed design', d.name, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#designs`);
+});
+
+// ----- garments (line items) -----
+function itemFromBody(body, config, validDesignIds) {
+  const sizes = {};
+  for (const s of config.sizes) {
+    const v = Math.max(0, Math.floor(Number(body[`size_${s}`]) || 0));
+    if (v) sizes[s] = v;
+  }
+  const designIds = validDesignIds.filter(id => body[`design_${id}`]);
+  const item = {
+    description: String(body.description || '').trim(),
+    style: String(body.style || '').trim(),
+    color: String(body.color || '').trim(),
+    supplier: String(body.supplier || '').trim(),
+    blank_cost: Pricing.r2(Math.max(0, Number(body.blank_cost) || 0)),
+    sizes: JSON.stringify(sizes), design_ids: JSON.stringify(designIds)
+  };
+  if (!item.description) item.description = [item.style, item.color].filter(Boolean).join(' - ') || 'Item';
+  return item;
+}
+const designIdsFor = qid => db.prepare('SELECT id FROM designs WHERE quote_id = ?').all(qid).map(r => r.id);
+
+app.post('/quotes/:id/items', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const it = itemFromBody(req.body, quoteConfig(q), designIdsFor(q.id));
+  const pos = (db.prepare('SELECT MAX(position) AS p FROM quote_items WHERE quote_id = ?').get(q.id).p || 0) + 1;
+  db.prepare(`INSERT INTO quote_items (quote_id, position, description, style, color, supplier, blank_cost, sizes, design_ids)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(q.id, pos, it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids);
+  logEvent(q.id, req.user.name, 'Added garment', it.description, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#items`);
+});
+app.post('/quotes/:id/items/:itemId', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const it = itemFromBody(req.body, quoteConfig(q), designIdsFor(q.id));
+  db.prepare(`UPDATE quote_items SET description=?, style=?, color=?, supplier=?, blank_cost=?, sizes=?, design_ids=? WHERE id=? AND quote_id=?`)
+    .run(it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, Number(req.params.itemId), q.id);
+  logEvent(q.id, req.user.name, 'Edited garment', it.description, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#items`);
+});
+// ----- promo products (flat price, no sizes or decoration) -----
+function productFromBody(b) {
+  const num = (v, d = null) => { if (v === '' || v === undefined || v === null) return d; const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : d; };
+  const p = {
+    supplier: String(b.supplier || '').trim().slice(0, 80) || null,
+    item_number: String(b.item_number || '').trim().slice(0, 60) || null,
+    description: String(b.description || '').trim().slice(0, 200),
+    color: String(b.color || '').trim().slice(0, 80) || null,
+    imprint: String(b.imprint || '').trim().slice(0, 500) || null,
+    qty: num(b.qty, 0),
+    unit_price: Pricing.r2(num(b.unit_price, 0)),
+    unit_cost: num(b.unit_cost) === null ? null : Pricing.r2(num(b.unit_cost)),
+    setup_fee: Pricing.r2(num(b.setup_fee, 0))
+  };
+  if (!p.description) p.description = [p.item_number, p.color].filter(Boolean).join(' - ') || 'Promo product';
+  return p;
+}
+app.post('/quotes/:id/products', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const p = productFromBody(req.body);
+  const pos = (db.prepare('SELECT MAX(position) AS p FROM quote_items WHERE quote_id = ?').get(q.id).p || 0) + 1;
+  db.prepare(`INSERT INTO quote_items (quote_id, position, kind, description, supplier, item_number, color, imprint, qty, unit_price, unit_cost, setup_fee, blank_cost, sizes, design_ids)
+    VALUES (?, ?, 'product', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{}', '[]')`)
+    .run(q.id, pos, p.description, p.supplier, p.item_number, p.color, p.imprint, p.qty, p.unit_price, p.unit_cost, p.setup_fee);
+  logEvent(q.id, req.user.name, 'Added promo product', `${p.description}: ${p.qty} × ${money(p.unit_price)}`, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#items`);
+});
+app.post('/quotes/:id/products/:itemId', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const p = productFromBody(req.body);
+  db.prepare(`UPDATE quote_items SET description=?, supplier=?, item_number=?, color=?, imprint=?, qty=?, unit_price=?, unit_cost=?, setup_fee=?
+    WHERE id=? AND quote_id=? AND kind='product'`)
+    .run(p.description, p.supplier, p.item_number, p.color, p.imprint, p.qty, p.unit_price, p.unit_cost, p.setup_fee, Number(req.params.itemId), q.id);
+  logEvent(q.id, req.user.name, 'Edited promo product', `${p.description}: ${p.qty} × ${money(p.unit_price)}`, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#items`);
+});
+app.post('/quotes/:id/items/:itemId/delete', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const it = db.prepare('SELECT description FROM quote_items WHERE id = ? AND quote_id = ?').get(Number(req.params.itemId), q.id);
+  db.prepare('DELETE FROM quote_items WHERE id = ? AND quote_id = ?').run(Number(req.params.itemId), q.id);
+  if (it) logEvent(q.id, req.user.name, 'Removed garment', it.description, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#items`);
+});
+
+// ----- other charges -----
+app.post('/quotes/:id/charges', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const desc = String(req.body.description || '').trim();
+  const qty = Number(req.body.qty), price = Number(req.body.unit_price);
+  if (!desc || !Number.isFinite(qty) || !Number.isFinite(price)) { flash(req, 'err', 'Enter a description, quantity and price.'); return res.redirect(`/quotes/${q.id}#charges`); }
+  db.prepare('INSERT INTO charges (quote_id, description, qty, unit_price) VALUES (?, ?, ?, ?)').run(q.id, desc, qty, Pricing.r2(price));
+  logEvent(q.id, req.user.name, 'Added charge', `${desc}: ${qty} × ${money(price)}`, clientIp(req));
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#charges`);
+});
+app.post('/quotes/:id/charges/:cid/delete', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  db.prepare('DELETE FROM charges WHERE id = ? AND quote_id = ?').run(Number(req.params.cid), q.id);
+  saveTotal(q.id);
+  res.redirect(`/quotes/${q.id}#charges`);
+});
+
+app.post('/quotes/:id/reprice', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  db.prepare('UPDATE quotes SET pricing = ? WHERE id = ?').run(JSON.stringify(pricingConfig(q.price_type)), q.id);
+  saveTotal(q.id);
+  logEvent(q.id, req.user.name, 'Repriced with current pricing', null, clientIp(req));
+  flash(req, 'ok', `Quote repriced using the current ${typeName(q.price_type)} price list.`);
+  res.redirect(`/quotes/${q.id}`);
+});
+
+app.post('/quotes/:id/send', requireLogin, (req, res) => {
+  const id = Number(req.params.id);
+  const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
+  if (!q) return res.redirect('/quotes');
+  const n = db.prepare('SELECT COUNT(*) AS n FROM quote_items WHERE quote_id = ?').get(id).n + db.prepare('SELECT COUNT(*) AS n FROM charges WHERE quote_id = ?').get(id).n;
+  if (!n) { flash(req, 'err', 'Add at least one garment or charge before sending.'); return res.redirect(`/quotes/${id}`); }
+  db.prepare('UPDATE quotes SET status = CASE WHEN status = \'approved\' THEN status ELSE \'sent\' END, sent_at = datetime(\'now\'), updated_at = datetime(\'now\') WHERE id = ?').run(id);
+  logEvent(id, req.user.name, 'Marked as sent', null, clientIp(req));
+  flash(req, 'ok', 'Marked as sent. Copy the customer link below and email or text it. (Sending from the app comes next.)');
+  res.redirect(`/quotes/${id}`);
+});
+
+app.post('/quotes/:id/reopen', requireLogin, (req, res) => {
+  const id = Number(req.params.id);
+  const cur = db.prepare('SELECT stage FROM quotes WHERE id = ?').get(id);
+  if (!cur) return res.redirect('/quotes');
+  if (cur.stage === 'invoice') { flash(req, 'err', 'This has been invoiced. Void the invoice first.'); return res.redirect(`/quotes/${id}`); }
+  db.prepare('UPDATE quotes SET stage = \'quote\', status = \'draft\', approved_at = NULL, approved_name = NULL, job_at = NULL, updated_at = datetime(\'now\') WHERE id = ?').run(id);
+  logEvent(id, req.user.name, 'Reopened for editing', 'Customer approval cleared; it will need to be approved again.', clientIp(req));
+  flash(req, 'ok', 'Quote reopened. The customer will need to approve it again.');
+  res.redirect(`/quotes/${id}`);
+});
+
+app.post('/quotes/:id/delete', requireLogin, (req, res) => {
+  const id = Number(req.params.id);
+  const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
+  if (!q) return res.redirect('/quotes');
+  if (!['draft', 'request'].includes(q.status) || q.sent_at) { flash(req, 'err', 'Only drafts and requests that were never sent can be deleted.'); return res.redirect(`/quotes/${id}`); }
+  for (const f of db.prepare('SELECT file_name FROM request_files WHERE quote_id = ?').all(id)) fs.rm(path.join(UPLOAD_DIR, f.file_name), { force: true }, () => {});
+  for (const m of db.prepare('SELECT file_name FROM mockups WHERE quote_id = ?').all(id)) {
+    fs.rm(path.join(UPLOAD_DIR, m.file_name), { force: true }, () => {});
+  }
+  db.prepare('DELETE FROM quotes WHERE id = ?').run(id);
+  flash(req, 'ok', `Draft quote #${q.number} deleted.`);
+  res.redirect('/quotes');
+});
+
+// ---------- mockups ----------
+const ALLOWED = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'application/pdf': '.pdf' };
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (req, file, cb) => cb(null, crypto.randomBytes(16).toString('hex') + ALLOWED[file.mimetype])
+  }),
+  limits: { fileSize: 20 * 1024 * 1024, files: 10 },
+  fileFilter: (req, file, cb) => cb(null, Boolean(ALLOWED[file.mimetype]))
+});
+
+app.post('/quotes/:id/mockups', requireLogin, (req, res) => {
+  upload.array('files', 10)(req, res, err => {
+    const id = Number(req.params.id);
+    if (err) { flash(req, 'err', err.code === 'LIMIT_FILE_SIZE' ? 'Each file must be under 20 MB.' : 'Upload failed.'); return res.redirect(`/quotes/${id}#mockups`); }
+    const q = db.prepare('SELECT id FROM quotes WHERE id = ?').get(id);
+    if (!q) return res.redirect('/quotes');
+    const files = req.files || [];
+    if (!files.length) { flash(req, 'err', 'Choose a PNG, JPG, WEBP, GIF or PDF file.'); return res.redirect(`/quotes/${id}#mockups`); }
+    for (const f of files) {
+      db.prepare('INSERT INTO mockups (quote_id, file_name, original_name, mime, label) VALUES (?, ?, ?, ?, ?)')
+        .run(id, f.filename, fixFileName(f.originalname), f.mimetype, String(req.body.label || '').trim() || fixFileName(f.originalname).replace(/\.[^.]+$/, ''));
+      logEvent(id, req.user.name, 'Uploaded mockup', fixFileName(f.originalname), clientIp(req));
+    }
+    db.prepare('UPDATE quotes SET updated_at = datetime(\'now\') WHERE id = ?').run(id);
+    res.redirect(`/quotes/${id}#mockups`);
+  });
+});
+app.post('/quotes/:id/mockups/:mid/delete', requireLogin, (req, res) => {
+  const id = Number(req.params.id);
+  const m = db.prepare('SELECT * FROM mockups WHERE id = ? AND quote_id = ?').get(Number(req.params.mid), id);
+  if (m) {
+    db.prepare('DELETE FROM mockups WHERE id = ?').run(m.id);
+    fs.rm(path.join(UPLOAD_DIR, m.file_name), { force: true }, () => {});
+    logEvent(id, req.user.name, 'Removed mockup', m.label || m.original_name, clientIp(req));
+  }
+  res.redirect(`/quotes/${id}#mockups`);
+});
+function sendMockup(res, m) {
+  res.setHeader('Content-Type', m.mime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `inline; filename="${String(m.original_name || 'mockup').replace(/[^\w.\- ]/g, '_')}"`);
+  res.sendFile(path.join(UPLOAD_DIR, m.file_name));
+}
+app.get('/files/mockups/:mid', requireLogin, (req, res) => {
+  const m = db.prepare('SELECT * FROM mockups WHERE id = ?').get(Number(req.params.mid));
+  if (!m) return res.sendStatus(404);
+  const q = db.prepare('SELECT stage FROM quotes WHERE id = ?').get(m.quote_id);
+  if (q && q.stage === 'quote' && !req.can('view_quotes')) return res.sendStatus(403);
+  sendMockup(res, m);
+});
+
+// ---------- customer-facing (no login, private link) ----------
+function loadPublic(req, res) {
+  const q = db.prepare('SELECT id, status FROM quotes WHERE public_token = ?').get(String(req.params.token));
+  if (!q) { res.status(404).render('public_missing', { title: 'Quote not found' }); return null; }
+  return loadQuote(q.id);
+}
+app.get('/q/:token', (req, res) => {
+  const data = loadPublic(req, res);
+  if (!data) return;
+  const preview = Boolean(req.user);
+  if ((data.q.status === 'draft' || data.q.status === 'request') && !preview) return res.render('public_missing', { title: 'Quote not ready', notReady: true });
+  const x = ctx.jobExtras(data.q);
+  res.render('public_quote', { title: `${data.q.stage === 'invoice' ? 'Invoice' : 'Quote'} #${data.q.number}`, ...data,
+    payments: x.payments, paid: x.paid, balance: x.balance, amountDue: x.amountDue,
+    preview, token: req.params.token, done: String(req.query.done || '') || null });
+});
+app.get('/q/:token/mockups/:mid', (req, res) => {
+  const q = db.prepare('SELECT id FROM quotes WHERE public_token = ?').get(String(req.params.token));
+  if (!q) return res.sendStatus(404);
+  const m = db.prepare('SELECT * FROM mockups WHERE id = ? AND quote_id = ?').get(Number(req.params.mid), q.id);
+  if (!m) return res.sendStatus(404);
+  sendMockup(res, m);
+});
+function publicGuard(req, res) {
+  const q = db.prepare('SELECT * FROM quotes WHERE public_token = ?').get(String(req.params.token));
+  if (!q || q.status === 'draft' || q.status === 'request') { res.status(404).render('public_missing', { title: 'Quote not found' }); return null; }
+  return q;
+}
+const signer = b => String(b.name || '').trim().slice(0, 120);
+// Customer buttons: at most 20 per hour from one address on one quote link.
+const publicHits = new Map();
+app.post('/q/:token/*', (req, res, next) => {
+  const key = clientIp(req) + '|' + req.params.token, now = Date.now();
+  const list = (publicHits.get(key) || []).filter(t => now - t < 3600000); list.push(now); publicHits.set(key, list);
+  if (publicHits.size > 5000) for (const [k, v] of publicHits) if (now - v[v.length - 1] > 3600000) publicHits.delete(k);
+  if (list.length > 20) return res.status(429).send('Too many tries. Please wait a bit or call us.');
+  next();
+});
+
+app.post('/q/:token/approve', (req, res) => {
+  const q = publicGuard(req, res); if (!q) return;
+  const name = signer(req.body);
+  if (!name || !req.body.agree) return res.redirect(`/q/${req.params.token}?done=need_name#approve`);
+  if (q.status !== 'approved') {
+    db.prepare('UPDATE quotes SET status = \'approved\', approved_at = datetime(\'now\'), approved_name = ?, updated_at = datetime(\'now\') WHERE id = ?').run(name, q.id);
+    const t = loadQuote(q.id).totals;
+    logEvent(q.id, `Customer: ${name}`, 'Approved quote', `Total ${money(t.total)} | ${req.get('user-agent') || ''}`.slice(0, 400), clientIp(req));
+    notify(watchersOf(q), `Quote #${q.number} approved by ${name} (${money(t.total)}). Ready to convert to a job.`, `/quotes/${q.id}`);
+  }
+  res.redirect(`/q/${req.params.token}?done=approved`);
+});
+app.post('/q/:token/changes', (req, res) => {
+  const q = publicGuard(req, res); if (!q) return;
+  const name = signer(req.body), comment = String(req.body.comment || '').trim().slice(0, 2000);
+  if (!name || !comment) return res.redirect(`/q/${req.params.token}?done=need_comment#changes`);
+  if (q.status !== 'approved') {
+    db.prepare('UPDATE quotes SET status = \'changes_requested\', updated_at = datetime(\'now\') WHERE id = ?').run(q.id);
+    logEvent(q.id, `Customer: ${name}`, 'Requested changes to quote', comment, clientIp(req));
+    notify(watchersOf(q), `${name} asked for changes on quote #${q.number}: "${comment.slice(0, 120)}"`, `/quotes/${q.id}`);
+  }
+  res.redirect(`/q/${req.params.token}?done=changes`);
+});
+app.post('/q/:token/mockups/:mid/respond', (req, res) => {
+  const q = publicGuard(req, res); if (!q) return;
+  const m = db.prepare('SELECT * FROM mockups WHERE id = ? AND quote_id = ?').get(Number(req.params.mid), q.id);
+  if (!m) return res.sendStatus(404);
+  const name = signer(req.body), comment = String(req.body.comment || '').trim().slice(0, 2000);
+  const decision = req.body.decision === 'approve' ? 'approved' : 'changes';
+  // Once a mockup is approved, or the job is invoiced, the answer is locked; ask the shop to reopen it.
+  if (m.status === 'approved' || q.stage === 'invoice') return res.redirect(`/q/${req.params.token}?done=mockup_locked#mockup-${m.id}`);
+  if (!name || (decision === 'changes' && !comment)) return res.redirect(`/q/${req.params.token}?done=need_mockup_${m.id}#mockup-${m.id}`);
+  db.prepare('UPDATE mockups SET status = ?, response_name = ?, response_comment = ?, responded_at = datetime(\'now\'), response_ip = ? WHERE id = ?')
+    .run(decision, name, comment || null, clientIp(req), m.id);
+  logEvent(q.id, `Customer: ${name}`, decision === 'approved' ? 'Approved mockup' : 'Requested mockup changes',
+    `${m.label || m.original_name}${comment ? ': ' + comment : ''}`, clientIp(req));
+  db.prepare('UPDATE quotes SET updated_at = datetime(\'now\') WHERE id = ?').run(q.id);
+  notify(watchersOf(q), decision === 'approved'
+    ? `${name} approved mockup "${m.label}" on #${q.number}`
+    : `${name} wants changes to mockup "${m.label}" on #${q.number}: "${comment.slice(0, 120)}"`, `/quotes/${q.id}#mockups`);
+  res.redirect(`/q/${req.params.token}?done=mockup#mockup-${m.id}`);
+});
+
+// ---------- jobs, invoices, dashboard, calendar, time clock, expenses, reports ----------
+const ctx = {
+  db, logEvent, getSetting, requireLogin, requireOwner, flash, money, fmtDate, fmtDay, localDate, addDays,
+  loadQuote, clientIp, shopInfo, typeName, notify, ownerIds, watchersOf, followUpDays, FOLLOWUP_SQL,
+  JOB_STATUSES, STAGE_LABELS, UPLOAD_DIR, requirePerm, twoFactor, sessionStore, bcrypt, secretKey: () => process.env.SESSION_SECRET || getSessionSecret(), multer, crypto, path, fs, Pricing, setSetting, pricingConfig, validType, Perm, fixFileName, DATA_DIR
+};
+require('./lib/requests')(app, ctx);
+require('./lib/email')(app, ctx);
+require('./lib/labels')(app, ctx);
+require('./lib/backup')(app, ctx);
+require('./lib/importCustomers')(app, ctx);
+require('./lib/twofactorRoutes')(app, ctx);
+require('./lib/workflow')(app, ctx);
+require('./lib/timeclock')(app, ctx);
+require('./lib/expenses')(app, ctx);
+require('./lib/reports')(app, ctx);
+
+// ---------- errors ----------
+app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'That page doesn\'t exist.' }));
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).render('error', { title: 'Something went wrong', message: 'The app hit an error. Details are in the window where the app is running.' });
+});
+
+const server = app.listen(PORT, () => {
+  console.log(`\n  Quote app running:  http://localhost:${PORT}\n  Press Ctrl+C to stop.\n`);
+});
+// The host stops the app with SIGTERM on every update; finish open requests and close the database cleanly.
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => {
+  server.close(() => { try { db.close(); } catch {} process.exit(0); });
+  setTimeout(() => process.exit(0), 8000).unref();
+});

@@ -1,0 +1,63 @@
+<%- include('partials/header') %>
+<% const calQ = 'cal=' + (f.dept || 'all') + (f.who ? '&who=' + f.who : '');
+   const deptIndex = Object.fromEntries(departments.map((d, i) => [d.id, i % 6]));
+   const current = departments.find(d => d.id === f.dept); %>
+<div class="pagehead">
+  <h1><%= current ? current.name + ' calendar' : 'Production calendar: all jobs' %></h1>
+  <div class="row">
+    <a class="btn small" href="/calendar?month=<%= prevMonth %>&<%= calQ %>">← Prev</a>
+    <strong class="monthlabel"><%= monthLabel %></strong>
+    <a class="btn small" href="/calendar?month=<%= nextMonth %>&<%= calQ %>">Next →</a>
+    <a class="btn small" href="/calendar?<%= calQ %>">Today</a>
+  </div>
+</div>
+<div class="tabs caltabs noprint">
+  <a href="/calendar?month=<%= month %>&cal=all<%= f.who ? '&who=' + f.who : '' %>" class="<%= !f.dept ? 'on' : '' %>">All jobs</a>
+  <% departments.forEach(d => { %>
+    <a href="/calendar?month=<%= month %>&cal=<%= d.id %><%= f.who ? '&who=' + f.who : '' %>" class="<%= f.dept === d.id ? 'on' : '' %>"><span class="dot dc<%= deptIndex[d.id] %>"></span><%= d.name %></a>
+  <% }) %>
+</div>
+<% if (noCalendar) { %><div class="flash warn noprint"><%= noCalendar %> job<%= noCalendar === 1 ? ' isn\'t' : 's aren\'t' %> on any calendar yet. <a href="/jobs?dept=-1">Assign them</a></div><% } %>
+<form class="row filters noprint" method="get">
+  <input type="hidden" name="month" value="<%= month %>">
+  <input type="hidden" name="cal" value="<%= f.dept || 'all' %>">
+  <select name="who" onchange="this.form.submit()">
+    <option value="">Anyone</option>
+    <% users.forEach(u => { %><option value="<%= u.id %>" <%= f.who === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %>
+  </select>
+  <span class="legend"><span class="ev order">Order blanks</span><span class="ev prod">Production</span><span class="ev due">Due to customer</span></span>
+  <button type="button" class="btn small" onclick="window.print()">Print</button>
+</form>
+<div class="calwrap">
+  <div class="cal">
+    <% ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(dn => { %><div class="calhead"><%= dn %></div><% }) %>
+    <% for (let i = 0; i < 42; i++) { const day = addDays(startYmd, i); const inMonth = day.slice(0, 7) === month; const evs = events[day] || []; %>
+      <div class="calday <%= inMonth ? '' : 'out' %> <%= day === today ? 'today' : '' %>">
+        <div class="daynum"><%= Number(day.slice(8)) %></div>
+        <% evs.sort((a, b) => ['order','prod','due'].indexOf(a.kind) - ['order','prod','due'].indexOf(b.kind)).forEach(ev => { const cals = calMap[ev.j.id] || []; %>
+          <a class="ev <%= ev.kind %> <%= ev.j.stage === 'invoice' || ev.j.job_status === 'complete' ? 'done' : '' %>" href="/quotes/<%= ev.j.id %>"
+             title="<%= ev.kind === 'order' ? 'Order blanks' : ev.kind === 'prod' ? 'Production' : 'Due' %>: <%= ev.label %><%= ev.j.assignee_name ? ' · ' + ev.j.assignee_name : '' %><%= cals.length ? ' · ' + cals.map(c => c.name).join(', ') : '' %>">
+            <% if (!f.dept && ev.kind === 'prod') { cals.forEach(c => { %><span class="dot dc<%= deptIndex[c.id] %>"></span><% }) } %><%= ev.kind === 'order' ? 'Order ' : ev.kind === 'due' ? 'Due ' : '' %><%= ev.label %><% if (ev.kind === 'prod' && ev.j.assignee_name) { %> · <%= ev.j.assignee_name.split(' ')[0] %><% } %>
+          </a>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+  <aside class="card unsched noprint">
+    <h2>Not scheduled (<%= unscheduled.length %>)</h2>
+    <% unscheduled.forEach(j => { %>
+      <form method="post" action="/jobs/<%= j.id %>/schedule" class="unsched-item">
+        <a href="/quotes/<%= j.id %>"><strong>#<%= j.number %></strong> <%= j.customer_company || j.customer_name %></a>
+        <div class="muted small"><%= j.due_date ? 'Due ' + fmtDay(j.due_date) : 'No due date' %><%= (calMap[j.id] || []).length ? ' · ' + calMap[j.id].map(c => c.name).join(', ') : '' %></div>
+        <input type="hidden" name="order_date" value="<%= j.order_date || '' %>">
+        <input type="hidden" name="due_date" value="<%= j.due_date || '' %>">
+        <input type="hidden" name="assigned_to" value="<%= j.assigned_to || '' %>">
+        <input type="hidden" name="job_status" value="<%= j.job_status %>">
+        <input type="hidden" name="back" value="/calendar?month=<%= month %>&<%= calQ %>">
+        <% if (can('edit_jobs')) { %><div class="row"><input type="date" name="production_date" required><button class="btn small">Schedule</button></div><% } %>
+      </form>
+    <% }) %>
+    <% if (!unscheduled.length) { %><p class="muted small">Every job<%= current ? ' on this calendar' : '' %> has a production date.</p><% } %>
+  </aside>
+</div>
+<%- include('partials/footer') %>

@@ -1,0 +1,37 @@
+<%- include('partials/header') %>
+<div class="card center-logo" style="max-width:420px">
+  <% if (locals.logoUrl) { %><img class="cardlogo" src="<%= logoUrl %>" alt="<%= shop.name %>"><% } %>
+  <h1 style="font-size:1.3rem">One more step, <%= name.split(' ')[0] %></h1>
+  <p class="muted small">You're signing in from outside the shop, so we need a code too.</p>
+  <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+
+  <% if (!methods.app && !methods.email) { %>
+    <div class="flash err">There's no way to send you a code yet. Sign in from the shop and set up an authenticator app under My account, or ask the owner to turn on email.</div>
+  <% } else { %>
+    <% if (methods.app && methods.email) { %>
+      <div class="tabs small" style="margin-bottom:12px">
+        <a href="/login/verify?method=app" class="<%= method === 'app' ? 'on' : '' %>">Authenticator app</a>
+        <a href="/login/verify?method=email" class="<%= method === 'email' ? 'on' : '' %>">Email me a code</a>
+      </div>
+    <% } %>
+
+    <% if (method === 'email' && methods.email && !emailSent) { %>
+      <form method="post" action="/login/verify/email" class="stack">
+        <p class="small">We'll send a 6-digit code to <strong><%= maskedEmail %></strong>.</p>
+        <button class="btn primary">Email me a code</button>
+      </form>
+    <% } else { %>
+      <form method="post" action="/login/verify" class="stack">
+        <input type="hidden" name="method" value="<%= method === 'email' && methods.email ? 'email' : 'app' %>">
+        <% if (method === 'email' && methods.email) { %><p class="small">We sent a code to <strong><%= maskedEmail %></strong>. It works for 10 minutes.</p>
+        <% } else { %><p class="small">Open your authenticator app and type the 6-digit code for <%= shop.name %>.</p><% } %>
+        <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" autofocus required style="font-size:1.4rem;letter-spacing:.2em"></label>
+        <% if (canRemember) { %><label class="check small"><input type="checkbox" name="remember" value="1"> Remember this device for <%= days %> days</label><% } %>
+        <button class="btn primary">Sign in</button>
+      </form>
+      <% if (method === 'email' && methods.email) { %><form method="post" action="/login/verify/email" style="margin-top:8px"><button class="btn small">Send a new code</button></form><% } %>
+    <% } %>
+  <% } %>
+  <form method="post" action="/login/verify/cancel" style="margin-top:14px"><button class="linkbtn small muted">Cancel and go back</button></form>
+</div>
+<%- include('partials/footer') %>

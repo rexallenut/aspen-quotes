@@ -1,0 +1,138 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div><h1><%= TABS[tab] %> report</h1><p class="muted"><%= shop.name %><%= deptOnly ? ' · ' + myDept.name + ' department' : '' %> · <%= fmtDay(f.from) %> – <%= fmtDay(f.to) %></p></div>
+  <div class="row noprint">
+    <button class="btn" onclick="window.print()">Print</button>
+    <a class="btn" href="/reports?<%= qs %>&format=csv">Download CSV (Excel)</a>
+  </div>
+</div>
+<div class="tabs noprint">
+  <% Object.entries(TABS).filter(([k]) => allowedTabs.includes(k)).forEach(([k, v]) => { %><a href="/reports?tab=<%= k %>&from=<%= f.from %>&to=<%= f.to %>" class="<%= tab === k ? 'on' : '' %>"><%= v %></a><% }) %>
+</div>
+<form class="row filters noprint" method="get">
+  <input type="hidden" name="tab" value="<%= tab %>">
+  <label class="row">From <input type="date" name="from" value="<%= f.from %>"></label>
+  <label class="row">To <input type="date" name="to" value="<%= f.to %>"></label>
+  <% if (tab === 'time') { %>
+    <select name="user"><option value="">All employees</option><% users.forEach(u => { %><option value="<%= u.id %>" <%= f.user === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select>
+  <% } %>
+  <% if (deptOnly) { %>
+    <span class="tag"><%= myDept.name %> only</span>
+  <% } else if (tab === 'time' || tab === 'expenses') { %>
+    <select name="dept"><option value="">All departments</option><% departments.forEach(d => { %><option value="<%= d.id %>" <%= f.dept === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %></select>
+  <% } %>
+  <button class="btn">Run report</button>
+  <span class="muted small">Quick:</span>
+  <% [['week','Last 7 days'],['','This month'],['lastmonth','Last month'],['ytd','Year to date'],['lastyear','Last year']].forEach(([r, l]) => { %>
+    <a class="small" href="/reports?tab=<%= tab %><%= r ? '&range=' + r : '' %>"><%= l %></a>
+  <% }) %>
+</form>
+
+<% if (tab === 'sales') { %>
+  <p class="muted small">Sales count when a job is invoiced. "Net sales" is before sales tax, after discounts.</p>
+  <div class="stats">
+    <div class="stat"><div class="n small-n"><%= money(totals.net) %></div><div>Net sales (<%= totals.count %> invoices)</div></div>
+    <div class="stat"><div class="n small-n"><%= money(totals.tax) %></div><div>Sales tax billed</div></div>
+    <div class="stat"><div class="n small-n"><%= money(totals.total) %></div><div>Total invoiced</div></div>
+    <div class="stat"><div class="n small-n"><%= money(received) %></div><div>Payments received in range</div></div>
+    <div class="stat"><div class="n small-n"><%= money(totals.balance) %></div><div>Still unpaid from these</div></div>
+  </div>
+  <div class="twocol">
+    <section class="card"><h2>By customer type</h2>
+      <table class="list"><thead><tr><th>Type</th><th class="num">Invoices</th><th class="num">Net sales</th><th class="num">Tax</th></tr></thead>
+      <% byType.forEach(g => { %><tr><td><%= g.key %></td><td class="num"><%= g.count %></td><td class="num"><%= money(g.net) %></td><td class="num"><%= money(g.tax) %></td></tr><% }) %></table></section>
+    <section class="card"><h2>By month</h2>
+      <table class="list"><thead><tr><th>Month</th><th class="num">Invoices</th><th class="num">Net sales</th><th class="num">Total</th></tr></thead>
+      <% byMonth.forEach(g => { %><tr><td><%= new Date(g.key + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) %></td><td class="num"><%= g.count %></td><td class="num"><%= money(g.net) %></td><td class="num"><%= money(g.total) %></td></tr><% }) %></table></section>
+  </div>
+  <table class="list">
+    <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Type</th><th class="num">Net sales</th><th class="num">Tax</th><th class="num">Total</th><th class="num">Balance</th></tr></thead>
+    <% invoices.forEach(q => { %><tr><td><a href="/quotes/<%= q.id %>">#<%= q.number %></a></td><td class="small"><%= q.inv_date %></td><td><%= q.customer_company || q.customer_name %></td><td class="small"><%= typeName(q.price_type) %></td>
+      <td class="num"><%= money(q.net) %></td><td class="num"><%= money(q.tax) %></td><td class="num"><%= money(q.total) %></td><td class="num"><%= money(q.balance) %></td></tr><% }) %>
+    <tr class="totalrow"><td colspan="4">Total</td><td class="num"><%= money(totals.net) %></td><td class="num"><%= money(totals.tax) %></td><td class="num"><%= money(totals.total) %></td><td class="num"><%= money(totals.balance) %></td></tr>
+  </table>
+<% } %>
+
+<% if (tab === 'tax') { %>
+  <p class="muted small">Based on invoice date. Exempt sales are invoices with 0% tax (tax-exempt customers). Check with your accountant which method your state filing uses.</p>
+  <div class="stats">
+    <div class="stat"><div class="n small-n"><%= money(totals.net) %></div><div>Gross sales (before tax)</div></div>
+    <div class="stat"><div class="n small-n"><%= money(tt.exempt) %></div><div>Exempt sales</div></div>
+    <div class="stat"><div class="n small-n"><%= money(tt.taxable) %></div><div>Taxable sales</div></div>
+    <div class="stat"><div class="n small-n"><%= money(totals.tax) %></div><div>Sales tax collected</div></div>
+  </div>
+  <div class="twocol">
+    <section class="card"><h2>By month</h2>
+      <table class="list"><thead><tr><th>Month</th><th class="num">Gross</th><th class="num">Exempt</th><th class="num">Taxable</th><th class="num">Tax</th></tr></thead>
+      <% byMonth.forEach(g => { %><tr><td><%= new Date(g.key + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) %></td><td class="num"><%= money(g.net) %></td><td class="num"><%= money(g.exempt) %></td><td class="num"><%= money(g.taxable) %></td><td class="num"><%= money(g.tax) %></td></tr><% }) %></table></section>
+    <section class="card"><h2>By tax rate</h2>
+      <table class="list"><thead><tr><th>Rate</th><th class="num">Invoices</th><th class="num">Sales</th><th class="num">Tax</th></tr></thead>
+      <% byRate.forEach(g => { %><tr><td><%= g.key %></td><td class="num"><%= g.count %></td><td class="num"><%= money(g.net) %></td><td class="num"><%= money(g.tax) %></td></tr><% }) %></table></section>
+  </div>
+  <table class="list">
+    <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="num">Sales</th><th class="num">Exempt</th><th class="num">Taxable</th><th class="num">Rate</th><th class="num">Tax</th></tr></thead>
+    <% taxRows.forEach(q => { %><tr><td><a href="/quotes/<%= q.id %>">#<%= q.number %></a></td><td class="small"><%= q.inv_date %></td><td><%= q.customer_company || q.customer_name %></td>
+      <td class="num"><%= money(q.net) %></td><td class="num"><%= money(q.exempt) %></td><td class="num"><%= money(q.taxable) %></td><td class="num"><%= q.inv_tax_rate || 0 %>%</td><td class="num"><%= money(q.tax) %></td></tr><% }) %>
+    <tr class="totalrow"><td colspan="3">Total</td><td class="num"><%= money(totals.net) %></td><td class="num"><%= money(tt.exempt) %></td><td class="num"><%= money(tt.taxable) %></td><td></td><td class="num"><%= money(totals.tax) %></td></tr>
+  </table>
+<% } %>
+
+<% if (tab === 'time') { %>
+  <div class="stats">
+    <div class="stat"><div class="n"><%= sum.hours.toFixed(2) %></div><div>Total hours</div></div>
+    <div class="stat"><div class="n small-n"><%= money(sum.cost) %></div><div>Labor cost (where a rate is set)</div></div>
+    <% if (sum.open) { %><div class="stat"><div class="n warn"><%= sum.open %></div><div>Still clocked in (counted to now)</div></div><% } %>
+  </div>
+  <div class="twocol">
+    <section class="card"><h2>By employee</h2>
+      <table class="list"><thead><tr><th>Employee</th><th class="num">Shifts</th><th class="num">Hours</th><th class="num">Labor cost</th></tr></thead>
+      <% sum.byUser.forEach(g => { %><tr><td><%= g.name %></td><td class="num"><%= g.entries %></td><td class="num"><%= g.hours.toFixed(2) %></td><td class="num"><%= g.missingRate && !g.cost ? 'no rate' : money(g.cost) %></td></tr><% }) %></table></section>
+    <section class="card"><h2>By department</h2>
+      <table class="list"><thead><tr><th>Department</th><th class="num">Hours</th><th class="num">Labor cost</th></tr></thead>
+      <% sum.byDept.forEach(g => { %><tr><td><%= g.name %></td><td class="num"><%= g.hours.toFixed(2) %></td><td class="num"><%= money(g.cost) %><%= g.missingRate ? '*' : '' %></td></tr><% }) %></table>
+      <% if (sum.byDept.some(g => g.missingRate)) { %><p class="muted small">* Some employees don't have an hourly rate set (Admin → Team), so their hours aren't in the cost.</p><% } %></section>
+  </div>
+  <table class="list">
+    <thead><tr><th>Employee</th><th>Date</th><th>In</th><th>Out</th><th>Department</th><th class="num">Hours</th><th>Note</th></tr></thead>
+    <% let lastUser = null; entries.forEach(e => { %>
+      <tr class="<%= e.user_name !== lastUser ? 'groupstart' : '' %>"><td><%= e.user_name !== lastUser ? e.user_name : '' %></td><td><%= e.day %></td><td><%= e.inTime %></td><td><%= e.open ? 'on clock' : e.outTime %></td><td class="small"><%= e.department_name || '—' %></td><td class="num"><%= e.hours.toFixed(2) %></td><td class="small"><%= e.note || '' %></td></tr>
+    <% lastUser = e.user_name; }) %>
+    <tr class="totalrow"><td colspan="5">Total</td><td class="num"><%= sum.hours.toFixed(2) %></td><td></td></tr>
+  </table>
+<% } %>
+
+<% if (tab === 'expenses') { %>
+  <div class="stats">
+    <div class="stat"><div class="n small-n"><%= money(total) %></div><div>Total expenses (<%= rows.length %>)</div></div>
+    <div class="stat"><div class="n small-n"><%= money(onJobs) %></div><div>Charged to specific jobs</div></div>
+    <div class="stat"><div class="n small-n"><%= money(total - onJobs) %></div><div>General / overhead</div></div>
+  </div>
+  <div class="twocol">
+    <section class="card"><h2>By category</h2>
+      <table class="list"><% byCategory.forEach(g => { %><tr><td><%= g.key %></td><td class="num"><%= g.count %></td><td class="num"><%= money(g.amount) %></td></tr><% }) %></table></section>
+    <section class="card"><h2>By department</h2>
+      <table class="list"><% byDept.forEach(g => { %><tr><td><%= g.key %></td><td class="num"><%= g.count %></td><td class="num"><%= money(g.amount) %></td></tr><% }) %></table></section>
+  </div>
+  <table class="list">
+    <thead><tr><th>Date</th><th>Category</th><th>Vendor / description</th><th>Department</th><th>Job</th><th class="num">Amount</th></tr></thead>
+    <% rows.forEach(x => { %><tr><td class="small"><%= x.spent_on %></td><td><%= x.category %></td><td><%= [x.vendor, x.description].filter(Boolean).join(' · ') %></td><td class="small"><%= x.department_name || '—' %></td><td class="small"><%= x.job_number ? '#' + x.job_number : '—' %></td><td class="num"><%= money(x.amount) %></td></tr><% }) %>
+    <tr class="totalrow"><td colspan="5">Total</td><td class="num"><%= money(total) %></td></tr>
+  </table>
+<% } %>
+
+<% if (tab === 'jobs') { %>
+  <p class="muted small">Invoiced jobs in this range: net sales minus expenses linked to each job. Labor isn't included yet.</p>
+  <div class="stats">
+    <div class="stat"><div class="n small-n"><%= money(jt.net) %></div><div>Net sales</div></div>
+    <div class="stat"><div class="n small-n"><%= money(jt.exp) %></div><div>Job expenses</div></div>
+    <div class="stat"><div class="n small-n"><%= money(jt.profit) %></div><div>Profit after job expenses</div></div>
+  </div>
+  <table class="list">
+    <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="num">Net sales</th><th class="num">Expenses</th><th class="num">Profit</th><th class="num">Margin</th></tr></thead>
+    <% jobs.forEach(q => { %><tr><td><a href="/quotes/<%= q.id %>">#<%= q.number %></a></td><td class="small"><%= q.inv_date %></td><td><%= q.customer_company || q.customer_name %></td>
+      <td class="num"><%= money(q.net) %></td><td class="num"><%= money(q.exp) %></td><td class="num"><%= money(q.profit) %></td><td class="num <%= q.margin !== null && q.margin < 30 ? 'overdue' : '' %>"><%= q.margin === null ? '—' : q.margin + '%' %></td></tr><% }) %>
+    <tr class="totalrow"><td colspan="3">Total</td><td class="num"><%= money(jt.net) %></td><td class="num"><%= money(jt.exp) %></td><td class="num"><%= money(jt.profit) %></td><td></td></tr>
+  </table>
+<% } %>
+<p class="printonly muted small">Printed <%= new Date().toLocaleString('en-US') %></p>
+<%- include('partials/footer') %>

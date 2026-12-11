@@ -1,0 +1,12 @@
+<%- include('partials/header') %>
+<div class="card center-logo">
+  <% if (locals.logoUrl) { %><img class="cardlogo" src="<%= logoUrl %>" alt="<%= shop.name %>"><% } else { %><h1><%= shop.name %></h1><% } %>
+  <p class="muted">Employee sign-in</p>
+  <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+  <form method="post" action="/login" class="stack">
+    <label>Email <input type="email" name="email" value="<%= email %>" autofocus required></label>
+    <label>Password <input type="password" name="password" required></label>
+    <button class="btn primary">Sign in</button>
+  </form>
+</div>
+<%- include('partials/footer') %>

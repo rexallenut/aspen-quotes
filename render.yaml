@@ -1,0 +1,31 @@
+# Render blueprint for the Aspen Brand Works quote app.
+# In Render: New + > Blueprint > pick this GitHub repository. Render reads this file.
+services:
+  - type: web
+    name: aspen-quotes
+    runtime: node
+    plan: starter            # a paid plan is needed for the disk below (free services lose files)
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 5              # database, mockups, logo and nightly backups; can be raised later, never lowered
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data/db
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: BACKUP_DIR
+        value: /var/data/backups
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SETUP_TOKEN          # the first-run page asks for this; delete it after setup if you like
+        generateValue: true
+      - key: TZ
+        value: America/Denver

@@ -1,0 +1,314 @@
+// Database setup. Uses SQLite built into Node (no separate database server needed
+// for the prototype). The file lives in ./data/app.db.
+const { DatabaseSync } = require('node:sqlite');
+const path = require('path');
+const fs = require('fs');
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+const db = new DatabaseSync(path.join(DATA_DIR, 'app.db'));
+
+db.exec(`
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'staff',          -- 'owner' or 'staff'
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  company TEXT,
+  email TEXT,
+  phone TEXT,
+  address TEXT,
+  tax_exempt INTEGER NOT NULL DEFAULT 0,
+  price_type TEXT NOT NULL DEFAULT 'retail',  -- retail, wholesale, byu
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS quotes (
+  id INTEGER PRIMARY KEY,
+  number INTEGER NOT NULL UNIQUE,
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  title TEXT,
+  status TEXT NOT NULL DEFAULT 'draft',       -- draft, sent, changes_requested, approved
+  price_type TEXT NOT NULL DEFAULT 'retail',  -- which price list this quote uses
+  pricing TEXT,                               -- copy of the price list used, so later price changes don't alter this quote
+  total REAL NOT NULL DEFAULT 0,              -- cached total for lists and reports
+  public_token TEXT NOT NULL UNIQUE,
+  tax_rate REAL NOT NULL DEFAULT 0,           -- percent, e.g. 8.81
+  discount REAL NOT NULL DEFAULT 0,           -- dollars
+  notes TEXT,                                 -- shown to the customer
+  due_date TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  sent_at TEXT,
+  approved_at TEXT,
+  approved_name TEXT
+);
+
+CREATE TABLE IF NOT EXISTS quote_items (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL DEFAULT 0,
+  description TEXT NOT NULL,
+  style TEXT,
+  color TEXT,
+  supplier TEXT,
+  blank_cost REAL NOT NULL DEFAULT 0,
+  sizes TEXT NOT NULL DEFAULT '{}',           -- JSON {"S":10,"M":12,...}
+  design_ids TEXT NOT NULL DEFAULT '[]'       -- JSON list of designs printed on this garment
+);
+
+-- A design = one piece of artwork at one location with one decoration method.
+-- Setup fees and price breaks count all pieces of the design across the quote.
+CREATE TABLE IF NOT EXISTS designs (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL DEFAULT 0,
+  name TEXT NOT NULL,
+  location TEXT,
+  method_id TEXT NOT NULL,
+  level_index INTEGER NOT NULL DEFAULT 0,
+  screens INTEGER NOT NULL DEFAULT 0,
+  adder_ids TEXT NOT NULL DEFAULT '[]',
+  waive_setup INTEGER NOT NULL DEFAULT 0,     -- repeat design or customer-provided file
+  extra_each REAL NOT NULL DEFAULT 0,
+  notes TEXT
+);
+
+-- Other charges: art time, rush, packaging, sorting, names & numbers, etc.
+CREATE TABLE IF NOT EXISTS charges (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  qty REAL NOT NULL DEFAULT 1,
+  unit_price REAL NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS mockups (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  file_name TEXT NOT NULL,
+  original_name TEXT,
+  mime TEXT,
+  label TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',     -- pending, approved, changes
+  response_name TEXT,
+  response_comment TEXT,
+  responded_at TEXT,
+  response_ip TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER REFERENCES quotes(id) ON DELETE CASCADE,
+  actor TEXT,
+  action TEXT NOT NULL,
+  detail TEXT,
+  ip TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`);
+
+// ---------- upgrades for version 2 (jobs, invoices, time clock, expenses) ----------
+// Each step only adds what's missing, so existing data is never changed or lost.
+function getSettingRaw(key) { const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key); return r ? r.value : null; }
+function hasColumn(table, col) {
+  return db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
+}
+function addColumn(table, col, def) {
+  if (!hasColumn(table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+}
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS departments (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  amount REAL NOT NULL,
+  method TEXT,
+  paid_on TEXT NOT NULL,                      -- YYYY-MM-DD
+  note TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message TEXT NOT NULL,
+  link TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at);
+CREATE TABLE IF NOT EXISTS time_entries (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  department_id INTEGER REFERENCES departments(id),
+  clock_in TEXT NOT NULL,                     -- ISO time
+  clock_out TEXT,
+  note TEXT,
+  edited_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_time_user ON time_entries(user_id, clock_in);
+CREATE TABLE IF NOT EXISTS expenses (
+  id INTEGER PRIMARY KEY,
+  spent_on TEXT NOT NULL,                     -- YYYY-MM-DD
+  vendor TEXT,
+  category TEXT,
+  description TEXT,
+  amount REAL NOT NULL,
+  department_id INTEGER REFERENCES departments(id),
+  quote_id INTEGER REFERENCES quotes(id) ON DELETE SET NULL,   -- optional job link
+  receipt_file TEXT,
+  receipt_mime TEXT,
+  created_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(spent_on);
+`);
+
+// Quote -> Job -> Invoice. The same record moves through stages and keeps its number.
+addColumn('quotes', 'stage', "TEXT NOT NULL DEFAULT 'quote'");        // quote, job, invoice
+addColumn('quotes', 'last_followup_at', 'TEXT');
+addColumn('quotes', 'job_at', 'TEXT');                                 // when it became a job
+addColumn('quotes', 'job_status', "TEXT NOT NULL DEFAULT 'new'");      // new, ordered, received, in_production, complete
+addColumn('quotes', 'order_date', 'TEXT');                             // when to order blanks (YYYY-MM-DD)
+addColumn('quotes', 'production_date', 'TEXT');                        // when it's scheduled to run
+addColumn('quotes', 'department_id', 'INTEGER REFERENCES departments(id)');
+addColumn('quotes', 'assigned_to', 'INTEGER REFERENCES users(id)');
+addColumn('quotes', 'completed_at', 'TEXT');
+addColumn('quotes', 'invoiced_at', 'TEXT');
+addColumn('quotes', 'invoice_due', 'TEXT');                            // YYYY-MM-DD
+addColumn('quotes', 'inv_subtotal', 'REAL');                           // frozen at invoicing, for reports
+addColumn('quotes', 'inv_discount', 'REAL');
+addColumn('quotes', 'inv_tax', 'REAL');
+addColumn('quotes', 'inv_tax_rate', 'REAL');
+addColumn('quotes', 'inv_total', 'REAL');
+addColumn('quotes', 'paid_at', 'TEXT');
+addColumn('users', 'department_id', 'INTEGER REFERENCES departments(id)');
+addColumn('users', 'hourly_rate', 'REAL');
+// Version 3: positions (Production, Graphic Design, Sales, Dept Manager, Manager, Owner).
+addColumn('users', 'position', 'TEXT');
+db.exec("UPDATE users SET position = CASE role WHEN 'owner' THEN 'owner' ELSE 'sales' END WHERE position IS NULL");
+
+// Version 5: promo products (flat-price items with no sizes or decoration pricing).
+addColumn('quote_items', 'kind', "TEXT NOT NULL DEFAULT 'apparel'");   // apparel or product
+addColumn('quote_items', 'item_number', 'TEXT');
+addColumn('quote_items', 'qty', 'REAL');
+addColumn('quote_items', 'unit_price', 'REAL');
+addColumn('quote_items', 'unit_cost', 'REAL');
+addColumn('quote_items', 'setup_fee', 'REAL');
+addColumn('quote_items', 'imprint', 'TEXT');
+
+// Version 4: online quote requests.
+addColumn('quotes', 'request_info', 'TEXT');          // JSON of what the customer typed on the request form
+db.exec(`CREATE TABLE IF NOT EXISTS request_files (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  file_name TEXT NOT NULL,
+  original_name TEXT,
+  mime TEXT,
+  size INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
+
+// Version 3: production calendars. Departments marked "production" each get a calendar,
+// and every job is allocated to one or more of them.
+addColumn('departments', 'production', 'INTEGER NOT NULL DEFAULT 0');
+// 2-step sign-in
+addColumn('users', 'totp_secret', 'TEXT');               // authenticator app key (null = not set up)
+addColumn('users', 'totp_last_step', 'INTEGER');          // stops the same app code being used twice
+db.exec(`CREATE TABLE IF NOT EXISTS trusted_devices (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, label TEXT, ip TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used TEXT, expires_at TEXT NOT NULL)`);
+db.exec(`CREATE TABLE IF NOT EXISTS quote_departments (
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  PRIMARY KEY (quote_id, department_id)
+)`);
+if (!getSettingRaw('calendarsSetUp')) {
+  for (const n of ['Embroidery', 'Screen Print', 'Heat Press']) {
+    if (!db.prepare('SELECT id FROM departments WHERE name = ?').get(n)) db.prepare('INSERT INTO departments (name) VALUES (?)').run(n);
+    db.prepare('UPDATE departments SET production = 1 WHERE name = ?').run(n);
+  }
+  if (!db.prepare("SELECT id FROM departments WHERE name = 'Office'").get()) db.prepare("INSERT INTO departments (name) VALUES ('Office')").run();
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('calendarsSetUp', 'true')").run();
+}
+// Promo calendar (added after the first three).
+if (!getSettingRaw('promoSetUp')) {
+  // Reuse a Promo department you may have added yourself (any name starting with "Promo").
+  if (!db.prepare("SELECT id FROM departments WHERE name LIKE 'promo%'").get()) db.prepare("INSERT INTO departments (name, production) VALUES ('Promo', 1)").run();
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('promoSetUp', 'true')").run();
+}
+
+
+if (db.prepare('SELECT COUNT(*) AS n FROM departments').get().n === 0) {
+  for (const n of ['Embroidery', 'Screen Print', 'Office']) db.prepare('INSERT INTO departments (name) VALUES (?)').run(n);
+}
+
+// Uploaded file names arrive as raw bytes that were read the wrong way, so characters like the
+// special space in Mac screenshot names ("11.38.14 AM") turned into "â€¯". This puts them back.
+function fixFileName(name) {
+  let s = String(name ?? '');
+  if (/[\u0080-\u00ff]/.test(s)) {
+    const t = Buffer.from(s, 'latin1').toString('utf8');
+    if (!t.includes('\ufffd')) s = t;
+  }
+  return s.replace(/[\u00a0\u2000-\u200b\u202f\u205f\u3000]/g, ' ').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+}
+
+// One-time repair of names already saved before this fix.
+if (!getSettingRaw('fileNamesFixed')) {
+  for (const m of db.prepare('SELECT id, original_name, label FROM mockups').all()) {
+    const on = fixFileName(m.original_name), lb = fixFileName(m.label);
+    if (on !== m.original_name || lb !== m.label) db.prepare('UPDATE mockups SET original_name = ?, label = ? WHERE id = ?').run(on, lb, m.id);
+  }
+  for (const f of db.prepare('SELECT id, original_name FROM request_files').all()) {
+    const on = fixFileName(f.original_name);
+    if (on !== f.original_name) db.prepare('UPDATE request_files SET original_name = ? WHERE id = ?').run(on, f.id);
+  }
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('fileNamesFixed', 'true')").run();
+}
+
+function getSetting(key, fallback) {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  if (!row) return fallback;
+  try { return JSON.parse(row.value); } catch { return fallback; }
+}
+
+function setSetting(key, value) {
+  db.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+  ).run(key, JSON.stringify(value));
+}
+
+function logEvent(quoteId, actor, action, detail, ip) {
+  db.prepare('INSERT INTO events (quote_id, actor, action, detail, ip) VALUES (?, ?, ?, ?, ?)')
+    .run(quoteId ?? null, actor ?? null, action, detail ?? null, ip ?? null);
+}
+
+module.exports = { db, getSetting, setSetting, logEvent, DATA_DIR, fixFileName };

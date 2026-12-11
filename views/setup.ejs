@@ -1,0 +1,16 @@
+<%- include('partials/header') %>
+<div class="card">
+  <h1>Set up your shop</h1>
+  <p class="muted">This creates the first owner account. You can add employees after.</p>
+  <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+  <form method="post" action="/setup" class="stack">
+    <% if (locals.needToken) { %><label>Setup code <input name="setup_token" autocomplete="off" required>
+      <small class="muted">Find it in Render: your service → Environment → SETUP_TOKEN.</small></label><% } %>
+    <label>Shop name <input name="shop_name" value="<%= form.shop_name || '' %>" required></label>
+    <label>Your name <input name="name" value="<%= form.name || '' %>" required></label>
+    <label>Email (used to sign in) <input type="email" name="email" value="<%= form.email || '' %>" required></label>
+    <label>Password (10+ characters) <input type="password" name="password" minlength="10" required></label>
+    <button class="btn primary">Create owner account</button>
+  </form>
+</div>
+<%- include('partials/footer') %>

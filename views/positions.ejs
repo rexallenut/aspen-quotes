@@ -1,0 +1,40 @@
+<%- include('partials/header') %>
+<h1>Positions &amp; permissions</h1>
+<p class="muted">Check what each position can do. Changes apply right away to everyone in that position. Owners always have full access, and only owners can open this page. Everyone can always use the dashboard, clock in and out, see their own time, and enter their own expenses.</p>
+<form method="post" action="/positions">
+  <div class="scroll">
+  <table class="list permtable">
+    <thead><tr><th>Permission</th>
+      <% POSITIONS.forEach(pz => { %><th class="center"><%= pz.name %><div class="muted small" style="text-transform:none;letter-spacing:0;font-weight:400"><% const pc = counts[pz.id] || 0; %><%= pc %> <%= pc === 1 ? 'person' : 'people' %></div></th><% }) %></tr></thead>
+    <tbody>
+    <% let lastGroup = null; PERMS.forEach(pm => { %>
+      <% if (pm.group !== lastGroup) { lastGroup = pm.group; %><tr class="grouprow"><td colspan="<%= POSITIONS.length + 1 %>"><%= pm.group %></td></tr><% } %>
+      <tr>
+        <td><%= pm.name %></td>
+        <% POSITIONS.forEach(pz => { const on = matrix[pz.id].includes(pm.id); %>
+          <td class="center"><input type="checkbox" name="<%= pz.id %>__<%= pm.id %>" value="1" <%= on ? 'checked' : '' %> <%= pz.id === 'owner' ? 'disabled' : '' %>></td>
+        <% }) %>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <div class="savebar row">
+    <button class="btn primary">Save permissions</button>
+  </div>
+</form>
+<form method="post" action="/positions" onsubmit="return confirm('Reset every position to the starting setup?')" style="margin-top:8px">
+  <input type="hidden" name="reset" value="1"><button class="btn small danger">Reset to the starting setup</button>
+</form>
+<div class="card" style="margin-top:16px">
+  <h2>Starting setup</h2>
+  <ul class="small">
+    <li><strong>Production:</strong> sees jobs and the calendar as work orders (no prices); can't change anything.</li>
+    <li><strong>Graphic Design:</strong> quotes, customers, mockups and jobs; no invoices or payments.</li>
+    <li><strong>Sales:</strong> quotes, customers, jobs, invoices and payments.</li>
+    <li><strong>Dept Manager:</strong> everything Sales can do, plus reports for their own department.</li>
+    <li><strong>Manager:</strong> everything, including all reports, pricing, team, and settings.</li>
+    <li><strong>Owner:</strong> everything, plus this page.</li>
+  </ul>
+</div>
+<%- include('partials/footer') %>
