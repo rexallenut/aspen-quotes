@@ -1,0 +1,79 @@
+<%- include('partials/header') %>
+<div class="pagehead noprint"><h1>API guide</h1><div class="row"><button class="btn" onclick="window.print()">Print or save as PDF</button><a class="btn" href="/settings/api">API keys</a></div></div>
+<div class="card apidoc">
+<p>This guide is for the person connecting software to <%= shop.name %>'s quoting system. Print it or save it as a PDF to send to them. It contains no keys.</p>
+
+<h2>Basics</h2>
+<ul>
+  <li><strong>Base address:</strong> <code><%= base %>/api/v1</code></li>
+  <li><strong>Sign in:</strong> send the key on every request as <code>Authorization: Bearer abw_…</code></li>
+  <li>Send and receive JSON (<code>Content-Type: application/json</code>). Dates look like <code>2026-12-31</code>. Money is in dollars.</li>
+  <li>Errors come back as <code>{"error": "message"}</code> with status 400 (bad input), 401 (bad key), 403 (key's access level can't do that), 404, 409 (conflict, e.g. the quote is approved), or 429 (more than 120 requests a minute).</li>
+  <li>Keys act at a staff position's level (usually Sales). Calls that level can't make return 403.</li>
+  <li>Limits per quote: 50 designs, 200 garments, 200 promo products, 200 charges (400 lines in all). Requests can be up to 200 KB.</li>
+</ul>
+
+<h2>Endpoints</h2>
+<table class="list">
+  <tr><td>GET /me</td><td>Check the key works; shows its access level.</td></tr>
+  <tr><td>GET /pricing/options?price_type=retail</td><td>Decoration methods, their levels (colors, stitch counts…), upcharges and sizes. Use these ids when building quotes.</td></tr>
+  <tr><td>GET /customers?search=smith</td><td>Find customers by name, company, email or phone.</td></tr>
+  <tr><td>GET /customers/{id}</td><td>One customer.</td></tr>
+  <tr><td>POST /customers</td><td>Create a customer. Returns 409 with the existing customer if the email is already on file.</td></tr>
+  <tr><td>PATCH /customers/{id}</td><td>Change customer details.</td></tr>
+  <tr><td>POST /quotes/preview</td><td>Price a quote <em>without saving it</em>. Same body as creating a quote.</td></tr>
+  <tr><td>POST /quotes</td><td>Create a whole quote in one call: customer, designs, garments, promo products, charges.</td></tr>
+  <tr><td>GET /quotes?status=sent&amp;updated_since=2026-12-01</td><td>List quotes (also <code>stage=job</code> or <code>stage=invoice</code>, if the key's level allows).</td></tr>
+  <tr><td>GET /quotes/{id}</td><td>A quote with full pricing, totals and the customer's link.</td></tr>
+  <tr><td>PATCH /quotes/{id}</td><td>Change title, notes, in_hands_date or discount.</td></tr>
+  <tr><td>POST /quotes/{id}/designs</td><td>Add a design.</td></tr>
+  <tr><td>POST /quotes/{id}/garments</td><td>Add a garment (<code>designs</code> = list of design ids on the quote).</td></tr>
+  <tr><td>POST /quotes/{id}/promo-products</td><td>Add a promo product.</td></tr>
+  <tr><td>POST /quotes/{id}/charges</td><td>Add another charge.</td></tr>
+  <tr><td>DELETE /quotes/{id}/{designs|garments|promo-products|charges}/{lineId}</td><td>Remove a line.</td></tr>
+</table>
+<p class="small muted">Approved quotes, jobs and invoices can't be changed through a Sales-level key. They return 409.</p>
+
+<h2>Create a quote</h2>
+<p>Designs can be given a <code>ref</code> (any text). Garments list the refs of the designs printed on them. Prices, screen fees and the over-200 screen waiver are worked out automatically from the customer's price list (Retail, Wholesale or BYU).</p>
+<pre><code>curl -X POST <%= base %>/api/v1/quotes \
+  -H "Authorization: Bearer abw_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+  "customer": { "name": "Jordan Miller", "company": "Wasatch Youth Soccer",
+                "email": "jordan@example.com", "phone": "801-555-0142", "price_type": "retail" },
+  "title": "Spring league shirts",
+  "in_hands_date": "2027-03-01",
+  "designs": [
+    { "ref": "front", "name": "Club crest", "location": "Front", "method": "screen", "level": 1 },
+    { "ref": "lc",    "name": "Left chest logo", "method": "embroidery", "level": 4 }
+  ],
+  "garments": [
+    { "description": "Core Cotton Tee", "style": "PC54", "color": "Navy", "supplier": "SanMar",
+      "blank_cost": 3.12, "sizes": { "S": 20, "M": 40, "L": 40, "XL": 20 }, "designs": ["front"] },
+    { "description": "Fleece Hoodie", "style": "PC78H", "color": "Navy",
+      "blank_cost": 14.50, "sizes": { "M": 10, "L": 10 }, "designs": ["lc"] }
+  ],
+  "promo_products": [
+    { "description": "Insulated water bottle", "supplier": "HitPromo", "item_number": "5835",
+      "qty": 250, "price_each": 6.50, "setup_fee": 50, "estimated_delivery": "2027-02-20" }
+  ],
+  "charges": [ { "description": "Rush fee", "qty": 1, "price_each": 75 } ]
+}'</code></pre>
+<p>Use <code>"customer_id": 12</code> instead of <code>"customer"</code> for an existing customer. If a <code>customer</code> is sent with an email that's already on file, the request is refused (409) and the reply includes that <code>customer_id</code>. To use the existing customer automatically, add <code>"match_existing_customer": true</code>. Don't do this on a public website form: it would give the visitor that customer's pricing. The reply is the full quote, including <code>customer_link</code>, the page the customer sees, and <code>app_link</code>. New quotes start as drafts; staff review and send them from the app.</p>
+
+<h2>Design fields</h2>
+<table class="list">
+  <tr><td>method</td><td>Required. One of: <%= methods.map(m => m.id).join(', ') %></td></tr>
+  <tr><td>level</td><td>Position in that method's level list, starting at 0. Screen print: level 0 = 1 color, 1 = 2 colors… Embroidery: level 4 = 6,001–7,000 stitches. See <code>GET /pricing/options</code>.</td></tr>
+  <tr><td>screens</td><td>Screen print only: number of screens if different from the number of colors.</td></tr>
+  <tr><td>adders</td><td>Upcharge ids, e.g. <code>["nonstd"]</code> for a non-standard location.</td></tr>
+  <tr><td>setup_waived</td><td><code>true</code> to skip the screen/digitizing fee (e.g. a repeat design or customer-supplied file).</td></tr>
+  <tr><td>name, location, notes, extra_each</td><td>Optional.</td></tr>
+</table>
+<p class="small">Sizes: <%= sizes.join(', ') %>. Price lists: <%= types.map(t => t.id).join(', ') %>.</p>
+
+<h2>Check a key</h2>
+<pre><code>curl <%= base %>/api/v1/me -H "Authorization: Bearer abw_YOUR_KEY"</code></pre>
+</div>
+<%- include('partials/footer') %>

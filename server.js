@@ -106,6 +106,25 @@ app.use((req, res, next) => {
 // The hosting service checks this address to know the app is running.
 app.get('/healthz', (req, res) => { try { db.prepare('SELECT 1').get(); res.type('text').send('ok'); } catch { res.status(500).type('text').send('database error'); } });
 app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+// Install on phones ("Add to Home Screen"): the app description and a small background helper.
+app.get('/manifest.webmanifest', (req, res) => {
+  const name = (shopInfo().name || 'Quotes').slice(0, 45);
+  res.type('application/manifest+json').set('Cache-Control', 'no-cache').send(JSON.stringify({
+    name, short_name: name.split(' ')[0].slice(0, 12), id: '/', start_url: '/dashboard', scope: '/', display: 'standalone',
+    background_color: '#ffffff', theme_color: '#16202e', description: `${name}: quotes, jobs and production`,
+    icons: [
+      { src: '/static/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/static/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/static/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+    ],
+    shortcuts: [
+      { name: 'Calendar', url: '/calendar' }, { name: 'Jobs', url: '/jobs' }, { name: 'Time clock', url: '/time' }
+    ]
+  }));
+});
+app.get('/sw.js', (req, res) => {
+  res.type('application/javascript').set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'public', 'sw.js'));
+});
 app.get('/logo', (req, res) => {
   const logo = shopInfo().logo;
   res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -975,7 +994,8 @@ app.post('/q/:token/mockups/:mid/respond', (req, res) => {
 const ctx = {
   db, logEvent, getSetting, requireLogin, requireOwner, flash, money, fmtDate, fmtDay, localDate, addDays,
   loadQuote, clientIp, shopInfo, typeName, notify, ownerIds, watchersOf, followUpDays, FOLLOWUP_SQL,
-  JOB_STATUSES, STAGE_LABELS, UPLOAD_DIR, requirePerm, twoFactor, sessionStore, bcrypt, secretKey: () => process.env.SESSION_SECRET || getSessionSecret(), multer, crypto, path, fs, Pricing, setSetting, pricingConfig, validType, Perm, fixFileName, DATA_DIR
+  JOB_STATUSES, STAGE_LABELS, UPLOAD_DIR, requirePerm, twoFactor, sessionStore, bcrypt, secretKey: () => process.env.SESSION_SECRET || getSessionSecret(), multer, crypto, path, fs, Pricing, setSetting, pricingConfig, validType, Perm, fixFileName, DATA_DIR,
+  designFromBody, itemFromBody, productFromBody, customerFromBody, quoteConfig, isLocked, designIdsFor, saveTotal, parse
 };
 require('./lib/requests')(app, ctx);
 require('./lib/email')(app, ctx);
@@ -985,6 +1005,7 @@ require('./lib/importCustomers')(app, ctx);
 require('./lib/twofactorRoutes')(app, ctx);
 require('./lib/estimate')(app, ctx);
 require('./lib/statements')(app, ctx);
+require('./lib/api')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);

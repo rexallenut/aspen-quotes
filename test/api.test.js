@@ -1,0 +1,186 @@
+// API keys and the v1 API. Run with: npm test
+const test = require('node:test');
+const assert = require('node:assert');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const PORT = 4300 + Math.floor(Math.random() * 90), B = `http://127.0.0.1:${PORT}`;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'quote-api-test-'));
+let proc;
+const sql = (q, ...a) => { const d = new DatabaseSync(path.join(tmp, 'db', 'app.db')); try { return d.prepare(q).all(...a); } finally { d.close(); } };
+
+function browser() {
+  const jar = new Map();
+  async function go(method, url, body, headers = {}) {
+    const h = { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), ...headers };
+    let payload; if (body) { h['content-type'] = 'application/x-www-form-urlencoded'; payload = new URLSearchParams(body).toString(); }
+    const r = await fetch(B + url, { method, headers: h, body: payload, redirect: 'manual' });
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar.set(kv.slice(0, i), kv.slice(i + 1)); }
+    return r;
+  }
+  return { get: u => go('GET', u), post: (u, b, h) => go('POST', u, b || {}, h) };
+}
+async function api(key, method, url, body, headers = {}) {
+  const r = await fetch(`${B}/api/v1${url}`, { method, headers: { ...(key ? { authorization: `Bearer ${key}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+  let json = null; try { json = await r.json(); } catch {}
+  return { status: r.status, body: json };
+}
+
+test.before(async () => {
+  proc = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], {
+    cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: path.join(tmp, 'db'), UPLOAD_DIR: path.join(tmp, 'up'), BACKUPS: 'off', NODE_ENV: 'test' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = ''; proc.stderr.on('data', d => { log += d; });
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(B + '/healthz')).ok) return; } catch {} await new Promise(r => setTimeout(r, 100)); }
+  throw new Error('App did not start:\n' + log);
+});
+test.after(() => { proc.kill('SIGTERM'); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+const owner = browser();
+let SALES, PROD;
+async function makeKey(name, position, allowed_ips = '') {
+  const html = await (await owner.post('/settings/api', { name, position, allowed_ips })).text();
+  const m = html.match(/value="(abw_[A-Za-z0-9_-]+)"/);
+  assert.ok(m, 'new key is shown once');
+  return m[1];
+}
+
+test('owner makes keys; stored scrambled; managers cannot', async () => {
+  await owner.post('/setup', { shop_name: 'Aspen Brand Works', name: 'Olivia Owner', email: 'owner@example.com', password: 'correct-horse-1' });
+  SALES = await makeKey('Website quote builder', 'sales');
+  PROD = await makeKey('Shop floor screen', 'production');
+  const rows = sql('SELECT key_hash, key_prefix FROM api_keys');
+  assert.strictEqual(rows.length, 2);
+  assert.ok(rows.every(r => !r.key_hash.includes(SALES) && r.key_hash.length === 64));
+  const page = await (await owner.get('/settings/api')).text();
+  assert.doesNotMatch(page, new RegExp(SALES), 'key is not shown again');
+  assert.strictEqual((await owner.get('/settings/api/docs')).status, 200);
+  await owner.post('/team', { name: 'Mia Manager', email: 'mia@x.com', password: 'password-12345', position: 'manager' });
+  const mia = browser(); await mia.post('/login', { email: 'mia@x.com', password: 'password-12345' });
+  assert.strictEqual((await mia.get('/settings/api')).status, 403);
+  assert.strictEqual((await mia.post('/settings/api', { name: 'x', position: 'manager' })).status, 403);
+});
+
+test('no key, bad key', async () => {
+  assert.strictEqual((await api(null, 'GET', '/me')).status, 401);
+  assert.strictEqual((await api('abw_' + 'x'.repeat(48), 'GET', '/me')).status, 401);
+  assert.strictEqual((await api('nonsense', 'GET', '/me')).status, 401);
+  const me = await api(SALES, 'GET', '/me');
+  assert.strictEqual(me.status, 200);
+  assert.strictEqual(me.body.access_level, 'Sales');
+});
+
+const QUOTE = {
+  customer: { name: 'Jordan Miller', company: 'Wasatch Youth Soccer', email: 'jordan@example.com', price_type: 'retail' },
+  title: 'Spring shirts', in_hands_date: '2027-03-01',
+  designs: [{ ref: 'front', name: 'Crest', method: 'screen', level: 1 }, { ref: 'lc', name: 'LC', method: 'embroidery', level: 4 }],
+  garments: [
+    { description: 'Tee', style: 'PC54', color: 'Navy', blank_cost: 3.12, sizes: { S: 60, M: 80, L: 70 }, designs: ['front'] },
+    { description: 'Hoodie', style: 'PC78H', blank_cost: 14.5, sizes: { M: 10, L: 10 }, designs: ['lc', 'front'] }
+  ],
+  promo_products: [{ description: 'Bottle', qty: 250, price_each: 6.5, setup_fee: 50, estimated_delivery: '2027-02-20' }],
+  charges: [{ description: 'Rush fee', qty: 1, price_each: 75 }]
+};
+let QID;
+
+test('preview and create give the same price; screen fee waived over 200', async () => {
+  const pv = await api(SALES, 'POST', '/quotes/preview', QUOTE);
+  assert.strictEqual(pv.status, 200);
+  assert.strictEqual(sql('SELECT COUNT(*) n FROM quotes')[0].n, 0, 'preview saves nothing');
+  const cr = await api(SALES, 'POST', '/quotes', QUOTE);
+  assert.strictEqual(cr.status, 201, JSON.stringify(cr.body));
+  QID = cr.body.quote.id;
+  assert.strictEqual(cr.body.quote.totals.total, pv.body.totals.total);
+  const front = cr.body.quote.designs.find(d => d.name === 'Crest');
+  assert.strictEqual(front.pieces, 230);
+  assert.strictEqual(front.setup_fee, 0);
+  assert.match(front.setup_waived_reason, /200/);
+  assert.strictEqual(cr.body.quote.promo_products[0].estimated_delivery, '2027-02-20');
+  assert.match(cr.body.quote.customer_link, /\/q\/[A-Za-z0-9_-]+$/);
+  // same total as the app computes on screen
+  assert.strictEqual(sql('SELECT total FROM quotes WHERE id = ?', QID)[0].total, cr.body.quote.totals.total);
+  assert.ok(sql("SELECT COUNT(*) n FROM events WHERE quote_id = ? AND actor = 'Website quote builder (API)'", QID)[0].n >= 1);
+  assert.ok(sql("SELECT COUNT(*) n FROM notifications WHERE message LIKE '%(API)%'")[0].n >= 1, 'owner/managers notified');
+  // same email: refused unless the software asks to use the existing customer; no customer details echoed
+  const refused = await api(SALES, 'POST', '/quotes', { customer: { name: 'J M', email: 'JORDAN@example.com' }, garments: [] });
+  assert.strictEqual(refused.status, 409);
+  assert.deepStrictEqual(Object.keys(refused.body).sort(), ['customer_id', 'error']);
+  const again = await api(SALES, 'POST', '/quotes', { customer: { name: 'J M', email: 'JORDAN@example.com' }, match_existing_customer: true, garments: [] });
+  assert.strictEqual(again.body.quote.customer.id, cr.body.quote.customer.id);
+});
+
+test('bad input is refused and nothing is half-saved', async () => {
+  const before = sql('SELECT COUNT(*) n FROM quotes')[0].n;
+  for (const bad of [
+    { ...QUOTE, designs: [{ method: 'glitter' }] },
+    { ...QUOTE, garments: [{ sizes: { XXXXL: 4 } }] },
+    { ...QUOTE, garments: [{ sizes: { M: 4 }, designs: ['nope'] }] },
+    { ...QUOTE, designs: [{ method: 'screen', level: 99 }] },
+    { customer_id: 99999 },
+    { title: 'no customer' },
+    { ...QUOTE, designs: 'abc' }, { ...QUOTE, designs: {} }, { ...QUOTE, designs: [null] },
+    { ...QUOTE, garments: [{ sizes: { M: 2 }, designs: {} }] },
+    { ...QUOTE, promo_products: [{ description: 'x', qty: 1e308, price_each: 1e308 }] },
+    { ...QUOTE, designs: [{ method: 'screen', level: 0, extra_each: 1e300 }] },
+    { ...QUOTE, in_hands_date: '2026-99-99' },
+    { ...QUOTE, charges: Array.from({ length: 201 }, () => ({ description: 'x', qty: 1, price_each: 1 })) },
+    { ...QUOTE, customer: { name: ['array'] } }
+  ]) {
+    const r = await api(SALES, 'POST', '/quotes', bad);
+    assert.ok([400, 404, 409].includes(r.status), `${r.status} ${JSON.stringify(r.body)}`);
+    assert.ok(r.body.error);
+  }
+  assert.strictEqual(sql('SELECT COUNT(*) n FROM quotes')[0].n, before);
+  const raw = await fetch(`${B}/api/v1/quotes`, { method: 'POST', headers: { authorization: `Bearer ${SALES}`, 'content-type': 'application/json' }, body: '{oops' });
+  assert.strictEqual(raw.status, 400);
+});
+
+test('add and remove lines; approved quotes are locked for Sales', async () => {
+  let r = await api(SALES, 'POST', `/quotes/${QID}/charges`, { description: 'Art time', qty: 1, price_each: 40 });
+  assert.strictEqual(r.status, 201);
+  const cid = r.body.quote.charges.find(c => c.description === 'Art time').id;
+  r = await api(SALES, 'DELETE', `/quotes/${QID}/charges/${cid}`);
+  assert.strictEqual(r.status, 200);
+  assert.ok(!r.body.quote.charges.some(c => c.id === cid));
+  r = await api(SALES, 'PATCH', `/quotes/${QID}`, { title: 'Spring league', discount: 10 });
+  assert.strictEqual(r.body.quote.title, 'Spring league');
+  assert.strictEqual(r.body.quote.totals.discount, 10);
+  sql("UPDATE quotes SET status = 'approved' WHERE id = ?", QID);
+  r = await api(SALES, 'POST', `/quotes/${QID}/charges`, { description: 'x', qty: 1, price_each: 1 });
+  assert.strictEqual(r.status, 409);
+});
+
+test('repeated design references count once', async () => {
+  const r = await api(SALES, 'POST', '/quotes', { customer: { name: 'Dup Test' }, designs: [{ ref: 'f', method: 'screen', level: 0 }],
+    garments: [{ description: 'Tee', sizes: { M: 12 }, designs: ['f', 'f', 'f', 0] }] });
+  assert.strictEqual(r.status, 201);
+  assert.strictEqual(r.body.quote.designs[0].pieces, 12);
+  assert.deepStrictEqual(r.body.quote.garments[0].design_ids, [r.body.quote.designs[0].id]);
+});
+
+test('a Production-level key can only do what Production can', async () => {
+  assert.strictEqual((await api(PROD, 'POST', '/quotes', QUOTE)).status, 403);
+  assert.strictEqual((await api(PROD, 'GET', '/quotes')).status, 403);
+  assert.strictEqual((await api(PROD, 'GET', '/customers')).status, 403);
+  sql("UPDATE quotes SET stage = 'job' WHERE id = ?", QID);
+  const j = await api(PROD, 'GET', `/quotes/${QID}`);
+  assert.strictEqual(j.status, 200);
+  assert.strictEqual(j.body.quote.totals, undefined, 'no prices for Production');
+  assert.strictEqual(j.body.quote.garments[0].total, undefined);
+  assert.strictEqual(j.body.quote.customer_link, undefined, 'no link to the priced customer page');
+  assert.deepStrictEqual(Object.keys(j.body.quote.customer).sort(), ['company', 'id', 'name', 'phone']);
+});
+
+test('address limits, browser requests from other sites, turning a key off, rate limit', async () => {
+  const fixed = await makeKey('Partner', 'sales', '203.0.113.9');
+  assert.strictEqual((await api(fixed, 'GET', '/me')).status, 403);
+  assert.strictEqual((await api(fixed, 'GET', '/me', null, { 'x-forwarded-for': '203.0.113.9' })).status, 200);
+  const evil = await api(SALES, 'POST', '/customers', { name: 'X' }, { origin: 'https://evil.example' });
+  assert.strictEqual(evil.status, 403);
+  const id = sql("SELECT id FROM api_keys WHERE name = 'Partner'")[0].id;
+  await owner.post(`/settings/api/${id}/revoke`);
+  assert.strictEqual((await api(fixed, 'GET', '/me', null, { 'x-forwarded-for': '203.0.113.9' })).status, 401);
+  let last;
+  for (let i = 0; i < 125; i++) last = await api(SALES, 'GET', '/me');
+  assert.strictEqual(last.status, 429);
+});

@@ -1,0 +1,58 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>API keys</h1><a class="btn" href="/settings/api/docs">How to use the API</a></div>
+<% if (error) { %><div class="flash err"><%= error %></div><% } %>
+<% if (newKey) { %>
+<section class="card newkey">
+  <h2>Your new key for "<%= newKey.name %>"</h2>
+  <p><strong>Copy it now. This is the only time it will be shown.</strong> If it's lost, turn it off and make a new one.</p>
+  <div class="row"><input id="newkey" readonly value="<%= newKey.raw %>" style="flex:1;font-family:ui-monospace,Menlo,monospace" onclick="this.select()">
+    <button class="btn primary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('newkey').value).then(()=>this.textContent='Copied')">Copy</button></div>
+  <p class="small muted">Give it only to the person setting up that software. Treat it like a password: don't email it in plain text if you can avoid it.</p>
+</section>
+<% } %>
+<div class="twocol">
+  <section class="card">
+    <h2>Make a key</h2>
+    <form method="post" action="/settings/api" class="stack">
+      <label>Name <input name="name" maxlength="60" placeholder="e.g. Website quote builder" required></label>
+      <label>Access level
+        <select name="position">
+          <% API_POSITIONS.forEach(p => { %><option value="<%= p %>" <%= p === 'sales' ? 'selected' : '' %>><%= positionName(p) %><%= p === 'sales' ? ' (recommended)' : '' %></option><% }) %>
+        </select>
+        <small class="muted">The key can do what someone in that position can do, using the permissions on <a href="/positions">Positions &amp; permissions</a>.</small></label>
+      <label>Only allow these internet addresses (optional)
+        <input name="allowed_ips" placeholder="e.g. 203.0.113.25, 198.51.100.0/24">
+        <small class="muted">Leave blank to allow any address. If the software's company gives you fixed addresses, enter them for extra safety.</small></label>
+      <div><button class="btn primary">Make key</button></div>
+    </form>
+  </section>
+  <section class="card small">
+    <h2>How keys work</h2>
+    <ul>
+      <li>A <strong>Sales</strong> key can look up and create customers, and create, price and edit quotes, just like a salesperson. It can't change approved jobs or invoices, void anything, see reports, or manage the team.</li>
+      <li>Quotes made through a key are priced with your price lists and marked "<em>key name</em> (API)" in the activity history. You and your managers get a notification for each one.</li>
+      <li>Keys don't use 2-step sign-in, so only make them for software you trust, and turn them off when you stop using that software.</li>
+      <li>Each key can make 120 requests a minute.</li>
+    </ul>
+  </section>
+</div>
+<section class="card">
+  <h2>Keys</h2>
+  <table class="list">
+    <thead><tr><th>Name</th><th>Key starts with</th><th>Access</th><th>Allowed addresses</th><th>Made</th><th>Last used</th><th></th></tr></thead>
+    <tbody>
+    <% keys.forEach(k => { %>
+      <tr class="<%= k.revoked_at ? 'dim' : '' %>">
+        <td><strong><%= k.name %></strong></td><td><code><%= k.key_prefix %>…</code></td><td><%= positionName(k.position) %></td>
+        <td class="small"><%= k.allowed_ips || 'Any' %></td>
+        <td class="small"><%= fmtDate(k.created_at) %><div class="muted"><%= k.created_name || '' %></div></td>
+        <td class="small"><%= k.last_used_at ? fmtDate(k.last_used_at) : 'Never' %><% if (k.last_used_ip) { %><div class="muted"><%= k.last_used_ip %> · <%= k.use_count %> requests</div><% } %></td>
+        <td><% if (k.revoked_at) { %><span class="small muted">Turned off <%= fmtDate(k.revoked_at) %></span><% } else { %>
+          <form method="post" action="/settings/api/<%= k.id %>/revoke" data-name="<%= k.name %>" onsubmit="return confirm('Turn off ' + JSON.stringify(this.dataset.name) + '? Software using it will stop working right away.')"><button class="btn small danger">Turn off</button></form><% } %></td>
+      </tr>
+    <% }) %>
+    <% if (!keys.length) { %><tr><td colspan="7" class="empty">No keys yet.</td></tr><% } %>
+    </tbody>
+  </table>
+</section>
+<%- include('partials/footer') %>

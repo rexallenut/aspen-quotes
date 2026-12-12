@@ -233,7 +233,12 @@ addColumn('quotes', 'est_hours', 'REAL');             // typed-in override (hour
 // Statements and late interest
 addColumn('quotes', 'fin_total', 'REAL NOT NULL DEFAULT 0');   // late interest on this invoice (not waived)
 addColumn('customers', 'interest_rate', 'REAL');               // % per year; NULL = shop default
-addColumn('quote_items', 'est_delivery', 'TEXT');              // promo products: estimated delivery date (customer sees it)
+addColumn('quote_items', 'est_delivery', 'TEXT');
+// API keys: software that connects to the app. Only a scrambled (hashed) copy of each key is kept.
+db.exec(`CREATE TABLE IF NOT EXISTS api_keys (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, key_prefix TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE,
+  position TEXT NOT NULL DEFAULT 'sales', allowed_ips TEXT, created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_used_at TEXT, last_used_ip TEXT, use_count INTEGER NOT NULL DEFAULT 0, revoked_at TEXT, revoked_by INTEGER)`);              // promo products: estimated delivery date (customer sees it)
 db.exec(`CREATE TABLE IF NOT EXISTS finance_charges (
   id INTEGER PRIMARY KEY, quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE, customer_id INTEGER NOT NULL,
   period TEXT NOT NULL, amount REAL NOT NULL, rate REAL NOT NULL, base REAL NOT NULL, days_late INTEGER NOT NULL,

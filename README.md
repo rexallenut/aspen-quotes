@@ -162,6 +162,16 @@ Text-message codes will be added once Podium or Twilio texting is connected.
 - **A/R aging report:** Reports → **A/R aging**. What each customer owes by age, with optional invoice detail. Print it or download it for Excel.
 - New permission: "Send statements, set interest rates and waive interest" (Owner and Manager).
 
+## Version 11: API keys and the phone app
+
+**API keys** (Admin → API keys, owner only). Each key acts at a position's level, Sales by default, using the permissions on Positions & permissions. Software can find and create customers and create, price and edit quotes. Quotes start as drafts, and Owners and Managers are notified. A key is shown once and only a scrambled copy is kept. You can turn a key off instantly or limit it to certain internet addresses. Each key can make 120 requests a minute. **How to use the API** is a printable guide for whoever connects software.
+
+**Phone app.** Open the site on a phone and add it to the home screen:
+- **iPhone (Safari):** Share button → **Add to Home Screen**.
+- **Android (Chrome):** ⋮ menu → **Add to Home screen** (or **Install app**).
+
+It opens full-screen with the Aspen icon and a tab bar along the bottom. Pages are never stored on the phone. If there's no signal, it shows an "offline" notice.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.
