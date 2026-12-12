@@ -99,7 +99,7 @@ function back(req, res, fallback) { res.redirect(req.get('Referer') || fallback 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
   if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
@@ -183,6 +183,7 @@ function afterUser(req, res, next) {
   res.locals.today = localDate();
   res.locals.unread = 0;
   res.locals.clockedIn = null;
+  res.locals.locAsk = ctx.locSettings ? ctx.locSettings().ask : 'phones';
   if (req.user) {
     res.locals.unread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(req.user.id).n;
     res.locals.clockedIn = db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1').get(req.user.id) || null;

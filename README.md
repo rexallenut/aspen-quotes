@@ -172,6 +172,13 @@ Text-message codes will be added once Podium or Twilio texting is connected.
 
 It opens full-screen with the Aspen icon and a tab bar along the bottom. Pages are never stored on the phone. If there's no signal, it shows an "offline" notice.
 
+## Version 12: location on clock in/out
+
+When someone clocks in or out from a phone, the phone's location at that moment is saved with the punch. It isn't tracked at any other time, and each phone asks permission first. On the Time page, Owners and Managers see "At shop", "2.3 mi away" (with a map link), "Shop Wi-Fi" or "Location blocked". Employees see only their own. Settings are at Admin → **Time clock location** (owner only):
+- Save the shop's location with "Use my current location" while at the shop.
+- Ask phones only (the default), all devices, or never.
+- Optionally require location on phones. Clocking in on the shop's Wi-Fi is always allowed.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

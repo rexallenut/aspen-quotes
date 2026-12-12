@@ -1,0 +1,42 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Time clock location</h1><a class="btn" href="/time">Time clock</a></div>
+<form method="post" action="/settings/timeclock" class="twocol">
+  <section class="card stack">
+    <h2>When to save location</h2>
+    <label class="check"><input type="radio" name="ask" value="phones" <%= s.ask === 'phones' ? 'checked' : '' %>> <span><strong>Phones only</strong> (recommended). Computers at the shop aren't asked.</span></label>
+    <label class="check"><input type="radio" name="ask" value="all" <%= s.ask === 'all' ? 'checked' : '' %>> <span>Phones and computers. Computers' locations are often rough, sometimes miles off.</span></label>
+    <label class="check"><input type="radio" name="ask" value="off" <%= s.ask === 'off' ? 'checked' : '' %>> <span>Never</span></label>
+    <label class="check" style="margin-top:8px"><input type="checkbox" name="requireOnPhones" value="1" <%= s.requireOnPhones ? 'checked' : '' %>>
+      <span><strong>Require it on phones.</strong> If location is blocked, the phone can't clock in or out, except on the shop's Wi-Fi (Admin → Sign-in security).</span></label>
+    <p class="small muted">Location is saved only at the moment someone taps Clock in or Clock out. It's never tracked in between. Each phone asks the employee for permission the first time. Employees see a note on the Time page saying it's recorded.</p>
+  </section>
+  <section class="card stack">
+    <h2>Where the shop is</h2>
+    <p class="small">Punches within this distance of the shop show as <span class="loc ok">At shop</span>. Others show how far away they were, like <span class="loc warn">2.4 mi away</span>.</p>
+    <div class="grid2">
+      <label>Latitude <input name="shopLat" id="shopLat" value="<%= s.shopLat ?? '' %>" placeholder="40.3916" inputmode="decimal"></label>
+      <label>Longitude <input name="shopLng" id="shopLng" value="<%= s.shopLng ?? '' %>" placeholder="-111.8508" inputmode="decimal"></label>
+    </div>
+    <div class="row"><button type="button" class="btn" id="hereBtn">📍 Use my current location</button><span class="small muted" id="hereMsg">Do this while you're at the shop, ideally on a phone.</span></div>
+    <% if (s.shopLat !== null) { %><p class="small"><a href="https://www.google.com/maps?q=<%= s.shopLat %>,<%= s.shopLng %>" target="_blank" rel="noopener">Check it on a map</a></p><% } %>
+    <label>Counts as "at the shop" within (feet)
+      <input type="number" name="radiusFt" min="100" max="5280" step="50" value="<%= s.radiusFt %>" style="width:120px">
+      <small class="muted">800 ft covers the building and parking lot. Phone locations can be off by a few hundred feet indoors.</small></label>
+    <% if (s.shopLat !== null) { %><label class="check"><input type="checkbox" name="clearShop" value="1"> <span>Remove the shop location</span></label><% } %>
+  </section>
+  <div><button class="btn primary">Save</button></div>
+</form>
+<script>
+  document.getElementById('hereBtn').addEventListener('click', () => {
+    const msg = document.getElementById('hereMsg');
+    if (!navigator.geolocation) { msg.textContent = 'This browser can\'t share location.'; return; }
+    msg.textContent = 'Getting location…';
+    navigator.geolocation.getCurrentPosition(p => {
+      document.getElementById('shopLat').value = p.coords.latitude.toFixed(6);
+      document.getElementById('shopLng').value = p.coords.longitude.toFixed(6);
+      msg.textContent = `Got it (accurate to about ${Math.round(p.coords.accuracy * 3.281)} ft). Click Save.`;
+    }, err => { msg.textContent = err.code === 1 ? 'Location is blocked for this site. Allow it in the browser settings, or type the numbers in.' : 'Couldn\'t get a location. Try again or type the numbers in.'; },
+    { enableHighAccuracy: true, timeout: 15000 });
+  });
+</script>
+<%- include('partials/footer') %>

@@ -234,6 +234,14 @@ addColumn('quotes', 'est_hours', 'REAL');             // typed-in override (hour
 addColumn('quotes', 'fin_total', 'REAL NOT NULL DEFAULT 0');   // late interest on this invoice (not waived)
 addColumn('customers', 'interest_rate', 'REAL');               // % per year; NULL = shop default
 addColumn('quote_items', 'est_delivery', 'TEXT');
+// Where people clocked in/out (only at those moments, only if the phone shares it).
+for (const side of ['in', 'out']) {
+  addColumn('time_entries', `${side}_lat`, 'REAL');
+  addColumn('time_entries', `${side}_lng`, 'REAL');
+  addColumn('time_entries', `${side}_acc`, 'REAL');        // accuracy in meters
+  addColumn('time_entries', `${side}_loc`, 'TEXT');        // ok | denied | unavailable | not_asked
+  addColumn('time_entries', `${side}_ip`, 'TEXT');
+}
 // API keys: software that connects to the app. Only a scrambled (hashed) copy of each key is kept.
 db.exec(`CREATE TABLE IF NOT EXISTS api_keys (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, key_prefix TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE,

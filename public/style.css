@@ -473,3 +473,7 @@ table.stmt td:last-child, table.stmt th:last-child { padding-right: 0; }
   img { max-width: 100%; height: auto; }
   main { overflow-x: clip; }      /* safety net: nothing can push the page sideways */
 }
+.loc { font-weight: 600; }
+.loc.ok { color: #1f7a45; }
+.loc.warn { color: #b45309; }
+a.loc { text-decoration: underline dotted; }
