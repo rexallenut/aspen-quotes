@@ -19,10 +19,7 @@
   </div>
 </div>
 
-<% if (locals.lockedEdit) { %>
-  <div class="flash warn noprint"><%= q.stage === 'invoice' ? 'This is invoiced.' : q.stage === 'job' ? 'This job was approved by the customer.' : 'The customer approved this quote.' %>
-    As an Owner or Manager you can still change it. Changes to the total are recorded in the activity history<%= q.stage === 'invoice' ? ', and the invoice total and paid/unpaid status update' : '' %>.</div>
-<% } else if (q.status === 'approved' && q.stage === 'quote') { %>
+<% if (q.status === 'approved' && q.stage === 'quote') { %>
   <div class="flash ok">Approved by <strong><%= q.approved_name %></strong> on <%= fmtDate(q.approved_at) %>. Editing is locked. Convert it to a job below.</div>
 <% } else if (q.status === 'changes_requested') { %>
   <div class="flash warn">The customer asked for changes. See the activity history at the bottom of the page.</div>
@@ -168,7 +165,6 @@
     </div>
     </fieldset>
   </form>
-  <%- include('partials/estimate', { q }) %>
   <div class="row" style="justify-content:space-between;margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
     <span class="muted small">Became a job <%= fmtDate(q.job_at) %>. Approved by <%= q.approved_name || 'customer' %>.</span>
     <div class="row">
@@ -184,10 +180,10 @@
   <div class="grid4">
     <div><div class="label">Invoiced</div><%= fmtDate(q.invoiced_at) %></div>
     <div><div class="label">Due</div><%= fmtDay(q.invoice_due) %></div>
-    <div><div class="label">Invoice total</div><strong><%= money(amountDue) %></strong><% if (q.fin_total) { %><div class="small muted">includes <%= money(q.fin_total) %> late interest</div><% } %></div>
+    <div><div class="label">Invoice total</div><strong><%= money(amountDue) %></strong></div>
     <div><div class="label">Balance</div><strong class="<%= balance > 0 ? 'overdue' : 'ok-text' %>"><%= money(balance) %></strong></div>
   </div>
-  <p class="muted small">Send the customer link above so they can see the invoice. Record payments below when they come in. Online card payments will be added later.</p>
+  <p class="muted small">Send the customer link above so they can see the invoice. Online payment (Stripe) comes in the next build; for now, record payments below.</p>
   <% if (can('void_invoices')) { %>
   <form method="post" action="/invoices/<%= q.id %>/void" onsubmit="return confirm('Void this invoice and move it back to a job? Recorded payments are kept.')"><button class="btn small danger">Void invoice</button></form>
   <% } %>
@@ -268,7 +264,6 @@
         <span class="tag promotag">Promo product</span> <strong><%= it.description %></strong>
         <div class="muted small"><%= [it.supplier, it.item_number && '#' + it.item_number, it.color].filter(Boolean).join(' · ') %></div>
         <% if (it.imprint) { %><div class="small">Imprint: <%= it.imprint %></div><% } %>
-        <div class="small"><%= it.est_delivery ? '🚚 Estimated delivery: ' : '' %><% if (it.est_delivery) { %><strong><%= fmtDay(it.est_delivery) %></strong> <span class="muted">(customer sees this)</span><% } else { %><span class="muted">No estimated delivery date yet</span><% } %></div>
         <div class="small"><strong><%= p.totalQty %></strong> × <%= money(p.unitPrice) %><% if (p.setupFee) { %> + setup <%= money(p.setupFee) %><% } %>
           <% if (p.unitCost !== null) { %><span class="muted"> · your cost <%= money(p.unitCost) %>/ea · margin <strong class="<%= p.margin < 25 ? 'overdue' : '' %>"><%= p.margin %>%</strong></span><% } %></div>
       </div>
@@ -309,6 +304,34 @@
   </div>
   <% }) %>
 
+  <% if (!locked) { const ep = editItem && editItem.kind === 'product' ? editItem : null; %>
+  <details class="card formbox promoform" id="productform" <%= ep ? 'open' : '' %>>
+    <summary><%= ep ? 'Edit promo product' : '+ Add a promo product (flat price, no sizes or decoration pricing)' %></summary>
+    <form method="post" action="/quotes/<%= q.id %>/products<%= ep ? '/' + ep.id : '' %>" id="productForm" class="stack">
+      <div class="grid4">
+        <label>Supplier <input name="supplier" list="promoSuppliers" value="<%= ep ? ep.supplier || '' : '' %>" placeholder="HitPromo, PCNA, 4imprint…"></label>
+        <label>Item # <input name="item_number" value="<%= ep ? ep.item_number || '' : '' %>" placeholder="e.g. 16017"></label>
+        <label>Color <input name="color" value="<%= ep ? ep.color || '' : '' %>" placeholder="Blue barrel, white ink"></label>
+        <label>Quantity <input type="number" min="0" step="1" name="qty" value="<%= ep ? ep.qty : '' %>" required></label>
+      </div>
+      <datalist id="promoSuppliers"><option>HitPromo</option><option>PCNA</option><option>Gemline</option><option>Bic Graphic</option><option>Starline</option><option>Leed's</option><option>4imprint</option></datalist>
+      <label>Description shown to the customer <input name="description" value="<%= ep ? ep.description : '' %>" placeholder="Bic Clic Stic pen" required></label>
+      <label>Imprint / decoration notes <input name="imprint" value="<%= ep ? ep.imprint || '' : '' %>" placeholder="1-color pad print, 1.5&quot; x 0.5&quot; logo on barrel"></label>
+      <div class="grid4">
+        <label>Your cost each (staff only) <input type="number" min="0" step="0.001" name="unit_cost" id="pCost" value="<%= ep && ep.unit_cost !== null ? ep.unit_cost : '' %>"></label>
+        <label>Markup % <input type="number" min="0" step="1" id="pMarkup" placeholder="e.g. 60"><small class="muted">Fills in the price from your cost.</small></label>
+        <label>Price each (customer) <input type="number" min="0" step="0.01" name="unit_price" id="pPrice" value="<%= ep ? ep.unit_price : '' %>" required></label>
+        <label>Setup fee (one time) <input type="number" min="0" step="0.01" name="setup_fee" value="<%= ep && ep.setup_fee ? ep.setup_fee : '' %>"></label>
+      </div>
+      <div class="preview" id="pPreview"></div>
+      <div class="row">
+        <button class="btn primary"><%= ep ? 'Save product' : 'Add promo product' %></button>
+        <% if (ep) { %><a class="btn" href="/quotes/<%= q.id %>#items">Cancel</a><% } %>
+      </div>
+    </form>
+  </details>
+  <% } %>
+
   <% if (!locked && !(editItem && editItem.kind === 'product')) { const e = editItem; %>
   <div class="card" id="itemform">
     <h3><%= e ? 'Edit garment' : '+ Add a garment' %></h3>
@@ -347,36 +370,6 @@
       </div>
     </form>
   </div>
-  <% } %>
-
-  <% if (!locked) { const ep = editItem && editItem.kind === 'product' ? editItem : null; %>
-  <details class="card formbox promoform" id="productform" <%= ep ? 'open' : '' %>>
-    <summary><%= ep ? 'Edit promo product' : '+ Add a promo product (flat price, no sizes or decoration pricing)' %></summary>
-    <form method="post" action="/quotes/<%= q.id %>/products<%= ep ? '/' + ep.id : '' %>" id="productForm" class="stack">
-      <div class="grid4">
-        <label>Supplier <input name="supplier" list="promoSuppliers" value="<%= ep ? ep.supplier || '' : '' %>" placeholder="HitPromo, PCNA, 4imprint…"></label>
-        <label>Item # <input name="item_number" value="<%= ep ? ep.item_number || '' : '' %>" placeholder="e.g. 16017"></label>
-        <label>Color <input name="color" value="<%= ep ? ep.color || '' : '' %>" placeholder="Blue barrel, white ink"></label>
-        <label>Quantity <input type="number" min="0" step="1" name="qty" value="<%= ep ? ep.qty : '' %>" required></label>
-      </div>
-      <label>Estimated delivery <input type="date" name="est_delivery" value="<%= ep && ep.est_delivery ? ep.est_delivery : '' %>" style="max-width:200px">
-        <small class="muted">Shown to the customer on their quote and invoice, for this product only.</small></label>
-      <datalist id="promoSuppliers"><option>HitPromo</option><option>PCNA</option><option>Gemline</option><option>Bic Graphic</option><option>Starline</option><option>Leed's</option><option>4imprint</option></datalist>
-      <label>Description shown to the customer <input name="description" value="<%= ep ? ep.description : '' %>" placeholder="Bic Clic Stic pen" required></label>
-      <label>Imprint / decoration notes <input name="imprint" value="<%= ep ? ep.imprint || '' : '' %>" placeholder="1-color pad print, 1.5&quot; x 0.5&quot; logo on barrel"></label>
-      <div class="grid4">
-        <label>Your cost each (staff only) <input type="number" min="0" step="0.001" name="unit_cost" id="pCost" value="<%= ep && ep.unit_cost !== null ? ep.unit_cost : '' %>"></label>
-        <label>Markup % <input type="number" min="0" step="1" id="pMarkup" placeholder="e.g. 60"><small class="muted">Fills in the price from your cost.</small></label>
-        <label>Price each (customer) <input type="number" min="0" step="0.01" name="unit_price" id="pPrice" value="<%= ep ? ep.unit_price : '' %>" required></label>
-        <label>Setup fee (one time) <input type="number" min="0" step="0.01" name="setup_fee" value="<%= ep && ep.setup_fee ? ep.setup_fee : '' %>"></label>
-      </div>
-      <div class="preview" id="pPreview"></div>
-      <div class="row">
-        <button class="btn primary"><%= ep ? 'Save product' : 'Add promo product' %></button>
-        <% if (ep) { %><a class="btn" href="/quotes/<%= q.id %>#items">Cancel</a><% } %>
-      </div>
-    </form>
-  </details>
   <% } %>
 </section>
 
@@ -441,7 +434,7 @@
       <tr><td>Sales tax (<%= totals.taxRate %>%)</td><td class="num"><%= money(totals.tax) %></td></tr>
       <tr class="grand"><td>Total</td><td class="num"><%= money(totals.total) %></td></tr>
     </table>
-    <p class="muted small">Card payments online will be added later. For now, record payments on the job.</p>
+    <p class="muted small">Online payment (Stripe) and sending by email or text are coming in the next build.</p>
   </div>
 </section>
 
@@ -457,17 +450,6 @@
       <tr><td><%= fmtDay(p.paid_on) %></td><td><%= p.method || '' %></td><td class="small"><%= p.note || '' %></td><td class="small muted"><%= p.by_name || '' %></td>
         <td class="num"><%= money(p.amount) %></td>
         <td><% if (can('void_invoices')) { %><form method="post" action="/quotes/<%= q.id %>/payments/<%= p.id %>/delete" onsubmit="return confirm('Delete this payment?')"><button class="link danger">Delete</button></form><% } %></td></tr>
-    <% }) %>
-  </table>
-  <% } %>
-  <% if ((locals.finCharges || []).length) { %>
-  <h3 style="margin-top:14px">Late interest</h3>
-  <table class="list">
-    <thead><tr><th>Added</th><th>Days past due</th><th>On balance of</th><th>Rate</th><th class="num">Interest</th><th></th></tr></thead>
-    <% finCharges.forEach(f => { %>
-      <tr class="<%= f.waived_at ? 'dim' : '' %>"><td><%= fmtDay(f.charged_on) %></td><td><%= f.days_late %></td><td><%= money(f.base) %></td><td><%= f.rate %>% / yr</td>
-        <td class="num"><%= f.waived_at ? 'Waived' : money(f.amount) %></td>
-        <td><% if (!f.waived_at && can('statements')) { %><form method="post" action="/finance-charges/<%= f.id %>/waive" onsubmit="return confirm('Waive this <%= money(f.amount) %> interest charge?')"><button class="link danger">Waive</button></form><% } else if (f.waived_at) { %><span class="small muted"><%= f.waived_name || '' %></span><% } %></td></tr>
     <% }) %>
   </table>
   <% } %>

@@ -179,6 +179,26 @@ When someone clocks in or out from a phone, the phone's location at that moment 
 - Ask phones only (the default), all devices, or never.
 - Optionally require location on phones. Clocking in on the shop's Wi-Fi is always allowed.
 
+## Version 13: SanMar and S&S
+
+**Connect:** in Render → Environment, add `SANMAR_CUSTOMER_NUMBER`, `SANMAR_USERNAME`, `SANMAR_PASSWORD` and `SS_ACCOUNT_NUMBER`, `SS_API_KEY`. Then go to Admin → **Suppliers** → **Test connections**.
+
+**Find a style:** on a quote's garment form, type a style and color, like `NL6210 blue`, `PC54 navy` or `gildan 5000 black`. SanMar is checked first, then S&S. Pick a shirt from the pop-up to fill in the supplier, style, color, description and your cost. Each size shows how many are in stock, and sizes that style isn't made in are greyed out. Changing the style or color by hand unlinks the garment from the supplier.
+
+**Order blanks** (on a job; Owner and Manager by default, permission "Order blanks from SanMar and S&S"):
+- Quantities start at the job's sizes and can be changed, for example to add overs. Short stock is flagged.
+- **S&S:** the order goes straight to S&S, with the job number as the PO. It starts in **test mode**: S&S checks the order and cancels it. Switch to live under Admin → Suppliers, where you also set the ship-to address, shipping method and confirmation email.
+- **SanMar:** download or copy the list, enter it on SanMar.com, then click **Mark SanMar blanks ordered**. Ordering straight to SanMar will be added once SanMar approves purchase-order access and sends their order guide.
+- Placing an order marks the job "Blanks ordered" and sets the order date.
+
+## Version 14: Archive
+
+Owners and Managers (permission "Archive and restore customers, quotes, jobs and invoices") can archive from any customer, quote, job or invoice page, or several at once with the checkboxes on each list.
+- Archived items are hidden from the lists, the dashboard, the calendar, follow-ups and the new-quote customer picker. Nothing is deleted.
+- Each list has an **🗄 Archived** tab to find them and restore them.
+- Invoices with money still owed can't be archived. Archived invoices still count in sales reports, A/R and statements.
+- An archived customer who sends a quote request is restored automatically.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

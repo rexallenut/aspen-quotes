@@ -242,6 +242,17 @@ for (const side of ['in', 'out']) {
   addColumn('time_entries', `${side}_loc`, 'TEXT');        // ok | denied | unavailable | not_asked
   addColumn('time_entries', `${side}_ip`, 'TEXT');
 }
+// Supplier catalog link on a garment (SanMar / S&S style, color and per-size item codes) and blank orders.
+addColumn('quote_items', 'catalog', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS supplier_orders (
+  id INTEGER PRIMARY KEY, quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE, supplier TEXT NOT NULL,
+  method TEXT NOT NULL, test INTEGER NOT NULL DEFAULT 0, po_number TEXT, order_numbers TEXT, total REAL, lines TEXT, response TEXT,
+  created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+// pending = being sent now · placed · unknown = S&S didn't answer clearly (must be checked before ordering again) · failed = S&S refused
+addColumn('supplier_orders', 'status', "TEXT NOT NULL DEFAULT 'placed'");
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS one_pending_order ON supplier_orders(quote_id, supplier) WHERE status IN ('pending', 'unknown')");
+// Archive: hidden from working lists, never deleted (still counted in reports, A/R and statements).
+for (const t of ['customers', 'quotes']) { addColumn(t, 'archived_at', 'TEXT'); addColumn(t, 'archived_by', 'INTEGER'); }
 // API keys: software that connects to the app. Only a scrambled (hashed) copy of each key is kept.
 db.exec(`CREATE TABLE IF NOT EXISTS api_keys (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, key_prefix TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE,

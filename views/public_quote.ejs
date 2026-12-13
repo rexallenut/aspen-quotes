@@ -53,7 +53,6 @@
           <strong><%= it.description %></strong>
           <div class="muted small"><%= [it.item_number && 'Item #' + it.item_number, it.color].filter(Boolean).join(' · ') %></div>
           <% if (it.imprint) { %><div class="small"><%= it.imprint %></div><% } %>
-          <% if (it.est_delivery) { %><div class="small estdeliv">Estimated delivery: <strong><%= fmtDay(it.est_delivery) %></strong></div><% } %>
           <div class="small sizesline"><%= p.totalQty %> @ <%= money(p.unitPrice) %><%= p.setupFee ? ' + setup ' + money(p.setupFee) : '' %></div>
         </td>
         <td class="num"><%= p.totalQty %></td>
@@ -89,8 +88,7 @@
     <tr><td>Subtotal</td><td class="num"><%= money(totals.subtotal) %></td></tr>
     <% if (totals.discount) { %><tr><td>Discount</td><td class="num">−<%= money(totals.discount) %></td></tr><% } %>
     <tr><td>Sales tax<%= totals.taxRate ? ' (' + totals.taxRate + '%)' : '' %></td><td class="num"><%= money(totals.tax) %></td></tr>
-    <tr class="grand"><td>Total</td><td class="num"><%= money(q.stage === 'invoice' ? q.inv_total : totals.total) %></td></tr>
-    <% (locals.finCharges || []).filter(f => !f.waived_at).forEach(f => { %><tr class="small"><td>Late interest <%= fmtDay(f.charged_on) %> (<%= f.days_late %> days past due)</td><td class="num"><%= money(f.amount) %></td></tr><% }) %>
+    <tr class="grand"><td>Total</td><td class="num"><%= money(q.stage === 'invoice' ? amountDue : totals.total) %></td></tr>
     <% payments.forEach(p => { %><tr class="small"><td>Payment <%= fmtDay(p.paid_on) %><%= p.method ? ' · ' + p.method : '' %></td><td class="num">−<%= money(p.amount) %></td></tr><% }) %>
     <% if (payments.length || q.stage === 'invoice') { %><tr class="grand"><td><%= balance > 0 ? 'Balance due' : 'Balance' %></td><td class="num"><%= money(balance) %></td></tr><% } %>
   </table>

@@ -16,11 +16,6 @@
     </label>
     <label>Address <textarea name="address" rows="2"><%= c.address || '' %></textarea></label>
     <label class="check"><input type="checkbox" name="tax_exempt" value="1" <%= c.tax_exempt ? 'checked' : '' %>> Tax exempt (keep their exemption certificate on file)</label>
-    <% if (can('statements')) { %>
-    <label>Late interest (% per year)
-      <input type="number" name="interest_rate" step="0.25" min="0" max="36" value="<%= c.interest_rate ?? '' %>" placeholder="<%= locals.defaultRate ?? 12 %> (shop default)" style="width:150px">
-      <small class="muted">Leave blank for the shop default (<%= locals.defaultRate ?? 12 %>%). Enter 0 for no interest.</small></label>
-    <% } %>
     <label>Internal notes (customers never see these) <textarea name="notes" rows="3"><%= c.notes || '' %></textarea></label>
     <div class="row">
       <button class="btn primary">Save customer</button>

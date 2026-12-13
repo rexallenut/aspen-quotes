@@ -12,13 +12,12 @@
     <% } %>
   </div>
 </div>
-<% if (locSet.ask !== 'off') { %><p class="small muted noprint">📍 When you clock in or out<%= locSet.ask === 'phones' ? ' from a phone' : '' %>, your location at that moment is saved with the punch<%= locSet.requireOnPhones ? ' (required on phones away from the shop)' : '' %>. It isn't tracked at any other time.<% if (isOwner) { %> <a href="/settings/timeclock">Settings</a><% } %></p><% } %>
 <% if (locals.clockedIn) { %><div class="flash ok noprint">You've been clocked in since <%= new Date(clockedIn.clock_in).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) %>.</div><% } %>
 
 <% if (owner && onClock.length) { %>
 <section class="card noprint">
   <h2>On the clock now</h2>
-  <div class="row"><% onClock.forEach(e => { %><% const w = where(e, 'in'); %><span class="tag ok"><%= e.user_name %> · since <%= e.inTime %><%= e.day !== new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) ? ' ' + e.day : '' %><%= w ? ' · ' + w.text : '' %></span><% }) %></div>
+  <div class="row"><% onClock.forEach(e => { %><span class="tag ok"><%= e.user_name %> · since <%= e.inTime %><%= e.day !== new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) ? ' ' + e.day : '' %></span><% }) %></div>
 </section>
 <% } %>
 
@@ -40,7 +39,7 @@
 </div>
 
 <table class="list">
-  <thead><tr><% if (owner) { %><th>Employee</th><% } %><th>Date</th><th>In</th><th>Out</th><th class="num">Hours</th><th>Where</th><th>Department</th><th>Note</th><% if (owner) { %><th class="noprint"></th><% } %></tr></thead>
+  <thead><tr><% if (owner) { %><th>Employee</th><% } %><th>Date</th><th>In</th><th>Out</th><th class="num">Hours</th><th>Department</th><th>Note</th><% if (owner) { %><th class="noprint"></th><% } %></tr></thead>
   <tbody>
   <% entries.forEach(e => { %>
     <tr>
@@ -48,15 +47,12 @@
       <td><%= e.day %></td><td><%= e.inTime %></td>
       <td><%= e.open ? '' : e.outTime %><% if (e.open) { %><span class="tag ok">On the clock</span><% } %></td>
       <td class="num"><%= e.hours.toFixed(2) %></td>
-      <td class="small nowrap"><% [['in', 'In'], ['out', 'Out']].forEach(([side, lab]) => { if (side === 'out' && e.open) return; const w = where(e, side); %>
-        <div><span class="muted"><%= lab %>:</span> <% if (!w) { %><span class="muted">—</span><% } else if (w.map) { %><a href="<%= w.map %>" target="_blank" rel="noopener" class="loc <%= w.cls %>" title="<%= w.title %>"><%= w.text %></a><% } else { %><span class="loc <%= w.cls %>" title="<%= w.title %>"><%= w.text %></span><% } %></div>
-      <% }) %></td>
       <td class="small"><%= e.department_name || '—' %></td>
       <td class="small"><%= e.note || '' %><% if (e.edited_by) { %> <span class="muted">(edited)</span><% } %></td>
       <% if (owner) { %><td class="noprint"><a class="btn small" href="/time/<%= e.id %>/edit">Edit</a></td><% } %>
     </tr>
   <% }) %>
-  <% if (!entries.length) { %><tr><td colspan="9" class="empty">No time entries in this range.</td></tr><% } %>
+  <% if (!entries.length) { %><tr><td colspan="8" class="empty">No time entries in this range.</td></tr><% } %>
   </tbody>
 </table>
 

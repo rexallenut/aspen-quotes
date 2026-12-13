@@ -470,13 +470,15 @@ app.get('/customers', requireLogin, (req, res) => {
   const q = String(req.query.q || '').trim();
   const like = `%${q}%`;
   const type = TYPE_IDS.includes(req.query.type) ? req.query.type : '';
+  const archived = req.query.archived === '1' && req.can('archive');
   const customers = db.prepare(`
     SELECT c.*, (SELECT COUNT(*) FROM quotes WHERE customer_id = c.id) AS quote_count
     FROM customers c
     WHERE (? = '' OR c.name LIKE ? OR c.company LIKE ? OR c.email LIKE ? OR c.phone LIKE ?)
-      AND (? = '' OR c.price_type = ?)
+      AND (? = '' OR c.price_type = ?) AND c.archived_at IS ${archived ? 'NOT ' : ''}NULL
     ORDER BY c.name LIMIT 500`).all(q, like, like, like, like, type, type);
-  res.render('customers', { title: 'Customers', customers, q, type });
+  const archivedCount = db.prepare('SELECT COUNT(*) AS n FROM customers WHERE archived_at IS NOT NULL').get().n;
+  res.render('customers', { title: 'Customers', customers, q, type, archived, archivedCount });
 });
 app.get('/customers/new', requireLogin, (req, res) => res.render('customer_form', { title: 'New customer', c: {}, error: null }));
 app.post('/customers', requireLogin, (req, res) => {
@@ -581,26 +583,31 @@ function createQuote(req, res, customerId) {
 
 const followUpDays = () => Number(shopInfo().followUpDays) || 5;
 // Sent quotes with no customer answer and no follow-up for N days.
-const FOLLOWUP_SQL = `q.stage = 'quote' AND q.status IN ('sent', 'changes_requested')
+const FOLLOWUP_SQL = `q.stage = 'quote' AND q.status IN ('sent', 'changes_requested') AND q.archived_at IS NULL
   AND julianday('now') - julianday(COALESCE(q.last_followup_at, q.sent_at)) >= ?`;
 app.get('/quotes', requireLogin, (req, res) => {
   const followup = req.query.status === 'followup';
   const status = STATUS_LABELS[req.query.status] ? req.query.status : '';
-  const quotes = followup
+  const archived = req.query.archived === '1' && req.can('archive');
+  const quotes = archived
+    ? db.prepare(`SELECT q.*, c.name AS customer_name, c.company AS customer_company FROM quotes q JOIN customers c ON c.id = q.customer_id
+        WHERE q.stage = 'quote' AND q.archived_at IS NOT NULL ORDER BY q.archived_at DESC LIMIT 300`).all()
+    : followup
     ? db.prepare(`SELECT q.*, c.name AS customer_name, c.company AS customer_company, c.phone AS customer_phone, c.email AS customer_email
         FROM quotes q JOIN customers c ON c.id = q.customer_id WHERE ${FOLLOWUP_SQL}
         ORDER BY COALESCE(q.last_followup_at, q.sent_at) LIMIT 300`).all(followUpDays())
     : db.prepare(`SELECT q.*, c.name AS customer_name, c.company AS customer_company
         FROM quotes q JOIN customers c ON c.id = q.customer_id
-        WHERE q.stage = 'quote' AND (? = '' OR q.status = ?)
+        WHERE q.stage = 'quote' AND q.archived_at IS NULL AND (? = '' OR q.status = ?)
         ORDER BY q.updated_at DESC LIMIT 300`).all(status, status);
-  const counts = Object.fromEntries(db.prepare("SELECT status, COUNT(*) AS n FROM quotes WHERE stage = 'quote' GROUP BY status").all().map(r => [r.status, r.n]));
+  const counts = Object.fromEntries(db.prepare("SELECT status, COUNT(*) AS n FROM quotes WHERE stage = 'quote' AND archived_at IS NULL GROUP BY status").all().map(r => [r.status, r.n]));
+  counts.archived = db.prepare("SELECT COUNT(*) AS n FROM quotes WHERE stage = 'quote' AND archived_at IS NOT NULL").get().n;
   counts.followup = db.prepare(`SELECT COUNT(*) AS n FROM quotes q WHERE ${FOLLOWUP_SQL}`).get(followUpDays()).n;
   const pendingMockups = db.prepare(`SELECT COUNT(*) AS n FROM mockups WHERE status = 'changes'`).get().n;
-  res.render('quotes', { title: 'Quotes', quotes, status: followup ? 'followup' : status, counts, pendingMockups, followDays: followUpDays() });
+  res.render('quotes', { title: 'Quotes', quotes, status: archived ? 'archived' : followup ? 'followup' : status, counts, pendingMockups, followDays: followUpDays(), archived });
 });
 app.get('/quotes/new', requireLogin, (req, res) => {
-  const customers = db.prepare('SELECT id, name, company, price_type FROM customers ORDER BY name').all();
+  const customers = db.prepare('SELECT id, name, company, price_type FROM customers WHERE archived_at IS NULL ORDER BY name').all();
   res.render('quote_new', { title: 'New quote', customers, preselect: Number(req.query.customer) || null });
 });
 app.post('/quotes', requireLogin, (req, res) => createQuote(req, res, Number(req.body.customer_id)));
@@ -618,11 +625,12 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
     return res.render('workorder', { title: `Work order #${data.q.number}`, ...data, ...ctx.jobExtras(data.q) });
   }
   const editItem = req.query.edit ? data.items.find(i => i.id === Number(req.query.edit)) : null;
+  const supplierOrders = ctx.supplierOrdersFor ? ctx.supplierOrdersFor(data.q.id) : [];
   const editDesign = req.query.design ? data.designs.find(d => d.id === Number(req.query.design)) : null;
   const publicUrl = `${ctx.publicBase(req)}/q/${data.q.public_token}`;
   const stageName = STAGE_LABELS[data.q.stage] || 'Quote';
   const requestInfo = data.q.request_info ? JSON.parse(data.q.request_info) : null;
-  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, editItem, editDesign, publicUrl,
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
     requestInfo, requestFiles: requestInfo ? ctx.requestFilesFor(data.q.id) : [],
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
     locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
@@ -717,8 +725,11 @@ function itemFromBody(body, config, validDesignIds) {
     color: String(body.color || '').trim(),
     supplier: String(body.supplier || '').trim(),
     blank_cost: Pricing.r2(Math.max(0, Number(body.blank_cost) || 0)),
-    sizes: JSON.stringify(sizes), design_ids: JSON.stringify(designIds)
+    sizes: JSON.stringify(sizes), design_ids: JSON.stringify(designIds),
+    catalog: ctx.cleanCatalog ? ctx.cleanCatalog(body.catalog) : null       // SanMar / S&S link, if picked from the lookup
   };
+  // The supplier link only counts while the garment still shows that same style and color.
+  if (item.catalog) { const c = JSON.parse(item.catalog); if (c.style !== item.style || c.color !== item.color) item.catalog = null; }
   if (!item.description) item.description = [item.style, item.color].filter(Boolean).join(' - ') || 'Item';
   return item;
 }
@@ -728,8 +739,8 @@ app.post('/quotes/:id/items', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   const it = itemFromBody(req.body, quoteConfig(q), designIdsFor(q.id));
   const pos = (db.prepare('SELECT MAX(position) AS p FROM quote_items WHERE quote_id = ?').get(q.id).p || 0) + 1;
-  db.prepare(`INSERT INTO quote_items (quote_id, position, description, style, color, supplier, blank_cost, sizes, design_ids)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(q.id, pos, it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids);
+  db.prepare(`INSERT INTO quote_items (quote_id, position, description, style, color, supplier, blank_cost, sizes, design_ids, catalog)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(q.id, pos, it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, it.catalog);
   logEvent(q.id, req.user.name, 'Added garment', it.description, clientIp(req));
   saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
@@ -737,8 +748,8 @@ app.post('/quotes/:id/items', requireLogin, (req, res) => {
 app.post('/quotes/:id/items/:itemId', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   const it = itemFromBody(req.body, quoteConfig(q), designIdsFor(q.id));
-  db.prepare(`UPDATE quote_items SET description=?, style=?, color=?, supplier=?, blank_cost=?, sizes=?, design_ids=? WHERE id=? AND quote_id=?`)
-    .run(it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, Number(req.params.itemId), q.id);
+  db.prepare(`UPDATE quote_items SET description=?, style=?, color=?, supplier=?, blank_cost=?, sizes=?, design_ids=?, catalog=? WHERE id=? AND quote_id=?`)
+    .run(it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, it.catalog, Number(req.params.itemId), q.id);
   logEvent(q.id, req.user.name, 'Edited garment', it.description, clientIp(req));
   saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
@@ -1006,6 +1017,8 @@ require('./lib/importCustomers')(app, ctx);
 require('./lib/twofactorRoutes')(app, ctx);
 require('./lib/estimate')(app, ctx);
 require('./lib/statements')(app, ctx);
+require('./lib/archive')(app, ctx);
+require('./lib/suppliers')(app, ctx);
 require('./lib/api')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/timeclock')(app, ctx);

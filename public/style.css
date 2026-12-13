@@ -477,3 +477,31 @@ table.stmt td:last-child, table.stmt th:last-child { padding-right: 0; }
 .loc.ok { color: #1f7a45; }
 .loc.warn { color: #b45309; }
 a.loc { text-decoration: underline dotted; }
+/* style lookup */
+.lookup { position: relative; }
+.lookup input { font-size: 1.05rem; }
+.lookup-results { position: absolute; left: 0; right: 0; top: 100%; z-index: 40; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .15); max-height: 380px; overflow-y: auto; margin-top: 4px; }
+.lookup-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font: inherit; }
+.lookup-item:last-child { border-bottom: 0; }
+.lookup-item:hover, .lookup-item.on { background: #f1f6ff; }
+.lookup-item img, .swatch-blank { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; flex: none; background: #eef1f5; border: 1px solid var(--line); }
+.lookup-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.lookup-text .muted { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lookup-price { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.lookup-msg { padding: 8px 12px; color: var(--muted); font-size: 13px; }
+.linked { background: #f3fbf6; border: 1px solid #cde9d7; border-radius: 8px; padding: 8px 10px; }
+.sizeinfo { display: block; font-size: 11px; color: var(--muted); min-height: 1em; }
+.sizeinfo.ok { color: #1f7a45; } .sizeinfo.low { color: #b45309; font-weight: 600; }
+[data-size].nosize { opacity: .45; }
+.copylist { background: #f6f8fb; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12.5px; white-space: pre; overflow-x: auto; margin: 8px 0; }
+tr.warnrow td { background: #fff8eb; }
+.tag.warn { background: var(--warn-bg); color: var(--warn); }
+/* archive */
+.bulkbar { position: sticky; top: 8px; z-index: 20; display: flex; align-items: center; gap: 12px; background: #16202e; color: #fff; padding: 8px 14px; border-radius: 10px; margin-bottom: 10px; box-shadow: 0 6px 20px rgba(15, 23, 42, .2); }
+.bulkbar[hidden] { display: none; }
+.bulkbar .link { color: #cbd5e1; }
+td.pick, th.pick { width: 28px; padding-right: 0 !important; }
+td.pick input, th.pick input { width: 18px; height: 18px; }
+.archived-banner { background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; }
+@media (max-width: 760px) { .bulkbar { top: calc(60px + env(safe-area-inset-top)); } }

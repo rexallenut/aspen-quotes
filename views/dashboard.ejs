@@ -20,12 +20,6 @@
   <% } %>
 </div>
 
-<% if (d.statements) { %>
-<section class="card attention statcard">
-  <div class="pagehead"><h2>🧾 <%= d.statements.label %> statements are ready</h2><a class="btn primary" href="/statements">Review and send</a></div>
-  <p class="small"><%= d.statements.count %> customer<%= d.statements.count === 1 ? '' : 's' %> owe <%= money(d.statements.total) %>. Nothing is sent until you review it.</p>
-</section>
-<% } %>
 <% if (can('view_quotes') && d.requests.length) { %>
 <section class="card attention">
   <div class="pagehead"><h2>📨 New quote requests (<%= d.requests.length %>)</h2><a class="small" href="/quotes?status=request">See all</a></div>
