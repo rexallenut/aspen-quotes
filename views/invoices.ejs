@@ -1,17 +1,25 @@
 <%- include('partials/header') %>
 <div class="pagehead">
   <div><h1>Invoices</h1><p class="muted">Unpaid balance across all invoices: <strong><%= money(outstanding) %></strong></p></div>
+  <div class="row noprint">
+    <% if (can('view_reports', 'statements')) { %><a class="btn" href="/reports/ar">A/R aging report</a><% } %>
+    <% if (can('statements')) { %><a class="btn" href="/statements">Statements</a><% } %>
+  </div>
 </div>
 <div class="tabs">
   <a href="/invoices?show=unpaid" class="<%= show === 'unpaid' ? 'on' : '' %>">Unpaid</a>
   <a href="/invoices?show=paid" class="<%= show === 'paid' ? 'on' : '' %>">Paid</a>
   <a href="/invoices?show=all" class="<%= show === 'all' ? 'on' : '' %>">All</a>
+  <% if (can('archive')) { %><a href="/invoices?show=archived" class="<%= show === 'archived' ? 'on' : '' %>">🗄 Archived <span class="count"><%= archivedCount %></span></a><% } %>
 </div>
+<% if (show === 'archived') { %><div class="flash archived-banner">Archived invoices are hidden from these lists but still count in sales reports. Only paid invoices can be archived.</div><% } %>
+<%- include('partials/archivebar', { kind: 'quotes', archived: show === 'archived', back: '/invoices?show=' + show }) %>
 <table class="list">
-  <thead><tr><th>#</th><th>Customer</th><th>Invoiced</th><th>Due</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th></tr></thead>
+  <thead><tr><% if (can('archive')) { %><th class="pick"><input type="checkbox" id="bulkall" form="bulkform" title="Select all" onclick="event.stopPropagation()"></th><% } %><th>#</th><th>Customer</th><th>Invoiced</th><th>Due</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th></tr></thead>
   <tbody>
-  <% invoices.forEach(i => { const bal = Math.round((i.inv_total - i.paid) * 100) / 100; const late = !i.paid_at && i.invoice_due && i.invoice_due < today; %>
+  <% invoices.forEach(i => { const bal = Math.round((i.inv_total + (i.fin_total || 0) - i.paid) * 100) / 100; const late = !i.paid_at && i.invoice_due && i.invoice_due < today; %>
     <tr class="clickable" onclick="location='/quotes/<%= i.id %>'">
+      <% if (can('archive')) { %><td class="pick" onclick="event.stopPropagation()"><input type="checkbox" name="ids" value="<%= i.id %>" form="bulkform"></td><% } %>
       <td><a href="/quotes/<%= i.id %>">#<%= i.number %></a></td>
       <td><%= i.customer_company || i.customer_name %><% if (i.title) { %><div class="muted small"><%= i.title %></div><% } %></td>
       <td class="small"><%= fmtDate(i.invoiced_at).split(',').slice(0, 2).join(',') %></td>
@@ -22,7 +30,7 @@
       <td><% if (i.paid_at) { %><span class="status s-approved">Paid</span><% } else if (late) { %><span class="status s-changes_requested">Past due</span><% } else { %><span class="status s-sent">Open</span><% } %></td>
     </tr>
   <% }) %>
-  <% if (!invoices.length) { %><tr><td colspan="8" class="empty">No invoices here.</td></tr><% } %>
+  <% if (!invoices.length) { %><tr><td colspan="9" class="empty">No invoices here.</td></tr><% } %>
   </tbody>
 </table>
 <%- include('partials/footer') %>

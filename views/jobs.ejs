@@ -4,11 +4,13 @@
   <div class="row"><a class="btn" href="/calendar">Calendar view</a></div>
 </div>
 <div class="tabs">
-  <a href="/jobs" class="<%= !f.status && !f.who && f.sched !== 'no' ? 'on' : '' %>">All open</a>
+  <a href="/jobs" class="<%= !archived && !f.status && !f.who && f.sched !== 'no' ? 'on' : '' %>">All open</a>
   <% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %>
     <a href="/jobs?status=<%= k %>" class="<%= f.status === k ? 'on' : '' %>"><%= v %> <span class="count"><%= counts[k] || 0 %></span></a>
   <% }) %>
+  <% if (can('archive')) { %><a href="/jobs?archived=1" class="<%= archived ? 'on' : '' %>">🗄 Archived <span class="count"><%= counts.archived || 0 %></span></a><% } %>
 </div>
+<% if (archived) { %><div class="flash archived-banner">Archived jobs. They're hidden from the jobs list, the calendar and the dashboard. Restore any of them with the checkboxes.</div><% } %>
 <form class="row filters" method="get">
   <% if (f.status) { %><input type="hidden" name="status" value="<%= f.status %>"><% } %>
   <select name="who" onchange="this.form.submit()">
@@ -23,11 +25,13 @@
   </select>
   <label class="check"><input type="checkbox" name="sched" value="no" <%= f.sched === 'no' ? 'checked' : '' %> onchange="this.form.submit()"> Not scheduled only</label>
 </form>
+<%- include('partials/archivebar', { kind: 'quotes', archived, back: archived ? '/jobs?archived=1' : '/jobs' }) %>
 <table class="list">
-  <thead><tr><th>#</th><th>Customer</th><th>Order blanks</th><th>Production</th><th>Due</th><th>Calendar</th><th>Assigned</th><th>Status</th><% if (can('see_prices')) { %><th class="num">Total</th><% } %></tr></thead>
+  <thead><tr><% if (can('archive')) { %><th class="pick"><input type="checkbox" id="bulkall" form="bulkform" title="Select all" onclick="event.stopPropagation()"></th><% } %><th>#</th><th>Customer</th><th>Order blanks</th><th>Production</th><th>Due</th><th>Calendar</th><th>Assigned</th><th>Status</th><% if (can('see_prices')) { %><th class="num">Total</th><% } %></tr></thead>
   <tbody>
   <% jobs.forEach(j => { %>
     <tr>
+      <% if (can('archive')) { %><td class="pick" onclick="event.stopPropagation()"><input type="checkbox" name="ids" value="<%= j.id %>" form="bulkform"></td><% } %>
       <td class="nowrap"><a href="/quotes/<%= j.id %>">#<%= j.number %></a> <a class="labellink" href="/quotes/<%= j.id %>/label" target="_blank" title="Print box label">🏷</a></td>
       <td><a href="/quotes/<%= j.id %>" class="plain"><%= j.customer_company || j.customer_name %></a><% if (j.title) { %><div class="muted small"><%= j.title %></div><% } %></td>
       <td class="small nowrap <%= j.order_date && j.order_date < today && j.job_status === 'new' ? 'overdue' : '' %>"><%= j.order_date ? fmtDay(j.order_date) : '—' %></td>
@@ -47,7 +51,7 @@
       <% if (can('see_prices')) { %><td class="num"><%= money(j.total) %></td><% } %>
     </tr>
   <% }) %>
-  <% if (!jobs.length) { %><tr><td colspan="9" class="empty">No jobs here. Approved quotes become jobs when you click "Convert to job."</td></tr><% } %>
+  <% if (!jobs.length) { %><tr><td colspan="10" class="empty"><% if (archived) { %>Nothing archived.<% } else { %>No jobs here. Approved quotes become jobs when you click "Convert to job."<% } %></td></tr><% } %>
   </tbody>
 </table>
 <%- include('partials/footer') %>

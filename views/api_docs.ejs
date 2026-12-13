@@ -23,7 +23,7 @@
   <tr><td>PATCH /customers/{id}</td><td>Change customer details.</td></tr>
   <tr><td>POST /quotes/preview</td><td>Price a quote <em>without saving it</em>. Same body as creating a quote.</td></tr>
   <tr><td>POST /quotes</td><td>Create a whole quote in one call: customer, designs, garments, promo products, charges.</td></tr>
-  <tr><td>GET /quotes?status=sent&amp;updated_since=2026-12-01</td><td>List quotes (also <code>stage=job</code> or <code>stage=invoice</code>, if the key's level allows).</td></tr>
+  <tr><td>GET /quotes?status=sent&amp;updated_since=2026-12-01</td><td>List quotes (also <code>stage=job</code> or <code>stage=invoice</code>, if the key's level allows). Archived ones are left out unless you add <code>archived=true</code>.</td></tr>
   <tr><td>GET /quotes/{id}</td><td>A quote with full pricing, totals and the customer's link.</td></tr>
   <tr><td>PATCH /quotes/{id}</td><td>Change title, notes, in_hands_date or discount.</td></tr>
   <tr><td>POST /quotes/{id}/designs</td><td>Add a design.</td></tr>
@@ -72,6 +72,38 @@
   <tr><td>name, location, notes, extra_each</td><td>Optional.</td></tr>
 </table>
 <p class="small">Sizes: <%= sizes.join(', ') %>. Price lists: <%= types.map(t => t.id).join(', ') %>.</p>
+
+<h2>Garment fields</h2>
+<table class="list">
+  <tr><td>sizes</td><td>Required to price anything. Quantities by size, e.g. <code>{"S": 20, "M": 40, "2XL": 6}</code>. Size names must be from the list above. Whole numbers 0–100,000.</td></tr>
+  <tr><td>designs</td><td>Which designs are printed on this garment. <strong>Creating a quote:</strong> each design's <code>ref</code> (or its position in the designs list, starting at 0). <strong>Adding to an existing quote:</strong> the design <code>id</code>s from the quote. Listing the same design twice counts once.</td></tr>
+  <tr><td>blank_cost</td><td>Your cost per blank in dollars (0–10,000). Garment pricing is based on it, plus the price list's size upcharges for bigger sizes.</td></tr>
+  <tr><td>description</td><td>What the customer sees, e.g. "Core Cotton Tee". Up to 200 characters.</td></tr>
+  <tr><td>style, color, supplier</td><td>Optional text, up to 200 characters each, e.g. "PC54", "Navy", "SanMar".</td></tr>
+</table>
+
+<h2>Promo product fields</h2>
+<table class="list">
+  <tr><td>qty</td><td>Required. Whole number, 0–1,000,000.</td></tr>
+  <tr><td>price_each</td><td>Required. The customer's price per item, 0–100,000.</td></tr>
+  <tr><td>setup_fee, cost_each</td><td>Optional. Your cost isn't shown to the customer.</td></tr>
+  <tr><td>estimated_delivery</td><td>Optional date like <code>2027-02-20</code>. The customer sees it on the quote.</td></tr>
+  <tr><td>description, supplier, item_number, color, imprint</td><td>Optional text.</td></tr>
+</table>
+
+<h2>Add to an existing quote</h2>
+<p>Each call returns the whole updated quote, with new prices.</p>
+<pre><code># 1. Add a design (note the "id" of the new design in the reply's "designs" list)
+curl -X POST <%= base %>/api/v1/quotes/1042/designs \
+  -H "Authorization: Bearer abw_YOUR_KEY" -H "Content-Type: application/json" \
+  -d '{ "name": "Back number", "location": "Back", "method": "screen", "level": 0 }'
+
+# 2. Add a garment that uses designs by id
+curl -X POST <%= base %>/api/v1/quotes/1042/garments \
+  -H "Authorization: Bearer abw_YOUR_KEY" -H "Content-Type: application/json" \
+  -d '{ "description": "Core Cotton Tee", "style": "PC54", "color": "Navy", "supplier": "SanMar",
+        "blank_cost": 3.12, "sizes": { "M": 24, "L": 24 }, "designs": [318, 319] }'</code></pre>
+<p class="small">The number in the address (1042) is the quote's <code>id</code> from the API, not the quote number people see in the app.</p>
 
 <h2>Check a key</h2>
 <pre><code>curl <%= base %>/api/v1/me -H "Authorization: Bearer abw_YOUR_KEY"</code></pre>

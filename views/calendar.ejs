@@ -1,63 +1,124 @@
 <%- include('partials/header') %>
-<% const calQ = 'cal=' + (f.dept || 'all') + (f.who ? '&who=' + f.who : '');
+<% const base = 'cal=' + (f.dept || 'all') + (f.who ? '&who=' + f.who : '');
+   const link = (v, d) => `/calendar?view=${v}&date=${d}&${base}`;
    const deptIndex = Object.fromEntries(departments.map((d, i) => [d.id, i % 6]));
-   const current = departments.find(d => d.id === f.dept); %>
+   const current = departments.find(d => d.id === f.dept);
+   const hrs = m => (m >= 60 ? (Math.round(m / 6) / 10) + ' h' : Math.round(m) + ' min');
+   const kindName = k => k === 'order' ? 'Order blanks' : k === 'prod' ? 'Production' : 'Due';
+   const STATUS = { new: 'New', ordered: 'Blanks ordered', received: 'Blanks received', in_production: 'In production', complete: 'Complete' };
+   // One calendar entry. "full" = longer label for week and day views.
+   const evLink = (ev, full) => {
+     const cals = calMap[ev.j.id] || [];
+     const dots = (!f.dept && ev.kind === 'prod') ? cals.map(c => `<span class="dot dc${deptIndex[c.id]}"></span>`).join('') : '';
+     const pre = ev.kind === 'order' ? 'Order ' : ev.kind === 'due' ? 'Due ' : '';
+     const who = ev.kind === 'prod' && ev.j.assignee_name ? ' · ' + ev.j.assignee_name.split(' ')[0] : '';
+     const h = ev.kind === 'prod' && ev.hrs ? `<span class="esth ${ev.hrs.manual ? 'manual' : ''}" title="${ev.hrs.manual ? 'Typed-in estimate' : 'Calculated estimate'}">${hrs(ev.hrs.min)}</span>` : '';
+     return { cals, dots, pre, who, h };
+   }; %>
 <div class="pagehead">
   <h1><%= current ? current.name + ' calendar' : 'Production calendar: all jobs' %></h1>
   <div class="row">
-    <a class="btn small" href="/calendar?month=<%= prevMonth %>&<%= calQ %>">← Prev</a>
-    <strong class="monthlabel"><%= monthLabel %></strong>
-    <a class="btn small" href="/calendar?month=<%= nextMonth %>&<%= calQ %>">Next →</a>
-    <a class="btn small" href="/calendar?<%= calQ %>">Today</a>
+    <div class="seg noprint">
+      <% [['day', 'Day'], ['week', 'Week'], ['month', 'Month']].forEach(([v, n]) => { %><a href="<%= link(v, date) %>" class="<%= view === v ? 'on' : '' %>"><%= n %></a><% }) %>
+    </div>
+    <a class="btn small" href="<%= link(view, prev) %>" title="Previous">←</a>
+    <strong class="monthlabel"><%= heading %></strong>
+    <a class="btn small" href="<%= link(view, next) %>" title="Next">→</a>
+    <a class="btn small" href="<%= link(view, today) %>">Today</a>
   </div>
 </div>
 <div class="tabs caltabs noprint">
-  <a href="/calendar?month=<%= month %>&cal=all<%= f.who ? '&who=' + f.who : '' %>" class="<%= !f.dept ? 'on' : '' %>">All jobs</a>
+  <a href="/calendar?view=<%= view %>&date=<%= date %>&cal=all<%= f.who ? '&who=' + f.who : '' %>" class="<%= !f.dept ? 'on' : '' %>">All jobs</a>
   <% departments.forEach(d => { %>
-    <a href="/calendar?month=<%= month %>&cal=<%= d.id %><%= f.who ? '&who=' + f.who : '' %>" class="<%= f.dept === d.id ? 'on' : '' %>"><span class="dot dc<%= deptIndex[d.id] %>"></span><%= d.name %></a>
+    <a href="/calendar?view=<%= view %>&date=<%= date %>&cal=<%= d.id %><%= f.who ? '&who=' + f.who : '' %>" class="<%= f.dept === d.id ? 'on' : '' %>"><span class="dot dc<%= deptIndex[d.id] %>"></span><%= d.name %></a>
   <% }) %>
 </div>
 <% if (noCalendar) { %><div class="flash warn noprint"><%= noCalendar %> job<%= noCalendar === 1 ? ' isn\'t' : 's aren\'t' %> on any calendar yet. <a href="/jobs?dept=-1">Assign them</a></div><% } %>
 <form class="row filters noprint" method="get">
-  <input type="hidden" name="month" value="<%= month %>">
+  <input type="hidden" name="view" value="<%= view %>">
+  <input type="hidden" name="date" value="<%= date %>">
   <input type="hidden" name="cal" value="<%= f.dept || 'all' %>">
   <select name="who" onchange="this.form.submit()">
     <option value="">Anyone</option>
     <% users.forEach(u => { %><option value="<%= u.id %>" <%= f.who === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %>
   </select>
-  <span class="legend"><span class="ev order">Order blanks</span><span class="ev prod">Production</span><span class="ev due">Due to customer</span></span>
+  <span class="legend"><span class="ev order">Order blanks</span><span class="ev prod">Production <span class="esth">2.5 h</span></span><span class="ev due">Due to customer</span></span>
   <button type="button" class="btn small" onclick="window.print()">Print</button>
 </form>
-<div class="calwrap">
+
+<div class="calwrap <%= view === 'day' ? 'dayview' : view === 'month' ? 'monthview' : '' %>">
+<% if (view === 'month') { %>
   <div class="cal">
     <% ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(dn => { %><div class="calhead"><%= dn %></div><% }) %>
     <% for (let i = 0; i < 42; i++) { const day = addDays(startYmd, i); const inMonth = day.slice(0, 7) === month; const evs = events[day] || []; %>
-      <div class="calday <%= inMonth ? '' : 'out' %> <%= day === today ? 'today' : '' %>">
-        <div class="daynum"><%= Number(day.slice(8)) %></div>
-        <% evs.sort((a, b) => ['order','prod','due'].indexOf(a.kind) - ['order','prod','due'].indexOf(b.kind)).forEach(ev => { const cals = calMap[ev.j.id] || []; %>
-          <a class="ev <%= ev.kind %> <%= ev.j.stage === 'invoice' || ev.j.job_status === 'complete' ? 'done' : '' %>" href="/quotes/<%= ev.j.id %>"
-             title="<%= ev.kind === 'order' ? 'Order blanks' : ev.kind === 'prod' ? 'Production' : 'Due' %>: <%= ev.label %><%= ev.j.assignee_name ? ' · ' + ev.j.assignee_name : '' %><%= cals.length ? ' · ' + cals.map(c => c.name).join(', ') : '' %>">
-            <% if (!f.dept && ev.kind === 'prod') { cals.forEach(c => { %><span class="dot dc<%= deptIndex[c.id] %>"></span><% }) } %><%= ev.kind === 'order' ? 'Order ' : ev.kind === 'due' ? 'Due ' : '' %><%= ev.label %><% if (ev.kind === 'prod' && ev.j.assignee_name) { %> · <%= ev.j.assignee_name.split(' ')[0] %><% } %>
-          </a>
+      <div class="calday clickday <%= inMonth ? '' : 'out' %> <%= day === today ? 'today' : '' %>" data-href="<%= link('day', day) %>" title="Open <%= fmt(day, { weekday: 'long', month: 'short', day: 'numeric' }) %>">
+        <div class="dayhead"><a class="daynum" href="<%= link('day', day) %>" title="Open this day"><%= Number(day.slice(8)) %></a><% if (dayHours[day]) { %><span class="dayhrs" title="Estimated production time"><%= hrs(dayHours[day]) %></span><% } %></div>
+        <% evs.forEach(ev => { const x = evLink(ev); %>
+          <a class="ev mev <%= ev.kind %> <%= ev.j.stage === 'invoice' || ev.j.job_status === 'complete' ? 'done' : '' %>" href="/quotes/<%= ev.j.id %>"
+             title="<%= kindName(ev.kind) %>: <%= ev.label %><%= ev.j.assignee_name ? ' · ' + ev.j.assignee_name : '' %><%= x.cals.length ? ' · ' + x.cals.map(c => c.name).join(', ') : '' %><%= ev.hrs ? ' · ' + hrs(ev.hrs.min) : '' %>"><span class="evlabel"><%- x.dots %><%= x.pre %><%= ev.label %><%= x.who %></span><%- x.h %></a>
         <% }) %>
       </div>
     <% } %>
   </div>
+<% } else if (view === 'week') { %>
+  <div class="week">
+    <% for (let i = 0; i < 7; i++) { const day = addDays(startYmd, i); const evs = events[day] || []; %>
+      <div class="weekday <%= day === today ? 'today' : '' %>">
+        <a class="weekhead" href="<%= link('day', day) %>">
+          <span><%= fmt(day, { weekday: 'short' }) %> <strong><%= fmt(day, { month: 'numeric', day: 'numeric' }) %></strong></span>
+          <% if (dayHours[day]) { %><span class="dayhrs"><%= hrs(dayHours[day]) %></span><% } %>
+        </a>
+        <% evs.forEach(ev => { const x = evLink(ev, true); %>
+          <a class="ev full <%= ev.kind %> <%= ev.j.stage === 'invoice' || ev.j.job_status === 'complete' ? 'done' : '' %>" href="/quotes/<%= ev.j.id %>">
+            <span class="evtop"><%- x.dots %><%= x.pre %><%= ev.label %><%- x.h %></span>
+            <% if (ev.kind === 'prod') { %><span class="evsub"><%= ev.j.title ? ev.j.title + ' · ' : '' %><%= ev.j.assignee_name || 'Unassigned' %> · <%= STATUS[ev.j.job_status] || '' %></span><% } %>
+          </a>
+        <% }) %>
+        <% if (!evs.length) { %><div class="muted small empty-day">—</div><% } %>
+      </div>
+    <% } %>
+  </div>
+<% } else { const evs = events[date] || []; const groups = ['prod', 'order', 'due']; %>
+  <div class="daylist">
+    <% if (dayHours[date]) { %><p class="daysum"><strong><%= hrs(dayHours[date]) %></strong> of production scheduled<%= current ? ' on ' + current.name : '' %>.</p><% } %>
+    <% groups.forEach(g => { const list = evs.filter(e => e.kind === g); if (!list.length) return; %>
+      <h2 class="daygroup ev-<%= g %>"><%= g === 'prod' ? 'Production' : g === 'order' ? 'Order blanks' : 'Due to customer' %> (<%= list.length %>)</h2>
+      <% list.forEach(ev => { const j = ev.j; const x = evLink(ev, true); let det = null; try { det = j.est_detail ? JSON.parse(j.est_detail) : null; } catch (e) {} %>
+        <a class="dayjob <%= j.stage === 'invoice' || j.job_status === 'complete' ? 'done' : '' %>" href="/quotes/<%= j.id %>">
+          <div class="dayjob-main">
+            <div><strong>#<%= j.number %> <%= j.customer_company || j.customer_name %></strong><%= j.title ? ' · ' + j.title : '' %></div>
+            <div class="muted small"><%= j.assignee_name || 'Unassigned' %> · <%= STATUS[j.job_status] || '' %><%= x.cals.length ? ' · ' + x.cals.map(c => c.name).join(', ') : '' %><%= g !== 'due' && j.due_date ? ' · due ' + fmtDay(j.due_date) : '' %></div>
+            <% if (g === 'prod' && det && det.lines && det.lines.length) { %><ul class="estlines small muted"><% det.lines.forEach(l => { %><li><%= l.text %></li><% }) %></ul><% } %>
+          </div>
+          <% if (g === 'prod') { %><div class="dayjob-hrs"><%= ev.hrs ? hrs(ev.hrs.min) : '—' %><div class="muted small"><%= ev.hrs ? (ev.hrs.manual ? 'typed in' : 'estimated') : 'no estimate' %></div></div><% } %>
+        </a>
+      <% }) %>
+    <% }) %>
+    <% if (!evs.length) { %><div class="card"><p class="muted">Nothing scheduled on this day<%= current ? ' for ' + current.name : '' %>.</p></div><% } %>
+  </div>
+<% } %>
   <aside class="card unsched noprint">
     <h2>Not scheduled (<%= unscheduled.length %>)</h2>
     <% unscheduled.forEach(j => { %>
       <form method="post" action="/jobs/<%= j.id %>/schedule" class="unsched-item">
-        <a href="/quotes/<%= j.id %>"><strong>#<%= j.number %></strong> <%= j.customer_company || j.customer_name %></a>
+        <div><a href="/quotes/<%= j.id %>"><strong>#<%= j.number %></strong> <%= j.customer_company || j.customer_name %></a><% if (j.hrs) { %> <span class="esth <%= j.hrs.manual ? 'manual' : '' %>"><%= hrs(j.hrs.min) %></span><% } %></div>
         <div class="muted small"><%= j.due_date ? 'Due ' + fmtDay(j.due_date) : 'No due date' %><%= (calMap[j.id] || []).length ? ' · ' + calMap[j.id].map(c => c.name).join(', ') : '' %></div>
         <input type="hidden" name="order_date" value="<%= j.order_date || '' %>">
         <input type="hidden" name="due_date" value="<%= j.due_date || '' %>">
         <input type="hidden" name="assigned_to" value="<%= j.assigned_to || '' %>">
         <input type="hidden" name="job_status" value="<%= j.job_status %>">
-        <input type="hidden" name="back" value="/calendar?month=<%= month %>&<%= calQ %>">
-        <% if (can('edit_jobs')) { %><div class="row"><input type="date" name="production_date" required><button class="btn small">Schedule</button></div><% } %>
+        <input type="hidden" name="back" value="/calendar?view=<%= view %>&date=<%= date %>&<%= base %>">
+        <% if (can('edit_jobs')) { %><div class="row"><input type="date" name="production_date" required value="<%= view === 'day' ? date : '' %>"><button class="btn small">Schedule</button></div><% } %>
       </form>
     <% }) %>
     <% if (!unscheduled.length) { %><p class="muted small">Every job<%= current ? ' on this calendar' : '' %> has a production date.</p><% } %>
   </aside>
 </div>
+<script>
+  // Month view: click anywhere in a day (not on a job) to open that day.
+  document.querySelectorAll('.clickday').forEach(d => d.addEventListener('click', e => {
+    if (e.target.closest('a, button, input, form')) return;
+    location.href = d.dataset.href;
+  }));
+</script>
 <%- include('partials/footer') %>

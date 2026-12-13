@@ -23,6 +23,7 @@
     <div><div class="label">Status</div><span class="status j-<%= q.job_status %>"><%= q.stage === 'invoice' ? 'Invoiced' : (q.stage === 'quote' ? 'Quote' : JOB_STATUSES[q.job_status]) %></span></div>
     <div><div class="label">Order blanks by</div><%= q.order_date ? fmtDay(q.order_date) : '—' %></div>
     <div><div class="label">Production</div><strong><%= q.production_date ? fmtDay(q.production_date) : 'Not scheduled' %></strong></div>
+    <% const eh = q.est_hours !== null && q.est_hours !== undefined ? Math.round(q.est_hours * 10) / 10 + ' h' : (q.est_minutes ? fmtMin(q.est_minutes) : null); if (eh) { %><div><div class="label">Estimated time</div><strong><%= eh %></strong></div><% } %>
     <div><div class="label">Due to customer</div><strong class="<%= q.due_date && q.due_date < today && q.stage === 'job' ? 'overdue' : '' %>"><%= q.due_date ? fmtDay(q.due_date) : '—' %></strong></div>
     <div><div class="label">Calendar</div><%= calendars.length ? calendars.map(c => c.name).join(', ') : '—' %></div>
     <div><div class="label">Assigned to</div><%= assignee ? assignee.name : 'Unassigned' %></div>
@@ -52,7 +53,7 @@
     <div class="wo-item">
       <div><span class="tag promotag">Promo</span> <strong><%= it.description %></strong> <span class="muted"><%= [it.supplier, it.item_number && '#' + it.item_number, it.color].filter(Boolean).join(' · ') %></span></div>
       <% if (it.imprint) { %><div class="small">Imprint: <%= it.imprint %></div><% } %>
-      <div>Quantity: <strong><%= p.totalQty %></strong></div>
+      <div>Quantity: <strong><%= p.totalQty %></strong><% if (it.est_delivery) { %> · Estimated delivery: <strong><%= fmtDay(it.est_delivery) %></strong><% } %></div>
     </div>
     <% return; } %>
     <div class="wo-item">

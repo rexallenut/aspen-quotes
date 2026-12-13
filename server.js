@@ -136,6 +136,9 @@ app.get('/static/js/pricing.js', (req, res) => res.sendFile(path.join(__dirname,
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 // Online (NODE_ENV=production) the app is only reachable over https, so cookies are marked secure.
 const IS_PROD = process.env.NODE_ENV === 'production';
+// Which version is running: package version plus the GitHub commit Render deployed (shown at the bottom of Admin pages).
+const APP_VERSION = require('./package.json').version + (process.env.RENDER_GIT_COMMIT ? ' (' + process.env.RENDER_GIT_COMMIT.slice(0, 7) + ')' : '');
+app.locals.APP_VERSION = APP_VERSION;
 const sessionStore = require('./lib/sessionStore')(session, db);
 app.use(session({
   name: 'shopq.sid',
@@ -1028,8 +1031,11 @@ require('./lib/reports')(app, ctx);
 // ---------- errors ----------
 app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'That page doesn\'t exist.' }));
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).render('error', { title: 'Something went wrong', message: 'The app hit an error. Details are in the window where the app is running.' });
+  // A short code to match what the person saw with the details in the log (Render → Logs).
+  const ref = Date.now().toString(36).slice(-6).toUpperCase();
+  console.error(`[error ${ref}] ${req.method} ${req.path} (app version ${APP_VERSION})\n`, err);
+  res.status(500).render('error', { title: 'Something went wrong',
+    message: `The app hit an error (code ${ref}, version ${APP_VERSION}). The details are in the app's log: in Render, open the service and click Logs, then search for ${ref}.` });
 });
 
 const server = app.listen(PORT, () => {

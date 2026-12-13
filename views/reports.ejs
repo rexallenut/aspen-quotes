@@ -2,6 +2,7 @@
 <div class="pagehead">
   <div><h1><%= TABS[tab] %> report</h1><p class="muted"><%= shop.name %><%= deptOnly ? ' · ' + myDept.name + ' department' : '' %> · <%= fmtDay(f.from) %> – <%= fmtDay(f.to) %></p></div>
   <div class="row noprint">
+    <% if (can('view_reports')) { %><a class="btn" href="/reports/ar">A/R aging</a><% } %>
     <button class="btn" onclick="window.print()">Print</button>
     <a class="btn" href="/reports?<%= qs %>&format=csv">Download CSV (Excel)</a>
   </div>

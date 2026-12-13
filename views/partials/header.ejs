@@ -2,9 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><%= title %> · <%= shop.name %></title>
 <link rel="stylesheet" href="/static/style.css">
+<!-- Install on phones: home-screen icon and full-screen app -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16202e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="<%= shop.name.split(' ')[0] %>">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+<script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </head>
 <body>
 <% if (user) { const isOn = p => path === p || path.startsWith(p + '/'); %>
@@ -26,23 +36,64 @@
         <div class="menu">
           <% if (can('edit_pricing')) { %><a href="/pricing">Pricing</a><% } %>
           <% if (can('manage_team')) { %><a href="/team">Team &amp; departments</a><% } %>
-          <% if (user.position === 'owner') { %><a href="/positions">Positions &amp; permissions</a><a href="/settings/security">Sign-in security</a><a href="/backups">Backups</a><% } %>
-          <% if (can('manage_settings')) { %><a href="/settings">Settings</a><% } %>
+          <% if (user.position === 'owner') { %><a href="/positions">Positions &amp; permissions</a><a href="/settings/security">Sign-in security</a><a href="/settings/api">API keys</a><a href="/settings/timeclock">Time clock location</a><a href="/settings/suppliers">Suppliers (SanMar, S&amp;S)</a><a href="/backups">Backups</a><% } %>
+          <% if (can('manage_settings')) { %><a href="/settings">Settings</a><a href="/settings/production">Production times</a><% } %>
         </div>
       </details>
     <% } %>
+    <a class="mobileonly" href="/notifications">Notifications<%= locals.unread ? ' (' + unread + ')' : '' %></a>
+    <a class="mobileonly" href="/account">My account (<%= user.name %>)</a>
+    <form class="mobileonly" method="post" action="/logout"><button class="link">Sign out</button></form>
   </nav>
   <div class="who">
     <% if (locals.clockedIn) { %>
-      <form method="post" action="/clock/out" onsubmit="return confirm('Clock out now?')"><button class="clockbtn on" title="Clocked in since <%= new Date(clockedIn.clock_in).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) %>">● Clocked in · Clock out</button></form>
+      <form method="post" action="/clock/out" onsubmit="return confirm('Clock out now?')"><button class="clockbtn on" title="Clocked in since <%= new Date(clockedIn.clock_in).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) %>">● <span class="desktoponly">Clocked in · </span>Clock out</button></form>
     <% } else { %>
       <form method="post" action="/clock/in"><button class="clockbtn">Clock in</button></form>
     <% } %>
     <a href="/notifications" class="bell" title="Notifications">🔔<% if (locals.unread) { %><span class="badge"><%= unread %></span><% } %></a>
-    <a href="/account"><%= user.name %></a>
-    <form method="post" action="/logout"><button class="link">Sign out</button></form>
+    <a href="/account" class="desktoponly"><%= user.name %></a>
+    <form method="post" action="/logout" class="desktoponly"><button class="link">Sign out</button></form>
+    <button type="button" class="menubtn" aria-label="Menu" aria-expanded="false" onclick="toggleMenu()">☰</button>
   </div>
 </header>
+<!-- Phones: app-style tab bar along the bottom -->
+<nav class="tabbar noprint" aria-label="Main">
+  <a href="/dashboard" class="<%= isOn('/dashboard') ? 'on' : '' %>"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+  <% if (can('view_jobs')) { %><a href="/jobs" class="<%= isOn('/jobs') ? 'on' : '' %>"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4zM9 7V4h6v3"/></svg>Jobs</a>
+  <% } else if (can('view_quotes')) { %><a href="/quotes" class="<%= isOn('/quotes') ? 'on' : '' %>"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5"/></svg>Quotes</a><% } %>
+  <% if (can('view_jobs')) { %><a href="/calendar" class="<%= isOn('/calendar') ? 'on' : '' %>"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg>Calendar</a><% } %>
+  <a href="/time" class="<%= isOn('/time') ? 'on' : '' %>"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Time</a>
+  <button type="button" onclick="toggleMenu()"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+</nav>
+<script>
+  function toggleMenu() {
+    const open = document.body.classList.toggle('menu-open');
+    document.querySelectorAll('.menubtn').forEach(b => b.setAttribute('aria-expanded', String(open)));
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('menu-open'); });
+
+  // Time clock: on phones, attach the phone's location to Clock in / Clock out (only at that moment).
+  (function () {
+    const ask = <%- JSON.stringify(locals.locAsk || 'phones') %>;
+    const phone = matchMedia('(pointer: coarse)').matches;
+    document.addEventListener('submit', e => {
+      const f = e.target;
+      if (e.defaultPrevented || !/\/clock\/(in|out)$/.test(f.getAttribute('action') || '') || f.dataset.located) return;
+      const put = (k, v) => { let i = f.querySelector(`input[name="${k}"]`); if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = k; f.appendChild(i); } i.value = v; };
+      put('loc_phone', phone ? '1' : '0');
+      if (ask === 'off' || (ask === 'phones' && !phone) || !navigator.geolocation) { put('loc_status', 'not_asked'); return; }
+      e.preventDefault();
+      const btn = f.querySelector('button'); const label = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Getting location…'; }
+      const done = status => { put('loc_status', status); f.dataset.located = '1'; if (btn) btn.textContent = label; f.submit(); };
+      navigator.geolocation.getCurrentPosition(
+        p => { put('loc_lat', p.coords.latitude); put('loc_lng', p.coords.longitude); put('loc_acc', p.coords.accuracy); done('ok'); },
+        err => done(err && err.code === 1 ? 'denied' : 'unavailable'),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    });
+  })();
+</script>
 <% } %>
 <main class="<%= user ? '' : 'narrow' %>">
 <% if (flash) { %><div class="flash <%= flash.type %>"><%= flash.msg %></div><% } %>

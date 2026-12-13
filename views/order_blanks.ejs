@@ -1,0 +1,87 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div><h1>Order blanks</h1><p class="muted">Job #<%= data.q.number %> · <%= data.customer.company || data.customer.name %><%= data.q.due_date ? ' · in hands ' + fmtDay(data.q.due_date) : '' %></p></div>
+  <a class="btn" href="/quotes/<%= data.q.id %>">← Back to job</a>
+</div>
+
+<% unknown.forEach(o => { %>
+<section class="card attention">
+  <h2>⚠ Check this S&amp;S order before ordering again</h2>
+  <p>On <%= fmtDate(o.created_at) %>, S&amp;S didn't give a clear answer for PO <strong><%= o.po_number %></strong><%= o.test ? ' (test mode)' : '' %>, so it may or may not have been placed. Sign in to ssactivewear.com, look for PO <%= o.po_number %>, then tell the app what you found.</p>
+  <div class="row">
+    <form method="post" action="/jobs/<%= data.q.id %>/order-blanks/resolve/<%= o.id %>" class="row"><input type="hidden" name="outcome" value="placed">
+      <input name="order_number" placeholder="S&S order # (optional)" maxlength="40" style="width:190px"><button class="btn primary">It was placed</button></form>
+    <form method="post" action="/jobs/<%= data.q.id %>/order-blanks/resolve/<%= o.id %>"><input type="hidden" name="outcome" value="not_placed"><button class="btn">It wasn't placed</button></form>
+  </div>
+</section>
+<% }) %>
+<% const order = ['sanmar', 'ss']; let any = false; %>
+<% order.forEach(source => { const ls = groups[source]; if (!ls) return; any = true;
+     const pcs = ls.reduce((t, l) => t + l.qty, 0), est = ls.reduce((t, l) => t + l.qty * l.cost, 0); %>
+<section class="card">
+  <div class="pagehead"><h2><%= NAMES[source] %> · <%= pcs %> pieces · about <%= money(est) %></h2>
+    <% if (source === 'ss') { %><span class="tag <%= set.ssTestMode ? 'warn' : 'ok' %>"><%= set.ssTestMode ? 'TEST MODE: nothing will really be ordered' : 'LIVE: orders are real' %></span><% } %></div>
+  <% if (stockNotes[source]) { %><div class="flash warn small"><%= stockNotes[source] %></div><% } %>
+  <form method="post" action="/jobs/<%= data.q.id %>/order-blanks/<%= source === 'ss' ? 'ss' : 'sanmar-done' %>"
+        onsubmit="if (!confirm(<%= JSON.stringify(source === 'ss' ? (set.ssTestMode ? 'Send a TEST order to S&S? Nothing will be shipped or billed.' : 'Place a REAL order with S&S Activewear? It will be shipped and billed to your account.') : 'Mark these SanMar blanks as ordered?') %>)) return false; this.querySelectorAll('button').forEach(b => setTimeout(() => b.disabled = true)); return true;">
+    <input type="hidden" name="token" value="<%= token %>">
+    <% if (source === 'ss') { %><input type="hidden" name="mode" value="<%= set.ssTestMode ? 'test' : 'live' %>"><% } %>
+    <table class="list">
+      <thead><tr><th>Style</th><th>Color</th><th>Size</th><% if (source === 'ss') { %><th>S&amp;S item</th><% } %><th class="num">On the job</th><th class="num">Order</th><th class="num">Your cost</th><th>In stock</th></tr></thead>
+      <tbody>
+      <% ls.forEach(l => { const st = l.stock; const short = st && st.qty < l.qty; %>
+        <tr class="<%= short ? 'warnrow' : '' %>">
+          <td><strong><%= l.style %></strong></td><td><%= l.color %></td><td><%= l.supplierSize %></td><% if (source === 'ss') { %><td class="small"><code><%= l.sku || 'not linked' %></code></td><% } %>
+          <td class="num"><%= l.qty %></td>
+          <td class="num"><input type="number" name="q_<%= l.key %>" value="<%= l.qty %>" min="0" max="10000" step="1" style="width:80px"></td>
+          <td class="num"><%= money(l.cost) %></td>
+          <td class="small"><% if (!st) { %><span class="muted">—</span><% } else { %><span class="<%= short ? 'overdue' : 'ok-text' %>"><%= st.qty.toLocaleString() %><%= short ? ' (not enough)' : '' %></span>
+            <% const w = (st.whse || []).filter(x => x.qty > 0).slice(0, 4); if (w.length) { %><div class="muted"><%= w.map(x => x.name + ' ' + x.qty).join(' · ') %></div><% } %><% } %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+    <% if (source === 'ss') { %>
+      <p class="small muted">Ships to <strong><%= [shipTo.customer, shipTo.address, [shipTo.city, shipTo.state, shipTo.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') || 'no address set' %></strong>.
+        PO number: <strong><%= data.q.number %></strong>. S&S picks the warehouse(s). <a href="/settings/suppliers">Change</a></p>
+      <% if (!ready.ss) { %><div class="flash err small">S&S isn't connected yet. Add SS_ACCOUNT_NUMBER and SS_API_KEY in Render → Environment.</div><% } %>
+      <label class="check small"><input type="checkbox" name="again" value="1"> <span>Place another order (only if this job already has one and you need more)</span></label>
+      <label class="check small"><input type="checkbox" name="extra" value="1"> <span>Yes, order extra (needed when ordering much more than the job uses)</span></label>
+      <div class="row"><button class="btn primary big" <%= ready.ss ? '' : 'disabled' %>><%= set.ssTestMode ? 'Send test order to S&S' : 'Place order with S&S' %></button></div>
+    <% } else { %>
+      <div class="flash small">SanMar orders are placed on SanMar.com for now, until SanMar approves ordering through the app.
+        <a href="/jobs/<%= data.q.id %>/order-blanks/sanmar.csv">Download this list</a>, or copy it:
+        <pre class="copylist" id="smlist"><%= ls.map(l => [l.style, l.color, l.supplierSize, l.qty].map(safe).join('\t')).join('\n') %></pre>
+        <button type="button" class="btn small" onclick="navigator.clipboard.writeText(document.getElementById('smlist').textContent).then(() => this.textContent = 'Copied')">Copy list</button>
+      </div>
+      <label class="check small"><input type="checkbox" name="extra" value="1"> <span>Yes, I ordered extra</span></label>
+      <div class="row"><label>SanMar order # (optional) <input name="order_number" maxlength="40" style="width:160px"></label>
+        <button class="btn primary">Mark SanMar blanks ordered</button></div>
+    <% } %>
+  </form>
+</section>
+<% }) %>
+
+<% if (unlinked.length) { %>
+<section class="card">
+  <h2>Not linked to a supplier (<%= unlinked.length %>)</h2>
+  <p class="small muted">These garments were typed in by hand, so the app doesn't know the exact supplier item. Order them yourself, or edit the garment on the job and pick it with "Find a style".</p>
+  <ul class="small"><% unlinked.forEach(it => { %><li><strong><%= it.description %></strong> <%= [it.supplier, it.style, it.color].filter(Boolean).join(' · ') %>: <%= Object.entries(it.sizes).filter(([, n]) => n).map(([s, n]) => s + ' ' + n).join(', ') %></li><% }) %></ul>
+</section>
+<% } %>
+<% if (!any && !unlinked.length) { %><div class="card"><p class="muted">This job has no garments to order.</p></div><% } %>
+
+<% if (orders.length) { %>
+<section class="card">
+  <h2>Orders for this job</h2>
+  <table class="list small">
+    <thead><tr><th>When</th><th>Supplier</th><th>Order #</th><th class="num">Pieces</th><th class="num">Total</th><th>By</th></tr></thead>
+    <% orders.forEach(o => { const ls = JSON.parse(o.lines || '[]'); %>
+      <tr class="<%= o.status === 'failed' ? 'dim' : '' %>"><td><%= fmtDate(o.created_at) %></td><td><%= NAMES[o.supplier] %><%= o.test ? ' (test)' : '' %><%= o.method === 'manual' ? ' (on SanMar.com)' : '' %>
+        <%= o.status === 'failed' ? ' · not placed' : o.status === 'unknown' ? ' · NOT CONFIRMED' : o.status === 'pending' ? ' · sending…' : '' %></td>
+        <td><%= o.order_numbers || '—' %></td><td class="num"><%= ls.reduce((t, l) => t + l.qty, 0) %></td><td class="num"><%= o.total ? money(o.total) : '' %></td><td><%= o.by_name || '' %></td></tr>
+    <% }) %>
+  </table>
+</section>
+<% } %>
+<%- include('partials/footer') %>

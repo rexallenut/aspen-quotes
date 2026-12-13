@@ -10,19 +10,24 @@
     <% PRICE_TYPES.forEach(t => { %><option value="<%= t.id %>" <%= type === t.id ? 'selected' : '' %>><%= t.name %></option><% }) %>
   </select>
   <button class="btn">Search</button>
+  <% if (can('archive')) { %><a class="btn <%= archived ? 'primary' : '' %>" href="/customers<%= archived ? '' : '?archived=1' %>"><%= archived ? '← Active customers' : '🗄 Archived (' + archivedCount + ')' %></a><% } %>
+  <% if (archived) { %><input type="hidden" name="archived" value="1"><% } %>
 </form>
+<% if (archived) { %><div class="flash archived-banner">Archived customers. They're hidden from the customer list and from the picker on new quotes. Their quotes, jobs and invoices aren't affected.</div><% } %>
+<%- include('partials/archivebar', { kind: 'customers', archived, back: archived ? '/customers?archived=1' : '/customers' }) %>
 <table class="list">
-  <thead><tr><th>Name</th><th>Company</th><th>Type</th><th>Email</th><th>Phone</th><th class="num">Quotes</th></tr></thead>
+  <thead><tr><% if (can('archive')) { %><th class="pick"><input type="checkbox" id="bulkall" form="bulkform" title="Select all" onclick="event.stopPropagation()"></th><% } %><th>Name</th><th>Company</th><th>Type</th><th>Email</th><th>Phone</th><th class="num">Quotes</th></tr></thead>
   <tbody>
   <% customers.forEach(c => { %>
     <tr class="clickable" onclick="location='/customers/<%= c.id %>'">
+      <% if (can('archive')) { %><td class="pick" onclick="event.stopPropagation()"><input type="checkbox" name="ids" value="<%= c.id %>" form="bulkform"></td><% } %>
       <td><a href="/customers/<%= c.id %>"><%= c.name %></a><% if (c.tax_exempt) { %> <span class="tag">Tax exempt</span><% } %></td>
       <td><%= c.company %></td>
       <td><span class="type type-<%= c.price_type %>"><%= typeName(c.price_type) %></span></td>
       <td><%= c.email %></td><td><%= c.phone %></td><td class="num"><%= c.quote_count %></td>
     </tr>
   <% }) %>
-  <% if (!customers.length) { %><tr><td colspan="6" class="empty">No customers yet.</td></tr><% } %>
+  <% if (!customers.length) { %><tr><td colspan="7" class="empty"><%= archived ? 'Nothing archived.' : 'No customers yet.' %></td></tr><% } %>
   </tbody>
 </table>
 <%- include('partials/footer') %>

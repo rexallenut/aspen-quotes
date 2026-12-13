@@ -1,3 +1,4 @@
 </main>
+<% if (locals.user && (user.position === 'owner' || user.position === 'manager')) { %><footer class="appfooter noprint">Version <%= APP_VERSION %></footer><% } %>
 </body>
 </html>

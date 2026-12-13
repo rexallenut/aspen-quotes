@@ -9,6 +9,7 @@
   <% Object.entries(STATUS_LABELS).forEach(([k, v]) => { %>
     <a href="/quotes?status=<%= k %>" class="<%= status === k ? 'on' : '' %>"><%= v %> <span class="count"><%= counts[k] || 0 %></span></a>
   <% }) %>
+  <% if (can('archive')) { %><a href="/quotes?archived=1" class="<%= status === 'archived' ? 'on' : '' %>">🗄 Archived <span class="count"><%= counts.archived || 0 %></span></a><% } %>
 </div>
 <% if (pendingMockups) { %><div class="flash warn"><%= pendingMockups %> mockup<%= pendingMockups > 1 ? 's have' : ' has' %> customer change requests. Open the quote to see them.</div><% } %>
 <% if (status === 'followup') { %>
@@ -30,11 +31,14 @@
   </tbody>
 </table>
 <% } else { %>
+<% if (archived) { %><div class="flash archived-banner">Archived quotes. They're hidden from the lists and follow-ups. Restore any of them with the checkboxes.</div><% } %>
+<%- include('partials/archivebar', { kind: 'quotes', archived, back: archived ? '/quotes?archived=1' : '/quotes' + (status ? '?status=' + status : '') }) %>
 <table class="list">
-  <thead><tr><th>#</th><th>Customer</th><th>Type</th><th>Title</th><th>Status</th><th>Updated</th><th class="num">Total</th></tr></thead>
+  <thead><tr><% if (can('archive')) { %><th class="pick"><input type="checkbox" id="bulkall" form="bulkform" title="Select all" onclick="event.stopPropagation()"></th><% } %><th>#</th><th>Customer</th><th>Type</th><th>Title</th><th>Status</th><th>Updated</th><th class="num">Total</th></tr></thead>
   <tbody>
   <% quotes.forEach(q => { %>
     <tr class="clickable" onclick="location='/quotes/<%= q.id %>'">
+      <% if (can('archive')) { %><td class="pick" onclick="event.stopPropagation()"><input type="checkbox" name="ids" value="<%= q.id %>" form="bulkform"></td><% } %>
       <td><a href="/quotes/<%= q.id %>"><%= q.number %></a></td>
       <td><%= q.customer_name %><% if (q.customer_company) { %> <span class="muted">· <%= q.customer_company %></span><% } %></td>
       <td><span class="type type-<%= q.price_type %>"><%= typeName(q.price_type) %></span></td>
@@ -44,7 +48,7 @@
       <td class="num"><%= money(q.total) %></td>
     </tr>
   <% }) %>
-  <% if (!quotes.length) { %><tr><td colspan="7" class="empty">No quotes here yet.</td></tr><% } %>
+  <% if (!quotes.length) { %><tr><td colspan="8" class="empty"><%= archived ? 'Nothing archived.' : 'No quotes here yet.' %></td></tr><% } %>
   </tbody>
 </table>
 <% } %>

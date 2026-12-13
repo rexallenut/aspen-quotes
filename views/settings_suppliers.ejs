@@ -1,0 +1,47 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Suppliers</h1></div>
+<div class="twocol">
+  <section class="card">
+    <h2>Connections</h2>
+    <table class="list">
+      <tr><td><strong>SanMar</strong></td><td><%= status.sanmar.ready ? '✓ Sign-in details set' : '✗ Not set up' %><%= status.sanmar.ready && status.sanmar.test ? ' (SanMar\'s TEST system)' : '' %></td></tr>
+      <tr><td><strong>S&amp;S Activewear</strong></td><td><%= status.ss.ready ? '✓ Sign-in details set' : '✗ Not set up' %></td></tr>
+    </table>
+    <form method="post" action="/settings/suppliers/test" style="margin-top:10px"><button class="btn">Test connections</button></form>
+    <% if (results) { %><ul class="small"><% Object.entries(results).forEach(([k, r]) => { %><li class="<%= r.ok ? 'ok-text' : 'overdue' %>"><strong><%= NAMES[k] %>:</strong> <%= r.msg %></li><% }) %></ul><% } %>
+    <details class="small" style="margin-top:10px"><summary>How to connect</summary>
+      <p>Sign-in details are kept in Render, not in the app. In Render, open your service, go to <strong>Environment</strong>, then <strong>Add Environment Variable</strong>:</p>
+      <ul>
+        <li>SanMar: <code>SANMAR_CUSTOMER_NUMBER</code>, <code>SANMAR_USERNAME</code>, <code>SANMAR_PASSWORD</code>. Add <code>SANMAR_ENV</code> = <code>edev</code> only to use SanMar's test system.</li>
+        <li>S&amp;S: <code>SS_ACCOUNT_NUMBER</code>, <code>SS_API_KEY</code></li>
+      </ul>
+      <p>Save, wait for the app to restart, then click Test connections.</p>
+    </details>
+  </section>
+  <section class="card">
+    <h2>Ordering</h2>
+    <form method="post" action="/settings/suppliers" class="stack">
+      <div>
+        <div class="label">S&amp;S orders</div>
+        <label class="check"><input type="radio" name="ssMode" value="test" <%= set.ssTestMode ? 'checked' : '' %>> <span><strong>Test mode</strong>. S&amp;S checks the order and cancels it right away. Nothing ships, nothing is billed.</span></label>
+        <label class="check"><input type="radio" name="ssMode" value="live" <%= !set.ssTestMode ? 'checked' : '' %>> <span><strong>Live</strong>. Orders are real: shipped and billed to your S&amp;S account.</span></label>
+      </div>
+      <label>S&amp;S shipping method <select name="ssShipMethod"><% SS_METHODS.forEach(([v, n]) => { %><option value="<%= v %>" <%= set.ssShipMethod === v ? 'selected' : '' %>><%= n %></option><% }) %></select></label>
+      <label>Send order confirmations to <input type="email" name="confirmEmail" value="<%= set.confirmEmail %>" placeholder="orders@aspenbrandworks.com"></label>
+      <div class="label">Ship blanks to</div>
+      <div class="grid2">
+        <label>Company <input name="ship_customer" value="<%= shipTo.customer || '' %>"></label>
+        <label>Attention <input name="ship_attn" value="<%= shipTo.attn || '' %>" placeholder="Receiving"></label>
+      </div>
+      <label>Street <input name="ship_address" value="<%= shipTo.address || '' %>"></label>
+      <div class="grid3">
+        <label>City <input name="ship_city" value="<%= shipTo.city || '' %>"></label>
+        <label>State <input name="ship_state" value="<%= shipTo.state || '' %>" maxlength="2" placeholder="UT"></label>
+        <label>ZIP <input name="ship_zip" value="<%= shipTo.zip || '' %>" maxlength="5" inputmode="numeric"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="ship_residential" value="1" <%= shipTo.residential ? 'checked' : '' %>> <span>Residential address</span></label>
+      <div><button class="btn primary">Save</button></div>
+    </form>
+  </section>
+</div>
+<%- include('partials/footer') %>

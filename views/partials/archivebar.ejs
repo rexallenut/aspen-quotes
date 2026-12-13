@@ -1,0 +1,22 @@
+<%# Checkbox actions for a list. Expects: kind ('customers' | 'quotes'), archived (bool), back (url) %>
+<% if (can('archive')) { %>
+<form method="post" action="/archive/bulk" id="bulkform" class="bulkbar noprint" hidden
+      onsubmit="return confirm((this.action.value === 'archive' ? 'Archive ' : 'Restore ') + document.querySelectorAll('input[form=bulkform][name=ids]:checked').length + ' selected?')">
+  <input type="hidden" name="kind" value="<%= kind %>">
+  <input type="hidden" name="back" value="<%= back %>">
+  <input type="hidden" name="action" value="<%= archived ? 'restore' : 'archive' %>">
+  <span id="bulkcount">0 selected</span>
+  <button class="btn small <%= archived ? 'primary' : '' %>"><%= archived ? '↩ Restore selected' : '🗄 Archive selected' %></button>
+  <button type="button" class="link" onclick="document.querySelectorAll('input[form=bulkform]').forEach(c => c.checked = false); bulkUpdate()">Clear</button>
+</form>
+<script>
+  function bulkUpdate() {
+    const n = document.querySelectorAll('input[form=bulkform][name=ids]:checked').length;
+    const f = document.getElementById('bulkform'); f.hidden = n === 0;
+    document.getElementById('bulkcount').textContent = n + ' selected';
+  }
+  document.addEventListener('change', e => { if (e.target.matches('input[form=bulkform]')) {
+    if (e.target.id === 'bulkall') document.querySelectorAll('input[form=bulkform][name=ids]').forEach(c => c.checked = e.target.checked);
+    bulkUpdate(); } });
+</script>
+<% } %>

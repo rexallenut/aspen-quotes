@@ -9,8 +9,15 @@
   <div class="row">
     <a class="btn" href="/customers/<%= c.id %>/edit">Edit</a>
     <form method="post" action="/quotes"><input type="hidden" name="customer_id" value="<%= c.id %>"><button class="btn primary">+ New quote</button></form>
+    <% if (can('archive') && !c.archived_at) { %>
+      <form method="post" action="/customers/<%= c.id %>/archive" onsubmit="return confirm('Archive this customer? They\'ll be hidden from the customer list and the new-quote picker. Nothing is deleted.')"><input type="hidden" name="back" value="/customers"><button class="btn">🗄 Archive</button></form>
+    <% } %>
   </div>
 </div>
+<% if (c.archived_at) { %>
+  <div class="flash archived-banner">🗄 This customer is <strong>archived</strong>: hidden from the customer list and the new-quote picker. Archived <%= fmtDate(c.archived_at) %>.
+    <% if (can('archive')) { %><form method="post" action="/customers/<%= c.id %>/restore" style="display:inline"><button class="btn small">↩ Restore</button></form><% } %></div>
+<% } %>
 <div class="card">
   <div class="grid3">
     <div><div class="label">Email</div><%= c.email || '—' %></div>
@@ -19,6 +26,22 @@
   </div>
   <% if (c.notes) { %><div style="margin-top:12px"><div class="label">Internal notes</div><span class="pre"><%= c.notes %></span></div><% } %>
 </div>
+<% if (bal) { %>
+<section class="card">
+  <div class="pagehead"><h2>Account balance: <%= money(bal.total) %></h2>
+    <% if (can('statements')) { %><div class="row"><a class="btn" href="/customers/<%= c.id %>/statement">Statement</a></div><% } %></div>
+  <% if (bal.total > 0) { %>
+  <table class="aging">
+    <tr><% BUCKETS.forEach(b => { %><th><%= b.name %></th><% }) %></tr>
+    <tr><% BUCKETS.forEach(b => { %><td class="<%= b.key !== 'current' && bal.aging[b.key] > 0 ? 'late' : '' %>"><%= money(bal.aging[b.key]) %></td><% }) %></tr>
+  </table>
+  <% } %>
+  <p class="small muted">Late interest: <%= rate > 0 ? rate + '% per year' : 'none' %><%= c.interest_rate === null || c.interest_rate === undefined ? ' (shop default)' : '' %>.<% if (can('statements')) { %> Change it on <a href="/customers/<%= c.id %>/edit">Edit</a>.<% } %></p>
+  <% if (stmts.length) { %>
+    <div class="small"><strong>Statements:</strong> <% stmts.forEach((s, i) => { %><a href="/statements/<%= s.id %>"><%= fmtDay(s.statement_date) %></a> (<%= money(s.total) %><%= s.sent_to ? ', emailed' : s.method === 'print' ? ', printed' : '' %>)<%= i < stmts.length - 1 ? ' · ' : '' %><% }) %></div>
+  <% } %>
+</section>
+<% } %>
 <h2>Quotes</h2>
 <table class="list">
   <thead><tr><th>#</th><th>Title</th><th>Status</th><th>Updated</th><th class="num">Total</th></tr></thead>
