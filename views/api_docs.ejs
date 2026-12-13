@@ -98,9 +98,8 @@
 <table class="list small">
   <tr><th>Field</th><th>What it holds</th></tr>
   <tr><td>contact</td><td><code>name</code>, <code>company</code>, <code>email</code>, <code>phone</code>, <code>prefers</code> (Email, Text or Call)</td></tr>
-  <tr><td>items[]</td><td>Up to 3 items. Each has <code>product</code> (T-shirts, Hoodies / sweatshirts…), <code>color</code>, <code>style</code> (if the customer knew it, e.g. "Gildan 5000"), <code>sizes</code> like <code>{"S": 4, "M": 10}</code>, <code>sizes_text</code> (when they described sizes instead) and <code>quantity</code>.</td></tr>
-  <tr><td>total_pieces</td><td>All sized pieces added up. 0 if they gave no sizes.</td></tr>
-  <tr><td>quantity_text</td><td>What they typed for a rough total, e.g. "about 48".</td></tr>
+  <tr><td>items[]</td><td>Up to 3 items. Each has <code>product</code> (T-shirts, Hoodies / sweatshirts…), <code>color</code> and <code>style</code> (if the customer knew it, e.g. "Gildan 5000").</td></tr>
+  <tr><td>quantity</td><td>What the customer typed in the Qty box, e.g. "48". It's text, so it may say "about 50".</td></tr>
   <tr><td>print_locations</td><td>Any of: <%= ['Front', 'Back', 'Left chest', 'Right chest', 'Left sleeve', 'Right sleeve', 'Back of neck', 'Hat front', 'Other'].join(', ') %></td></tr>
   <tr><td>decorations</td><td>Screen print, Embroidery, DTF / heat transfer, Laser engraving, or "Not sure, recommend something"</td></tr>
   <tr><td>design_colors</td><td>What they said about ink or thread colors, e.g. "2 colors: white and gold"</td></tr>
@@ -112,10 +111,9 @@
 <pre>"request": {
   "contact": { "name": "Jamie Lee", "company": "Lone Peak Soccer", "email": "jamie@example.com", "phone": "801-555-0101", "prefers": "Text" },
   "items": [
-    { "product": "T-shirts", "color": "Navy", "style": "Gildan 5000",
-      "sizes": { "YM": 6, "S": 8, "M": 12, "L": 10, "XL": 4 }, "sizes_text": null, "quantity": 40 }
+    { "product": "T-shirts", "color": "Navy", "style": "Gildan 5000" }
   ],
-  "total_pieces": 40,
+  "quantity": "40",
   "print_locations": ["Front", "Back"],
   "decorations": ["Screen print"],
   "design_colors": "White and gold",

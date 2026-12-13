@@ -179,8 +179,8 @@ test('online requests: items, sizes, locations, notes and artwork come through t
   const add = (k, v) => fd.append(k, v);
   add('ts', ts); add('name', 'Jamie Lee'); add('company', 'Lone Peak Soccer'); add('email', 'jamie@example.com'); add('phone', '801-555-0101'); add('contact', 'Text');
   add('item1_product', 'T-shirts'); add('item1_color', 'Navy'); add('item1_style', 'Gildan 5000');
-  add('item1_size_YM', '6'); add('item1_size_M', '12'); add('item1_size_XL', '-3'); add('item1_size_L', 'abc');
-  add('item2_product', 'Hats'); add('item2_color', 'Black'); add('item2_sizes_text', 'one size, 24 of them');
+  add('quantity', '42');
+  add('item2_product', 'Hats'); add('item2_color', 'Black');
   add('item3_product', 'Not a product');
   add('locations', 'Front'); add('locations', 'Back'); add('locations', 'Moon');
   add('decorations', 'Screen print'); add('design_colors', 'White and gold'); add('needed_by', '2027-01-15');
@@ -198,9 +198,9 @@ test('online requests: items, sizes, locations, notes and artwork come through t
   const r = q.request;
   assert.strictEqual(r.contact.prefers, 'Text');
   assert.strictEqual(r.items.length, 2, 'a bad product with nothing else is dropped');
-  assert.deepStrictEqual(r.items[0], { product: 'T-shirts', color: 'Navy', style: 'Gildan 5000', sizes: { YM: 6, M: 12 }, sizes_text: null, quantity: 18 });
-  assert.strictEqual(r.items[1].sizes_text, 'one size, 24 of them');
-  assert.strictEqual(r.total_pieces, 18);
+  assert.deepStrictEqual(r.items[0], { product: 'T-shirts', color: 'Navy', style: 'Gildan 5000' });
+  assert.deepStrictEqual(r.items[1], { product: 'Hats', color: 'Black', style: null });
+  assert.strictEqual(r.quantity, '42');
   assert.deepStrictEqual(r.print_locations, ['Front', 'Back']);
   assert.deepStrictEqual(r.decorations, ['Screen print']);
   assert.strictEqual(r.design_colors, 'White and gold');
@@ -221,7 +221,7 @@ test('online requests: items, sizes, locations, notes and artwork come through t
   if (other) assert.strictEqual((await api(SALES, 'GET', `/quotes/${other.id}/files/${f.id}`)).status, 404, 'file must belong to that quote');
   // Staff page shows it too.
   const page = await (await owner.get(`/quotes/${row.id}`)).text();
-  for (const t of ['Gildan 5000', 'YM 6', 'Front, Back', 'White and gold', "Customer's notes"]) assert.ok(page.includes(t), 'staff page shows ' + t);
+  for (const t of ['Gildan 5000', '42', 'Front, Back', 'White and gold', "Customer's notes"]) assert.ok(page.includes(t), 'staff page shows ' + t);
 });
 
 test('address limits, browser requests from other sites, turning a key off, rate limit', async () => {

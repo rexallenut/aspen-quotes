@@ -61,15 +61,12 @@
           <label>Color <input name="item<%= i %>_color" value="<%= form[`item${i}_color`] || '' %>" placeholder="e.g. Navy, Heather Grey"></label>
           <label>Style # (if you have one) <input name="item<%= i %>_style" value="<%= form[`item${i}_style`] || '' %>" placeholder="e.g. Gildan 5000, NL6210"></label>
         </div>
-        <div class="label small" style="margin-top:8px">Sizes and how many of each</div>
-        <div class="reqsizes">
-          <% REQ_SIZES.forEach(s => { %><label><%= s %><input type="number" min="0" max="10000" step="1" inputmode="numeric" name="item<%= i %>_size_<%= s %>" value="<%= form[`item${i}_size_${s}`] || '' %>"></label><% }) %>
-        </div>
-        <label class="small">Or describe the sizes <input name="item<%= i %>_sizes_text" value="<%= form[`item${i}_sizes_text`] || '' %>" placeholder="e.g. mostly adult M–XL, a few youth"></label>
       </div>
       <% } %>
       <button type="button" class="btn small" id="addItem">+ Add another item</button>
       <noscript><style>.reqitem[hidden] { display: block; } #addItem { display: none; }</style></noscript>
+
+      <label style="margin-top:12px">Qty <input name="quantity" value="<%= form.quantity || '' %>" placeholder="e.g. 48" inputmode="text"></label>
 
       <div class="label" style="margin-top:16px">Where should the design go?</div>
       <div class="chips">
@@ -83,7 +80,6 @@
         <label>Design colors <input name="design_colors" value="<%= form.design_colors || '' %>" placeholder="e.g. 2 colors: white and gold"></label>
         <label>Need them by <input type="date" name="needed_by" value="<%= form.needed_by || '' %>" min="<%= minDate %>"></label>
       </div>
-      <label>Total quantity, if you don't know sizes yet <input name="quantity" value="<%= form.quantity || '' %>" placeholder="e.g. about 48" inputmode="text"></label>
       <label>Anything else we should know? <textarea name="details" rows="4" placeholder="Names and numbers, special instructions, budget, anything that helps"><%= form.details || '' %></textarea></label>
     </fieldset>
     <script>
