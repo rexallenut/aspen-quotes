@@ -87,14 +87,27 @@
   <div class="grid4">
     <div><div class="label">Name</div><%= r.name %><% if (r.company) { %><div class="small"><%= r.company %></div><% } %></div>
     <div><div class="label">Contact</div><% if (r.email) { %><a href="mailto:<%= r.email %>"><%= r.email %></a><br><% } %><% if (r.phone) { %><a href="tel:<%= r.phone %>"><%= r.phone %></a><% } %><div class="small muted">Prefers: <%= r.contact || 'Email' %></div></div>
-    <div><div class="label">Quantity</div><%= r.quantity || '—' %></div>
+    <div><div class="label">Quantity</div><% const pcs = (r.items || []).reduce((t, it) => t + (it.quantity || 0), 0); %><%= pcs ? pcs + ' pcs' : (r.quantity || '—') %><% if (pcs && r.quantity) { %><div class="small muted">Customer said: <%= r.quantity %></div><% } %></div>
     <div><div class="label">Needed by</div><%= r.needed_by ? fmtDay(r.needed_by) : '—' %></div>
   </div>
-  <div class="grid2" style="margin-top:12px">
-    <div><div class="label">Products</div><%= (r.products || []).join(', ') || '—' %></div>
+  <% if ((r.items || []).length) { %>
+  <table class="list reqitems" style="margin-top:12px">
+    <thead><tr><th>Item</th><th>Color</th><th>Style</th><th>Sizes</th><th class="num">Qty</th></tr></thead>
+    <% r.items.forEach(it => { %>
+      <tr><td><%= it.product || '—' %></td><td><%= it.color || '—' %></td><td><%= it.style || '—' %></td>
+        <td class="small"><%= Object.entries(it.sizes || {}).map(([s, n]) => s + ' ' + n).join(' · ') %><% if (it.sizes_text) { %><div class="muted"><%= it.sizes_text %></div><% } %></td>
+        <td class="num"><%= it.quantity || '' %></td></tr>
+    <% }) %>
+  </table>
+  <% } else { %>
+  <div style="margin-top:12px"><div class="label">Products</div><%= (r.products || []).join(', ') || '—' %></div>
+  <% } %>
+  <div class="grid3" style="margin-top:12px">
+    <div><div class="label">Print locations</div><%= (r.locations || []).join(', ') || '—' %></div>
     <div><div class="label">Decoration</div><%= (r.decorations || []).join(', ') || '—' %></div>
+    <div><div class="label">Design colors</div><%= r.design_colors || '—' %></div>
   </div>
-  <% if (r.details) { %><div style="margin-top:12px"><div class="label">Details</div><div class="pre reqdetails"><%= r.details %></div></div><% } %>
+  <% if (r.details) { %><div style="margin-top:12px"><div class="label">Customer's notes</div><div class="pre reqdetails"><%= r.details %></div></div><% } %>
   <% if (requestFiles.length) { %>
   <div style="margin-top:12px"><div class="label">Artwork</div>
     <div class="row">

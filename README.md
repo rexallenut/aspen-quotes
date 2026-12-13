@@ -199,6 +199,12 @@ Owners and Managers (permission "Archive and restore customers, quotes, jobs and
 - Invoices with money still owed can't be archived. Archived invoices still count in sales reports, A/R and statements.
 - An archived customer who sends a quote request is restored automatically.
 
+## Version 14.2: Fuller quote requests, readable by AI
+- The request form now asks, for up to 3 items: what it is, color, style number (optional), and how many of each size (or a description of sizes). It also asks where the design goes (Front, Back, Left chest, sleeves…) and the design colors.
+- The customer's notes are copied into the quote's notes field.
+- Staff see all of it in the request panel on the quote.
+- The API returns a `request` object on each quote with everything the customer entered, plus a download link for each artwork file (`GET /api/v1/quotes/{id}/files/{fileId}`, or `?format=base64` for AI tools). List new requests with `GET /api/v1/quotes?status=request`.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

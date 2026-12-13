@@ -506,3 +506,10 @@ td.pick input, th.pick input { width: 18px; height: 18px; }
 .archived-banner { background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; }
 @media (max-width: 760px) { .bulkbar { top: calc(60px + env(safe-area-inset-top)); } }
 .appfooter { text-align: center; color: var(--muted); font-size: 11px; padding: 18px 0 26px; }
+/* request form items */
+.reqitem { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fbfcfd; }
+.reqitem[hidden] { display: none; }
+.reqsizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.reqsizes label { font-size: 12px; text-align: center; font-weight: 600; }
+.reqsizes input { text-align: center; padding: 6px 4px; }
+.reqform fieldset, form fieldset { min-width: 0; }

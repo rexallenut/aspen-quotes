@@ -52,19 +52,48 @@
 
     <fieldset>
       <legend>What do you need?</legend>
+      <% for (let i = 1; i <= ITEMS; i++) { const has = i === 1 || form[`item${i}_product`] || form[`item${i}_color`]; %>
+      <div class="reqitem" data-item="<%= i %>" <%= has ? '' : 'hidden' %>>
+        <div class="label">Item <%= i %></div>
+        <div class="grid3">
+          <label>What is it? <select name="item<%= i %>_product"><option value="">Choose…</option>
+            <% PRODUCTS.forEach(p => { %><option <%= form[`item${i}_product`] === p ? 'selected' : '' %>><%= p %></option><% }) %></select></label>
+          <label>Color <input name="item<%= i %>_color" value="<%= form[`item${i}_color`] || '' %>" placeholder="e.g. Navy, Heather Grey"></label>
+          <label>Style # (if you have one) <input name="item<%= i %>_style" value="<%= form[`item${i}_style`] || '' %>" placeholder="e.g. Gildan 5000, NL6210"></label>
+        </div>
+        <div class="label small" style="margin-top:8px">Sizes and how many of each</div>
+        <div class="reqsizes">
+          <% REQ_SIZES.forEach(s => { %><label><%= s %><input type="number" min="0" max="10000" step="1" inputmode="numeric" name="item<%= i %>_size_<%= s %>" value="<%= form[`item${i}_size_${s}`] || '' %>"></label><% }) %>
+        </div>
+        <label class="small">Or describe the sizes <input name="item<%= i %>_sizes_text" value="<%= form[`item${i}_sizes_text`] || '' %>" placeholder="e.g. mostly adult M–XL, a few youth"></label>
+      </div>
+      <% } %>
+      <button type="button" class="btn small" id="addItem">+ Add another item</button>
+      <noscript><style>.reqitem[hidden] { display: block; } #addItem { display: none; }</style></noscript>
+
+      <div class="label" style="margin-top:16px">Where should the design go?</div>
       <div class="chips">
-        <% PRODUCTS.forEach(p => { %><label class="chip"><input type="checkbox" name="products" value="<%= p %>" <%= (form.products || []).includes(p) ? 'checked' : '' %>><span><%= p %></span></label><% }) %>
+        <% LOCATIONS.forEach(l => { %><label class="chip"><input type="checkbox" name="locations" value="<%= l %>" <%= (form.locations || []).includes(l) ? 'checked' : '' %>><span><%= l %></span></label><% }) %>
       </div>
       <div class="label" style="margin-top:12px">Decoration</div>
       <div class="chips">
         <% DECORATIONS.forEach(d => { %><label class="chip"><input type="checkbox" name="decorations" value="<%= d %>" <%= (form.decorations || []).includes(d) ? 'checked' : '' %>><span><%= d %></span></label><% }) %>
       </div>
       <div class="grid2" style="margin-top:12px">
-        <label>About how many? <input name="quantity" value="<%= form.quantity || '' %>" placeholder="e.g. 48, or 24 shirts + 12 hats" inputmode="text"></label>
+        <label>Design colors <input name="design_colors" value="<%= form.design_colors || '' %>" placeholder="e.g. 2 colors: white and gold"></label>
         <label>Need them by <input type="date" name="needed_by" value="<%= form.needed_by || '' %>" min="<%= minDate %>"></label>
       </div>
-      <label>Details <textarea name="details" rows="4" placeholder="Garment colors, sizes if you know them, print locations, ink colors, anything else that helps"><%= form.details || '' %></textarea></label>
+      <label>Total quantity, if you don't know sizes yet <input name="quantity" value="<%= form.quantity || '' %>" placeholder="e.g. about 48" inputmode="text"></label>
+      <label>Anything else we should know? <textarea name="details" rows="4" placeholder="Names and numbers, special instructions, budget, anything that helps"><%= form.details || '' %></textarea></label>
     </fieldset>
+    <script>
+      document.getElementById('addItem').addEventListener('click', function () {
+        const next = document.querySelector('.reqitem[hidden]');
+        if (next) { next.hidden = false; next.querySelector('select').focus(); }
+        if (!document.querySelector('.reqitem[hidden]')) this.hidden = true;
+      });
+      if (!document.querySelector('.reqitem[hidden]')) document.getElementById('addItem').hidden = true;
+    </script>
 
     <fieldset>
       <legend>Artwork (optional)</legend>

@@ -25,6 +25,8 @@
   <tr><td>POST /quotes</td><td>Create a whole quote in one call: customer, designs, garments, promo products, charges.</td></tr>
   <tr><td>GET /quotes?status=sent&amp;updated_since=2026-12-01</td><td>List quotes (also <code>stage=job</code> or <code>stage=invoice</code>, if the key's level allows). Archived ones are left out unless you add <code>archived=true</code>.</td></tr>
   <tr><td>GET /quotes/{id}</td><td>A quote with full pricing, totals and the customer's link.</td></tr>
+  <tr><td>GET /quotes?status=request</td><td>New online requests waiting for a quote. Each one in the list has <code>from_request: true</code>.</td></tr>
+  <tr><td>GET /quotes/{id}/files/{fileId}</td><td>Download a customer's artwork file. Add <code>?format=base64</code> to get it as JSON text instead.</td></tr>
   <tr><td>PATCH /quotes/{id}</td><td>Change title, notes, in_hands_date or discount.</td></tr>
   <tr><td>POST /quotes/{id}/designs</td><td>Add a design.</td></tr>
   <tr><td>POST /quotes/{id}/garments</td><td>Add a garment (<code>designs</code> = list of design ids on the quote).</td></tr>
@@ -90,6 +92,42 @@
   <tr><td>estimated_delivery</td><td>Optional date like <code>2027-02-20</code>. The customer sees it on the quote.</td></tr>
   <tr><td>description, supplier, item_number, color, imprint</td><td>Optional text.</td></tr>
 </table>
+
+<h2>Online requests</h2>
+<p>When a customer fills in the request form, <code>GET /quotes/{id}</code> includes a <code>request</code> object with everything they entered. The customer's notes are also copied into the quote's <code>notes</code> field.</p>
+<table class="list small">
+  <tr><th>Field</th><th>What it holds</th></tr>
+  <tr><td>contact</td><td><code>name</code>, <code>company</code>, <code>email</code>, <code>phone</code>, <code>prefers</code> (Email, Text or Call)</td></tr>
+  <tr><td>items[]</td><td>Up to 3 items. Each has <code>product</code> (T-shirts, Hoodies / sweatshirts…), <code>color</code>, <code>style</code> (if the customer knew it, e.g. "Gildan 5000"), <code>sizes</code> like <code>{"S": 4, "M": 10}</code>, <code>sizes_text</code> (when they described sizes instead) and <code>quantity</code>.</td></tr>
+  <tr><td>total_pieces</td><td>All sized pieces added up. 0 if they gave no sizes.</td></tr>
+  <tr><td>quantity_text</td><td>What they typed for a rough total, e.g. "about 48".</td></tr>
+  <tr><td>print_locations</td><td>Any of: <%= ['Front', 'Back', 'Left chest', 'Right chest', 'Left sleeve', 'Right sleeve', 'Back of neck', 'Hat front', 'Other'].join(', ') %></td></tr>
+  <tr><td>decorations</td><td>Screen print, Embroidery, DTF / heat transfer, Laser engraving, or "Not sure, recommend something"</td></tr>
+  <tr><td>design_colors</td><td>What they said about ink or thread colors, e.g. "2 colors: white and gold"</td></tr>
+  <tr><td>needed_by</td><td>Date they need it, YYYY-MM-DD</td></tr>
+  <tr><td>notes</td><td>Everything they wrote in "Anything else we should know?"</td></tr>
+  <tr><td>files[]</td><td><code>id</code>, <code>name</code>, <code>mime</code>, <code>size</code>, <code>is_image</code>, <code>download_url</code>, <code>base64_url</code>. Both links need the same API key.</td></tr>
+</table>
+<p>Example of the <code>request</code> object:</p>
+<pre>"request": {
+  "contact": { "name": "Jamie Lee", "company": "Lone Peak Soccer", "email": "jamie@example.com", "phone": "801-555-0101", "prefers": "Text" },
+  "items": [
+    { "product": "T-shirts", "color": "Navy", "style": "Gildan 5000",
+      "sizes": { "YM": 6, "S": 8, "M": 12, "L": 10, "XL": 4 }, "sizes_text": null, "quantity": 40 }
+  ],
+  "total_pieces": 40,
+  "print_locations": ["Front", "Back"],
+  "decorations": ["Screen print"],
+  "design_colors": "White and gold",
+  "needed_by": "2027-01-15",
+  "notes": "Player numbers on the back.",
+  "files": [
+    { "id": 12, "name": "logo.png", "mime": "image/png", "size": 48211, "is_image": true,
+      "download_url": "<%= base %>/api/v1/quotes/1042/files/12",
+      "base64_url": "<%= base %>/api/v1/quotes/1042/files/12?format=base64" }
+  ]
+}</pre>
+<p>A typical flow for an AI helper: list <code>GET /quotes?status=request</code>, read each one, fetch the logo with <code>base64_url</code> so it can look at it, then add designs and garments to the same quote with the calls below.</p>
 
 <h2>Add to an existing quote</h2>
 <p>Each call returns the whole updated quote, with new prices.</p>

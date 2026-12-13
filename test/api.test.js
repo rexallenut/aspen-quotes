@@ -171,6 +171,59 @@ test('a Production-level key can only do what Production can', async () => {
   assert.deepStrictEqual(Object.keys(j.body.quote.customer).sort(), ['company', 'id', 'name', 'phone']);
 });
 
+test('online requests: items, sizes, locations, notes and artwork come through the API', async () => {
+  const html = await (await fetch(B + '/request')).text();
+  const ts = html.match(/name="ts" value="([^"]+)"/)[1];
+  await new Promise(r => setTimeout(r, 3200));
+  const fd = new FormData();
+  const add = (k, v) => fd.append(k, v);
+  add('ts', ts); add('name', 'Jamie Lee'); add('company', 'Lone Peak Soccer'); add('email', 'jamie@example.com'); add('phone', '801-555-0101'); add('contact', 'Text');
+  add('item1_product', 'T-shirts'); add('item1_color', 'Navy'); add('item1_style', 'Gildan 5000');
+  add('item1_size_YM', '6'); add('item1_size_M', '12'); add('item1_size_XL', '-3'); add('item1_size_L', 'abc');
+  add('item2_product', 'Hats'); add('item2_color', 'Black'); add('item2_sizes_text', 'one size, 24 of them');
+  add('item3_product', 'Not a product');
+  add('locations', 'Front'); add('locations', 'Back'); add('locations', 'Moon');
+  add('decorations', 'Screen print'); add('design_colors', 'White and gold'); add('needed_by', '2027-01-15');
+  add('details', 'Player numbers on the back.');
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
+  fd.append('artwork', new Blob([png], { type: 'image/png' }), 'team logo.png');
+  const sent = await fetch(B + '/request', { method: 'POST', body: fd, headers: { 'x-forwarded-for': '198.51.100.77' } });
+  assert.strictEqual(sent.status, 200);
+
+  const list = (await api(SALES, 'GET', '/quotes?status=request')).body.quotes;
+  const row = list.find(q => q.customer.name === 'Jamie Lee');
+  assert.ok(row && row.from_request, 'request shows in the list');
+  const q = (await api(SALES, 'GET', `/quotes/${row.id}`)).body.quote;
+  assert.strictEqual(q.notes, 'Player numbers on the back.', 'customer notes go in the quote notes');
+  const r = q.request;
+  assert.strictEqual(r.contact.prefers, 'Text');
+  assert.strictEqual(r.items.length, 2, 'a bad product with nothing else is dropped');
+  assert.deepStrictEqual(r.items[0], { product: 'T-shirts', color: 'Navy', style: 'Gildan 5000', sizes: { YM: 6, M: 12 }, sizes_text: null, quantity: 18 });
+  assert.strictEqual(r.items[1].sizes_text, 'one size, 24 of them');
+  assert.strictEqual(r.total_pieces, 18);
+  assert.deepStrictEqual(r.print_locations, ['Front', 'Back']);
+  assert.deepStrictEqual(r.decorations, ['Screen print']);
+  assert.strictEqual(r.design_colors, 'White and gold');
+  assert.strictEqual(r.needed_by, '2027-01-15');
+  assert.strictEqual(r.files.length, 1);
+  const f = r.files[0];
+  assert.ok(f.is_image && f.name === 'team logo.png');
+
+  const dl = await fetch(f.download_url.replace(/^https?:\/\/[^/]+/, B), { headers: { authorization: `Bearer ${SALES}` } });
+  assert.strictEqual(dl.status, 200);
+  assert.match(dl.headers.get('content-disposition'), /attachment/);
+  assert.ok(Buffer.from(await dl.arrayBuffer()).equals(png), 'downloaded bytes match');
+  const b64 = await api(SALES, 'GET', `/quotes/${row.id}/files/${f.id}?format=base64`);
+  assert.ok(Buffer.from(b64.body.data_base64, 'base64').equals(png), 'base64 matches');
+  assert.strictEqual((await fetch(`${B}/api/v1/quotes/${row.id}/files/${f.id}`)).status, 401, 'needs a key');
+  assert.strictEqual((await api(SALES, 'GET', `/quotes/${row.id}/files/999999`)).status, 404);
+  const other = list.find(x => x.id !== row.id) || (await api(SALES, 'GET', '/quotes')).body.quotes.find(x => x.id !== row.id);
+  if (other) assert.strictEqual((await api(SALES, 'GET', `/quotes/${other.id}/files/${f.id}`)).status, 404, 'file must belong to that quote');
+  // Staff page shows it too.
+  const page = await (await owner.get(`/quotes/${row.id}`)).text();
+  for (const t of ['Gildan 5000', 'YM 6', 'Front, Back', 'White and gold', "Customer's notes"]) assert.ok(page.includes(t), 'staff page shows ' + t);
+});
+
 test('address limits, browser requests from other sites, turning a key off, rate limit', async () => {
   const fixed = await makeKey('Partner', 'sales', '203.0.113.9');
   assert.strictEqual((await api(fixed, 'GET', '/me')).status, 403);

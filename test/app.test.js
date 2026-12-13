@@ -94,7 +94,7 @@ test('customer, quote and public link', async () => {
   const token = (html.match(/\/q\/([A-Za-z0-9_-]{16,})/) || [])[1];
   assert.ok(token, 'quote page shows the customer link');
   assert.strictEqual((await fetch(`${B}/q/${token}`)).status, 200);
-  assert.strictEqual((await fetch(`${B}/q/${token.slice(0, -1)}x`)).status, 404);
+  assert.strictEqual((await fetch(`${B}/q/${token.slice(0, -1)}${token.endsWith("x") ? "y" : "x"}`)).status, 404);
 });
 
 test('production staff cannot see prices, reports or the team page', async () => {
