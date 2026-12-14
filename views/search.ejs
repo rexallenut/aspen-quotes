@@ -1,0 +1,47 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Search</h1></div>
+<form method="get" action="/search" class="row searchpage">
+  <input type="search" name="q" value="<%= term %>" placeholder="Customer name, company, email, phone, or a quote / job / invoice number" autofocus style="flex:1">
+  <button class="btn primary">Search</button>
+</form>
+<% if (term) { %>
+  <% if (!orders.length && !customers.length) { %>
+    <div class="card"><p class="muted">Nothing found for "<%= term %>".</p></div>
+  <% } %>
+  <% if (orders.length) { %>
+  <section class="card">
+    <h2>Quotes, jobs &amp; invoices <span class="muted small">(<%= orders.length %><%= orders.length === 60 ? '+' : '' %>)</span></h2>
+    <table class="list">
+      <thead><tr><th>#</th><th>Type</th><th>Customer</th><th>Title</th><th>Status</th><th>In-hands</th></tr></thead>
+      <% orders.forEach(o => { %>
+      <tr class="<%= o.archived_at ? 'muted' : '' %>">
+        <td><a href="/quotes/<%= o.id %>"><strong>#<%= o.number %></strong></a></td>
+        <td><span class="stagechip s-<%= o.stage %>"><%= o.stageName %></span><% if (o.archived_at) { %> <span class="small">Archived</span><% } %></td>
+        <td><%= o.customer_name %><% if (o.customer_company) { %><div class="small muted"><%= o.customer_company %></div><% } %></td>
+        <td><a href="/quotes/<%= o.id %>"><%= o.title || '(untitled)' %></a></td>
+        <td class="small"><%= o.statusText %></td>
+        <td class="small nowrap"><%= o.due_date ? fmtDay(o.due_date) : '—' %></td>
+      </tr>
+      <% }) %>
+    </table>
+  </section>
+  <% } %>
+  <% if (customers.length) { %>
+  <section class="card">
+    <h2>Customers <span class="muted small">(<%= customers.length %><%= customers.length === 30 ? '+' : '' %>)</span></h2>
+    <table class="list">
+      <thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Phone</th><th class="num">Orders</th></tr></thead>
+      <% customers.forEach(c => { %>
+      <tr class="<%= c.archived_at ? 'muted' : '' %>">
+        <td><a href="/customers/<%= c.id %>"><strong><%= c.name %></strong></a><% if (c.archived_at) { %> <span class="small">Archived</span><% } %></td>
+        <td><%= c.company || '' %></td><td class="small"><%= c.email || '' %></td><td class="small nowrap"><%= c.phone || '' %></td>
+        <td class="num"><%= c.order_count %></td>
+      </tr>
+      <% }) %>
+    </table>
+  </section>
+  <% } %>
+<% } else { %>
+  <p class="muted">Tip: press <kbd>/</kbd> on any page to jump to the search box. Typing an exact number like 1042 opens that quote, job or invoice.</p>
+<% } %>
+<%- include('partials/footer') %>

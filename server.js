@@ -1019,7 +1019,7 @@ app.post('/q/:token/mockups/:mid/respond', (req, res) => {
 const ctx = {
   db, logEvent, getSetting, requireLogin, requireOwner, flash, money, fmtDate, fmtDay, localDate, addDays,
   loadQuote, clientIp, shopInfo, typeName, notify, ownerIds, watchersOf, followUpDays, FOLLOWUP_SQL,
-  JOB_STATUSES, STAGE_LABELS, UPLOAD_DIR, requirePerm, twoFactor, sessionStore, bcrypt, secretKey: () => process.env.SESSION_SECRET || getSessionSecret(), multer, crypto, path, fs, Pricing, setSetting, pricingConfig, validType, Perm, fixFileName, DATA_DIR,
+  JOB_STATUSES, STATUS_LABELS, STAGE_LABELS, UPLOAD_DIR, requirePerm, twoFactor, sessionStore, bcrypt, secretKey: () => process.env.SESSION_SECRET || getSessionSecret(), multer, crypto, path, fs, Pricing, setSetting, pricingConfig, validType, Perm, fixFileName, DATA_DIR,
   designFromBody, itemFromBody, productFromBody, customerFromBody, quoteConfig, isLocked, designIdsFor, saveTotal, parse, lateHandlers
 };
 require('./lib/requests')(app, ctx);
@@ -1034,6 +1034,7 @@ require('./lib/archive')(app, ctx);
 require('./lib/suppliers')(app, ctx);
 require('./lib/api')(app, ctx);
 require('./lib/ai')(app, ctx);
+require('./lib/search')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);

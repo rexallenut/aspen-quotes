@@ -221,6 +221,12 @@ Owner → Admin → **AI assistants**. Everything is off until you turn it on.
 - Limits: 60 calls a minute and 3 new requests an hour per connection; the website form's daily cap covers both; status-code guessing is cut off after 10 misses an hour.
 - **Public pages:** `/llms.txt` (summary for AI), `/prices` and `/prices.md` (Retail price list, if you publish it), `/robots.txt`. Business schema markup is on the request form and price list, and the settings page has a copy to paste into your main website.
 
+## Version 14.5: Search
+- Search box in the top bar (a 🔍 on smaller screens). Press **/** on any page to jump to it.
+- Finds customers by name, company, email or phone (any phone format), and quotes, jobs and invoices by number, title or customer.
+- Typing an exact number like **1042** or **#1042** opens that quote, job or invoice directly.
+- Each person only finds what their position can see: Production finds jobs only; archived items show up (marked) only for Owners and Managers.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

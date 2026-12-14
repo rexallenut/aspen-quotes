@@ -41,11 +41,16 @@
         </div>
       </details>
     <% } %>
+    <a class="mobileonly" href="/search">Search</a>
     <a class="mobileonly" href="/notifications">Notifications<%= locals.unread ? ' (' + unread + ')' : '' %></a>
     <a class="mobileonly" href="/account">My account (<%= user.name %>)</a>
     <form class="mobileonly" method="post" action="/logout"><button class="link">Sign out</button></form>
   </nav>
   <div class="who">
+    <form method="get" action="/search" class="topsearch desktoponly" role="search">
+      <input type="search" name="q" id="topsearch" placeholder="Search…  ( / )" aria-label="Search customers and order numbers">
+    </form>
+    <a href="/search" class="searchicon" title="Search (press /)" aria-label="Search">🔍</a>
     <% if (locals.clockedIn) { %>
       <form method="post" action="/clock/out" onsubmit="return confirm('Clock out now?')"><button class="clockbtn on" title="Clocked in since <%= new Date(clockedIn.clock_in).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) %>">● <span class="desktoponly">Clocked in · </span>Clock out</button></form>
     <% } else { %>

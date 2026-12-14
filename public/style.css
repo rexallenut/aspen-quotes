@@ -520,3 +520,15 @@ main.narrow.pricelist, .public main.narrow.pricelist { max-width: 1000px; }
 .pricelist table { font-size: 13px; white-space: nowrap; }
 .pricelist h2 { margin-top: 24px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; width: 100%; }
+/* search */
+.topsearch input { width: 170px; padding: 6px 10px; border-radius: 6px; border: 1px solid #2a3647; background: #223044; color: #fff; font-size: 13px; transition: width .15s; }
+.topsearch input::placeholder { color: #8d9aab; }
+.topsearch input:focus { width: 260px; outline: 2px solid #4c8dff; background: #fff; color: #16202e; }
+.searchicon { display: none; font-size: 18px; text-decoration: none !important; }
+@media (max-width: 1440px) { .topsearch { display: none !important; } .searchicon { display: inline; } }
+.searchpage { margin-bottom: 16px; gap: 8px; }
+.searchpage input { font-size: 16px; padding: 10px 12px; }
+.stagechip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: #eef2f7; color: #334155; }
+.stagechip.s-job { background: #fff4e0; color: #8a5300; }
+.stagechip.s-invoice { background: #e6f6ec; color: #1a7f37; }
+kbd { border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; background: #fff; }

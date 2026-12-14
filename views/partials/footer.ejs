@@ -1,4 +1,13 @@
 </main>
 <% if (locals.user && (user.position === 'owner' || user.position === 'manager')) { %><footer class="appfooter noprint">Version <%= APP_VERSION %></footer><% } %>
+<% if (locals.user) { %><script>
+// Press "/" anywhere (except while typing) to jump to the search box.
+document.addEventListener('keydown', e => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target; if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+  const box = document.getElementById('topsearch');
+  if (box && box.offsetParent !== null) { e.preventDefault(); box.focus(); } else if (!box || box.offsetParent === null) { e.preventDefault(); location.href = '/search'; }
+});
+</script><% } %>
 </body>
 </html>
