@@ -142,7 +142,7 @@ test('add and remove lines; approved quotes are locked for Sales', async () => {
   r = await api(SALES, 'DELETE', `/quotes/${QID}/charges/${cid}`);
   assert.strictEqual(r.status, 200);
   assert.ok(!r.body.quote.charges.some(c => c.id === cid));
-  r = await api(SALES, 'PATCH', `/quotes/${QID}`, { title: 'Spring league', discount: 10 });
+  r = await api(SALES, 'PATCH', `/quotes/${QID}`, { title: 'Spring league', discount: 10, discount_label: 'League discount' });
   assert.strictEqual(r.body.quote.title, 'Spring league');
   assert.strictEqual(r.body.quote.totals.discount, 10);
   sql("UPDATE quotes SET status = 'approved' WHERE id = ?", QID);
@@ -222,6 +222,41 @@ test('online requests: items, sizes, locations, notes and artwork come through t
   // Staff page shows it too.
   const page = await (await owner.get(`/quotes/${row.id}`)).text();
   for (const t of ['Gildan 5000', '42', 'Front, Back', 'White and gold', "Customer's notes"]) assert.ok(page.includes(t), 'staff page shows ' + t);
+});
+
+test('discounts: dollars or percent, always with a note', async () => {
+  const made = await api(SALES, 'POST', '/quotes', { customer: { name: 'Discount Dan' }, charges: [{ description: 'Setup', qty: 1, price_each: 200 }] });
+  assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+  const id = made.body.quote.id;
+  let r = await api(SALES, 'PATCH', `/quotes/${id}`, { discount_percent: 10 });
+  assert.strictEqual(r.status, 400, 'percent without a note is refused');
+  r = await api(SALES, 'PATCH', `/quotes/${id}`, { discount_percent: 10, discount_label: 'Returning customer' });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  let t = (await api(SALES, 'GET', `/quotes/${id}`)).body.quote.totals;
+  assert.strictEqual(t.discount, 20); assert.strictEqual(t.discount_percent, 10); assert.strictEqual(t.discount_label, 'Returning customer');
+  r = await api(SALES, 'PATCH', `/quotes/${id}`, { discount: 15 });
+  assert.strictEqual(r.status, 200, 'switching to dollars keeps the note');
+  t = (await api(SALES, 'GET', `/quotes/${id}`)).body.quote.totals;
+  assert.strictEqual(t.discount, 15); assert.strictEqual(t.discount_percent, null);
+  assert.strictEqual((await api(SALES, 'PATCH', `/quotes/${id}`, { discount_label: '' })).status, 400, 'cannot remove the note while a discount is on');
+  assert.strictEqual((await api(SALES, 'PATCH', `/quotes/${id}`, { discount_percent: 150, discount_label: 'x' })).status, 400, 'over 100% refused');
+  assert.strictEqual((await api(SALES, 'PATCH', `/quotes/${id}`, { discount: 0, discount_label: '' })).status, 200, 'removing both is fine');
+  const before = (await api(SALES, 'GET', '/quotes?limit=200')).body.quotes.length;
+  assert.strictEqual((await api(SALES, 'POST', '/quotes', { customer: { name: 'No Note' }, discount: 5 })).status, 400);
+  assert.strictEqual((await api(SALES, 'GET', '/quotes?limit=200')).body.quotes.length, before, 'refused create saves nothing');
+  // Staff page: % with a note shows on the customer copy.
+  const html = await (await owner.get(`/quotes/${id}`)).text();
+  const tok = html.match(/name="_csrf" value="([^"]+)"/);
+  const post = await owner.post(`/quotes/${id}/details`, { title: 'D', tax_rate: '0', discount_kind: 'percent', discount: '25', discount_label: 'Team discount', ...(tok ? { _csrf: tok[1] } : {}) });
+  assert.strictEqual(post.status, 302);
+  sql("UPDATE quotes SET status = 'sent' WHERE id = " + Number(id));
+  const link = (await api(SALES, 'GET', `/quotes/${id}`)).body.quote.customer_link.replace(/^https?:\/\/[^/]+/, B);
+  const pub = await (await fetch(link)).text();
+  assert.match(pub, /Discount: Team discount \(25%\)/);
+  assert.match(pub, /−\$50\.00/);
+  const nonote = await owner.post(`/quotes/${id}/details`, { title: 'D', tax_rate: '0', discount_kind: 'amount', discount: '10', discount_label: '', ...(tok ? { _csrf: tok[1] } : {}) });
+  assert.strictEqual(nonote.status, 302);
+  assert.strictEqual((await api(SALES, 'GET', `/quotes/${id}`)).body.quote.totals.discount_percent, 25, 'no note: nothing changed');
 });
 
 test('address limits, browser requests from other sites, turning a key off, rate limit', async () => {

@@ -36,7 +36,7 @@
         <div class="menu">
           <% if (can('edit_pricing')) { %><a href="/pricing">Pricing</a><% } %>
           <% if (can('manage_team')) { %><a href="/team">Team &amp; departments</a><% } %>
-          <% if (user.position === 'owner') { %><a href="/positions">Positions &amp; permissions</a><a href="/settings/security">Sign-in security</a><a href="/settings/api">API keys</a><a href="/settings/timeclock">Time clock location</a><a href="/settings/suppliers">Suppliers (SanMar, S&amp;S)</a><a href="/backups">Backups</a><% } %>
+          <% if (user.position === 'owner') { %><a href="/positions">Positions &amp; permissions</a><a href="/settings/security">Sign-in security</a><a href="/settings/api">API keys</a><a href="/settings/ai">AI assistants</a><a href="/settings/timeclock">Time clock location</a><a href="/settings/suppliers">Suppliers (SanMar, S&amp;S)</a><a href="/backups">Backups</a><% } %>
           <% if (can('manage_settings')) { %><a href="/settings">Settings</a><a href="/settings/production">Production times</a><% } %>
         </div>
       </details>

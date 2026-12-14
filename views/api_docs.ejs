@@ -27,7 +27,7 @@
   <tr><td>GET /quotes/{id}</td><td>A quote with full pricing, totals and the customer's link.</td></tr>
   <tr><td>GET /quotes?status=request</td><td>New online requests waiting for a quote. Each one in the list has <code>from_request: true</code>.</td></tr>
   <tr><td>GET /quotes/{id}/files/{fileId}</td><td>Download a customer's artwork file. Add <code>?format=base64</code> to get it as JSON text instead.</td></tr>
-  <tr><td>PATCH /quotes/{id}</td><td>Change title, notes, in_hands_date or discount.</td></tr>
+  <tr><td>PATCH /quotes/{id}</td><td>Change title, notes, in_hands_date, or the discount: <code>discount</code> (dollars) <em>or</em> <code>discount_percent</code> (0–100, of the subtotal), plus <code>discount_label</code>, the reason the customer sees. A discount must have a label. Setting one kind clears the other; send 0 to remove it. The same three fields work when creating a quote.</td></tr>
   <tr><td>POST /quotes/{id}/designs</td><td>Add a design.</td></tr>
   <tr><td>POST /quotes/{id}/garments</td><td>Add a garment (<code>designs</code> = list of design ids on the quote).</td></tr>
   <tr><td>POST /quotes/{id}/promo-products</td><td>Add a promo product.</td></tr>

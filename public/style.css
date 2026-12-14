@@ -511,3 +511,12 @@ td.pick input, th.pick input { width: 18px; height: 18px; }
 .reqitem[hidden] { display: none; }
 .reqform fieldset, form fieldset { min-width: 0; }
 .reqitem .grid3 > label { min-width: 0; } .reqitem input, .reqitem select { box-sizing: border-box; max-width: 100%; }
+.discountrow { display: grid; grid-template-columns: minmax(150px, 1fr) 2fr; gap: 16px; }
+@media (max-width: 800px) { .discountrow { grid-template-columns: 1fr; } }
+.discountline td { color: #1a7f37; font-weight: 600; }
+/* public price list */
+main.narrow.pricelist, .public main.narrow.pricelist { max-width: 1000px; }
+.pricelist .tablewrap { overflow-x: auto; margin: 8px 0 12px; }
+.pricelist table { font-size: 13px; white-space: nowrap; }
+.pricelist h2 { margin-top: 24px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; width: 100%; }

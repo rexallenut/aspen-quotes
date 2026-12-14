@@ -200,13 +200,14 @@
     const setupTotal = r2(Object.values(designResults).reduce((s, d) => s + d.setup, 0));
     const chargesTotal = r2((input.charges || []).reduce((s, c) => s + r2((Number(c.qty) || 0) * (Number(c.unitPrice) || 0)), 0));
     const subtotal = r2(itemsSubtotal + setupTotal + chargesTotal);
-    const discount = Math.min(r2(Number(input.discount) || 0), subtotal);
+    const pct = Math.min(100, Math.max(0, Number(input.discountPercent) || 0));
+    const discount = Math.min(pct ? r2(subtotal * pct / 100) : r2(Math.max(0, Number(input.discount) || 0)), subtotal);
     const taxable = r2(subtotal - discount);
     const taxRate = Number(input.taxRate) || 0;
     const tax = r2(taxable * taxRate / 100);
     return {
       items: itemResults, designs: designResults,
-      totals: { itemsSubtotal, setupTotal, chargesTotal, subtotal, discount, taxable, taxRate, tax, total: r2(taxable + tax) }
+      totals: { itemsSubtotal, setupTotal, chargesTotal, subtotal, discount, discountPercent: pct || 0, discountLabel: String(input.discountLabel || ''), taxable, taxRate, tax, total: r2(taxable + tax) }
     };
   }
 

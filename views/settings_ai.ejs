@@ -1,0 +1,74 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>AI assistants</h1></div>
+<p class="muted" style="max-width:760px">Let people's AI assistants (ChatGPT, Claude, Gemini, Copilot and others) price jobs and send you quote requests. Requests arrive as <strong>New request</strong> quotes, just like the website form. AI tools can't edit, send, approve or delete anything, and they never see other customers.</p>
+
+<form method="post" action="/settings/ai">
+<div class="twocol">
+  <section class="card">
+    <h2>Turn on</h2>
+    <label class="check"><input type="checkbox" name="enabled" value="1" <%= s.enabled ? 'checked' : '' %>> <span><strong>Let AI assistants connect</strong>: price estimates, send requests, check status</span></label>
+    <label class="check"><input type="checkbox" name="publishPrices" value="1" <%= s.publishPrices ? 'checked' : '' %>> <span><strong>Publish the retail price list</strong> at <a href="/prices" target="_blank" rel="noopener">/prices</a> (decoration prices only, never Wholesale or BYU)</span></label>
+    <label class="check"><input type="checkbox" name="garmentPrices" value="1" <%= s.garmentPrices ? 'checked' : '' %>> <span><strong>Include garment prices in estimates</strong> when the AI gives a style number (uses your SanMar / S&amp;S connection<%= (suppliers.sanmar || suppliers.ss) ? '' : ', which isn\'t set up yet' %>)</span></label>
+    <% if (!formOn) { %><p class="overdue small">Your request form is turned off, so AI requests will be refused too. Turn it on in <a href="/share-form">Quote request form</a>.</p><% } %>
+    <p class="small muted">Price estimates use your Retail price list and always say they're estimates. Limits: 3 requests per hour from one connection, and your daily cap for online requests (shared with the website form).</p>
+  </section>
+  <section class="card">
+    <h2>About your shop</h2>
+    <p class="small muted">AI assistants and search tools read this. Leave anything blank that you don't want to share.</p>
+    <label>One or two sentences about the shop <textarea name="about" rows="3" maxlength="400" placeholder="Custom screen printing and embroidery in Utah County for teams, businesses and schools."><%= s.about %></textarea></label>
+    <label>Main website <input name="website" value="<%= s.website %>" placeholder="https://aspenbrandworks.com"></label>
+    <div class="grid2">
+      <label>Service area <input name="area" value="<%= s.area %>" maxlength="160" placeholder="Utah County, ships nationwide"></label>
+      <label>Hours <input name="hours" value="<%= s.hours %>" maxlength="160" placeholder="Mo-Fr 09:00-17:00"></label>
+      <label>Typical turnaround <input name="turnaround" value="<%= s.turnaround %>" maxlength="160" placeholder="7–10 business days after approval"></label>
+      <label>Minimums <input name="minimums" value="<%= s.minimums %>" maxlength="160" placeholder="12 pieces for screen printing"></label>
+    </div>
+    <p class="small muted">Phone, email and address come from <a href="/settings">Shop settings</a>.</p>
+  </section>
+</div>
+<p><button class="btn primary">Save</button></p>
+</form>
+
+<section class="card">
+  <h2>Connect an AI assistant</h2>
+  <p>Your AI connection address (MCP server):</p>
+  <p><code class="copyme" id="mcpurl"><%= b %>/mcp</code> <button type="button" class="btn small" data-copy="mcpurl">Copy</button>
+    <%= s.enabled ? '' : ' (turned off: switch it on above first)' %></p>
+  <ul class="small">
+    <li><strong>Claude:</strong> Settings → Connectors → Add custom connector, paste the address.</li>
+    <li><strong>ChatGPT:</strong> Settings → Apps &amp; Connectors → turn on Developer mode (Advanced), then Create, paste the address, and choose "No authentication".</li>
+    <li><strong>Others</strong> (Gemini, Copilot, Cursor…): look for "MCP server" or "custom connector" and paste the same address.</li>
+  </ul>
+  <p class="small muted">Then try: "Get me a price for 48 navy Gildan 5000 shirts with a 2-color front print from <%= shop.name %>." The menus in these apps change often; if a step doesn't match, search their help for "custom MCP connector".</p>
+</section>
+
+<div class="twocol">
+  <section class="card">
+    <h2>llms.txt</h2>
+    <p class="small">A short summary for AI to read. It's live at <a href="/llms.txt" target="_blank" rel="noopener"><%= b %>/llms.txt</a>. If your main website lets you upload files, also put a copy at <code><%= s.website ? s.website.replace(/\/+$/, '') : 'https://aspenbrandworks.com' %>/llms.txt</code>.</p>
+    <textarea readonly rows="14" id="llms" class="mono small"><%= llms %></textarea>
+    <button type="button" class="btn small" data-copy="llms">Copy</button>
+  </section>
+  <section class="card">
+    <h2>Business schema for your website</h2>
+    <p class="small">Paste this into your main website's header (most site builders have a "custom code" or "header code" box). It tells Google and AI search what you sell and how to reach you. It's already on your request form<%= s.publishPrices ? ' and price list' : '' %>.</p>
+    <textarea readonly rows="14" id="schema" class="mono small">&lt;script type="application/ld+json"&gt;
+<%= schema %>
+&lt;/script&gt;</textarea>
+    <button type="button" class="btn small" data-copy="schema">Copy</button>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Recent requests from AI assistants</h2>
+  <% if (!recent.length) { %><p class="muted">None yet.</p><% } else { %>
+  <table class="list"><% recent.forEach(r => { %><tr><td>#<%= r.number %></td><td><%= r.title %></td><td class="small muted"><%= fmtDate(r.created_at) %></td></tr><% }) %></table>
+  <% } %>
+</section>
+<script>
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
+  const el = document.getElementById(b.dataset.copy);
+  navigator.clipboard.writeText(el.value !== undefined ? el.value : el.textContent).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); });
+}));
+</script>
+<%- include('partials/footer') %>

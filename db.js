@@ -205,6 +205,10 @@ addColumn('quotes', 'invoiced_at', 'TEXT');
 addColumn('quotes', 'invoice_due', 'TEXT');                            // YYYY-MM-DD
 addColumn('quotes', 'inv_subtotal', 'REAL');                           // frozen at invoicing, for reports
 addColumn('quotes', 'inv_discount', 'REAL');
+addColumn('quotes', 'discount_percent', 'REAL');                       // when set, discount = this % of the subtotal
+addColumn('quotes', 'status_code', 'TEXT');                            // private code a customer (or their AI) uses to check a request's status
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS quotes_status_code ON quotes(status_code) WHERE status_code IS NOT NULL');
+addColumn('quotes', 'discount_label', 'TEXT');                         // reason shown to the customer
 addColumn('quotes', 'inv_tax', 'REAL');
 addColumn('quotes', 'inv_tax_rate', 'REAL');
 addColumn('quotes', 'inv_total', 'REAL');

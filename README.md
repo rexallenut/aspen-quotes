@@ -205,6 +205,22 @@ Owners and Managers (permission "Archive and restore customers, quotes, jobs and
 - Staff see all of it in the request panel on the quote.
 - The API returns a `request` object on each quote with everything the customer entered (items with color and style, one `quantity`), plus a download link for each artwork file (`GET /api/v1/quotes/{id}/files/{fileId}`, or `?format=base64` for AI tools). List new requests with `GET /api/v1/quotes?status=request`.
 
+## Version 14.3: Discounts with a note
+- On a quote, the Discount can be a dollar amount or a percent of the subtotal, and needs a note saying why (for example "Returning customer").
+- The customer's quote shows it as its own green line, like "Discount: Returning customer (10%)  −$40.00".
+- The API reads and sets it with `discount` or `discount_percent`, plus `discount_label`.
+
+## Version 14.4: AI assistants can price and request quotes
+Owner → Admin → **AI assistants**. Everything is off until you turn it on.
+- **AI connection (MCP server)** at `/mcp`. Works with ChatGPT, Claude, Gemini, Copilot and anything else that supports MCP. Four tools:
+  - `get_price_estimate`: Retail prices for a quantity and decorations (and the garment, when a style number is given and SanMar/S&S is connected). Always labeled an estimate.
+  - `submit_quote_request`: creates a **New request** quote, exactly like the website form. The AI must confirm details with the person first.
+  - `check_quote_status`: with the request number and private status code. It never returns the quote link; that only goes to the customer's own email or phone.
+  - `get_shop_info`: contact details, services, turnaround.
+- AI tools can't edit, send, approve or delete anything, and never see other customers. No sign-in or cookie is used.
+- Limits: 60 calls a minute and 3 new requests an hour per connection; the website form's daily cap covers both; status-code guessing is cut off after 10 misses an hour.
+- **Public pages:** `/llms.txt` (summary for AI), `/prices` and `/prices.md` (Retail price list, if you publish it), `/robots.txt`. Business schema markup is on the request form and price list, and the settings page has a copy to paste into your main website.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

@@ -10,6 +10,7 @@
 <meta property="og:type" content="website">
 <% if (locals.logoUrl) { %><meta property="og:image" content="<%= base %>/logo"><% } %>
 <link rel="stylesheet" href="/static/style.css">
+<% if (!embed && locals.schema) { %><script type="application/ld+json"><%- schema %></script><% } %>
 </head>
 <body class="<%= embed ? 'embed' : 'public' %>">
 <main class="reqwrap <%= embed ? 'is-embed' : '' %>">

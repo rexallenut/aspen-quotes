@@ -119,6 +119,8 @@
     </div>
   </div>
   <% } %>
+  <% if (r.artwork_url) { %><p class="small"><strong>Artwork link from the customer:</strong> <code style="word-break:break-all"><%= r.artwork_url %></code><br><span class="muted">Not a clickable link on purpose: copy it into your browser only if it looks like a normal file-sharing site (Google Drive, Dropbox…).</span></p><% } %>
+  <% if (r.page === 'AI assistant') { %><p class="muted small">Sent through an AI assistant. Double-check details with the customer before quoting.</p><% } %>
   <% if (r.source) { %><p class="muted small">Heard about us: <%= r.source %></p><% } %>
 </section>
 <% } %>
@@ -138,7 +140,7 @@
           <button class="btn">Log follow-up</button>
         </form>
       <% } else if (q.status === 'request') { %>
-        <p><strong>New request from the website.</strong> Check the customer's type (Retail, Wholesale, BYU) on their customer page, add designs and garments below, then click <strong>Mark as sent</strong> and send them the link.</p>
+        <p><strong>New request<%= requestInfo && requestInfo.page === 'AI assistant' ? ' from an AI assistant' : ' from the website' %>.</strong> Check the customer's type (Retail, Wholesale, BYU) on their customer page, add designs and garments below, then click <strong>Mark as sent</strong> and send them the link.</p>
       <% } else if (q.status === 'draft') { %>
         <p class="muted">Build the quote, then click <strong>Mark as sent</strong> and send the customer the link.</p>
       <% } else if (q.status === 'approved') { %>
@@ -452,7 +454,17 @@
       <div class="grid2">
         <label>Sales tax rate (%) <input type="number" step="0.001" min="0" name="tax_rate" value="<%= q.tax_rate %>" <%= locked || customer.tax_exempt ? 'disabled' : '' %>>
           <% if (customer.tax_exempt) { %><small class="muted">Customer is tax exempt.</small><% } %></label>
-        <label>Discount ($) <input type="number" step="0.01" min="0" name="discount" value="<%= q.discount %>" <%= locked ? 'disabled' : '' %>></label>
+      </div>
+      <div class="discountrow">
+        <label>Discount
+          <span class="row" style="gap:6px;flex-wrap:nowrap">
+            <select name="discount_kind" style="width:64px;flex:none" <%= locked ? 'disabled' : '' %>>
+              <option value="amount" <%= q.discount_percent ? '' : 'selected' %>>$</option>
+              <option value="percent" <%= q.discount_percent ? 'selected' : '' %>>%</option>
+            </select>
+            <input type="number" step="0.01" min="0" name="discount" value="<%= q.discount_percent || q.discount || '' %>" placeholder="0" <%= locked ? 'disabled' : '' %>>
+          </span></label>
+        <label>Discount note (required, the customer sees it) <input name="discount_label" maxlength="80" value="<%= q.discount_label || '' %>" placeholder="e.g. Returning customer, Team discount" <%= locked ? 'disabled' : '' %>></label>
       </div>
       <label>In-hands date <input type="date" name="due_date" value="<%= q.due_date || '' %>" <%= locked ? 'disabled' : '' %>></label>
       <label>Notes to the customer <textarea name="notes" rows="3" <%= locked ? 'disabled' : '' %>><%= q.notes || '' %></textarea></label>
@@ -466,7 +478,7 @@
       <tr><td>Items &amp; decoration</td><td class="num"><%= money(totals.itemsSubtotal) %></td></tr>
       <tr><td>Setup fees</td><td class="num"><%= money(totals.setupTotal) %></td></tr>
       <% if (totals.chargesTotal) { %><tr><td>Other charges</td><td class="num"><%= money(totals.chargesTotal) %></td></tr><% } %>
-      <% if (totals.discount) { %><tr><td>Discount</td><td class="num">−<%= money(totals.discount) %></td></tr><% } %>
+      <% if (totals.discount) { %><tr class="discountline"><td><%= 'Discount' + (totals.discountLabel ? ': ' + totals.discountLabel : '') + (totals.discountPercent ? ' (' + totals.discountPercent + '%)' : '') %></td><td class="num">−<%= money(totals.discount) %></td></tr><% } %>
       <tr><td>Sales tax (<%= totals.taxRate %>%)</td><td class="num"><%= money(totals.tax) %></td></tr>
       <tr class="grand"><td>Total</td><td class="num"><%= money(totals.total) %></td></tr>
     </table>
@@ -570,7 +582,7 @@
 <script src="/static/js/lookup.js"></script>
 <script>
 const CONFIG = <%- safeJson(config) %>;
-const DATA = <%- safeJson({ items: items.map(i => ({ id: i.id, kind: i.kind, qty: i.qty, unitPrice: i.unit_price, setupFee: i.setup_fee, blankCost: i.blank_cost, sizes: i.sizes, designIds: i.designIds })), designs, charges, discount: q.discount, taxRate: customer.tax_exempt ? 0 : q.tax_rate }) %>;
+const DATA = <%- safeJson({ items: items.map(i => ({ id: i.id, kind: i.kind, qty: i.qty, unitPrice: i.unit_price, setupFee: i.setup_fee, blankCost: i.blank_cost, sizes: i.sizes, designIds: i.designIds })), designs, charges, discount: q.discount, discountPercent: q.discount_percent, taxRate: customer.tax_exempt ? 0 : q.tax_rate }) %>;
 const EDIT_ITEM = <%- editItem ? editItem.id : 'null' %>;
 const fmt = n => '$' + Number(n).toFixed(2);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -627,6 +639,12 @@ if (pForm) {
 }
 
 // ---- garment form: live price preview using the whole quote ----
+(() => {
+  const v = document.querySelector('input[name=discount]'), n = document.querySelector('input[name=discount_label]');
+  if (!v || !n) return;
+  const sync = () => { n.required = Number(v.value) > 0; };
+  v.addEventListener('input', sync); sync();
+})();
 const form = document.getElementById('itemForm');
 if (form) {
   const update = () => {

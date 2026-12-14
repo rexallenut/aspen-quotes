@@ -104,6 +104,10 @@ app.use((req, res, next) => {
   next();
 });
 // The hosting service checks this address to know the app is running.
+// Public AI connection (lib/ai.js). Registered here, before sessions and the same-site check, so it never
+// reads or sets a sign-in cookie; the handler is filled in once the modules load.
+const lateHandlers = {};
+app.all('/mcp', (req, res, next) => (lateHandlers.mcp ? lateHandlers.mcp(req, res, next) : next()));
 app.get('/healthz', (req, res) => { try { db.prepare('SELECT 1').get(); res.type('text').send('ok'); } catch { res.status(500).type('text').send('database error'); } });
 app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 // Install on phones ("Add to Home Screen"): the app description and a small background helper.
@@ -535,7 +539,8 @@ function loadQuote(id) {
   const events = db.prepare('SELECT * FROM events WHERE quote_id = ? ORDER BY id DESC').all(id);
   const config = quoteConfig(q);
   const priced = Pricing.priceQuote(config, {
-    items, designs, charges, discount: q.discount, taxRate: customer && customer.tax_exempt ? 0 : q.tax_rate
+    items, designs, charges, discount: q.discount, discountPercent: q.discount_percent, discountLabel: q.discount_label,
+    taxRate: customer && customer.tax_exempt ? 0 : q.tax_rate
   });
   const current = pricingConfig(q.price_type);
   const pricingOutdated = JSON.stringify(current) !== JSON.stringify(config);
@@ -643,15 +648,20 @@ app.post('/quotes/:id/details', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   const id = q.id;
   const rate = Number(req.body.tax_rate), disc = Number(req.body.discount);
+  const pctMode = req.body.discount_kind === 'percent';
   const newType = validType(req.body.price_type || q.price_type);
   if (newType !== q.price_type) {
     db.prepare('UPDATE quotes SET price_type = ?, pricing = ? WHERE id = ?').run(newType, JSON.stringify(pricingConfig(newType)), id);
     logEvent(id, req.user.name, 'Changed price list', `${typeName(q.price_type)} to ${typeName(newType)} (repriced)`, clientIp(req));
   }
-  db.prepare('UPDATE quotes SET title=?, tax_rate=?, discount=?, notes=?, due_date=? WHERE id=?').run(
+  const discVal = Number.isFinite(disc) && disc >= 0 ? Pricing.r2(pctMode ? Math.min(disc, 100) : Math.min(disc, 1e7)) : 0;
+  const discNote = String(req.body.discount_label || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80);
+  if (discVal && !discNote) { flash(req, 'error', 'Add a note saying why the discount is given (the customer sees it). Nothing was saved.'); return res.redirect(`/quotes/${id}`); }
+  db.prepare('UPDATE quotes SET title=?, tax_rate=?, discount=?, discount_percent=?, discount_label=?, notes=?, due_date=? WHERE id=?').run(
     String(req.body.title || '').trim() || null,
     Number.isFinite(rate) && rate >= 0 ? rate : 0,
-    Number.isFinite(disc) && disc >= 0 ? Pricing.r2(disc) : 0,
+    pctMode ? 0 : discVal, pctMode && discVal ? discVal : null,
+    discVal ? discNote : null,
     String(req.body.notes || '').trim() || null,
     String(req.body.due_date || '').trim() || null,
     id);
@@ -1010,7 +1020,7 @@ const ctx = {
   db, logEvent, getSetting, requireLogin, requireOwner, flash, money, fmtDate, fmtDay, localDate, addDays,
   loadQuote, clientIp, shopInfo, typeName, notify, ownerIds, watchersOf, followUpDays, FOLLOWUP_SQL,
   JOB_STATUSES, STAGE_LABELS, UPLOAD_DIR, requirePerm, twoFactor, sessionStore, bcrypt, secretKey: () => process.env.SESSION_SECRET || getSessionSecret(), multer, crypto, path, fs, Pricing, setSetting, pricingConfig, validType, Perm, fixFileName, DATA_DIR,
-  designFromBody, itemFromBody, productFromBody, customerFromBody, quoteConfig, isLocked, designIdsFor, saveTotal, parse
+  designFromBody, itemFromBody, productFromBody, customerFromBody, quoteConfig, isLocked, designIdsFor, saveTotal, parse, lateHandlers
 };
 require('./lib/requests')(app, ctx);
 require('./lib/email')(app, ctx);
@@ -1023,6 +1033,7 @@ require('./lib/statements')(app, ctx);
 require('./lib/archive')(app, ctx);
 require('./lib/suppliers')(app, ctx);
 require('./lib/api')(app, ctx);
+require('./lib/ai')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);
