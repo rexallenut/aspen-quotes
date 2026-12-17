@@ -546,3 +546,10 @@ th.sortable:hover { color: #1d4ed8; }
 th.sortable::after { content: ' ↕'; opacity: .3; font-size: 11px; }
 th.sorted-asc::after { content: ' ▲'; opacity: .9; }
 th.sorted-desc::after { content: ' ▼'; opacity: .9; }
+/* mockup boxes: never wider than their card */
+.pubmock > *, .pubmock-body { min-width: 0; }
+.pubmock-body { align-items: stretch; }
+.pubmock-body .mktitle, .mock .mktitle { overflow-wrap: anywhere; }
+.pubmock-body input, .pubmock-body textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+.pubmock-body .row, .pubmock-body .btnrow { flex-wrap: wrap; }
+.pubmock-body form > .row:last-child, .pubmock-body form button { align-self: flex-start; }

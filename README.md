@@ -237,6 +237,10 @@ Owner → Admin → **AI assistants**. Everything is off until you turn it on.
 - You can still type a different screen count on any design, e.g. no underbase on white shirts. Existing designs keep their counts.
 - Used everywhere screens are filled in automatically: the quote page, the API, and AI price estimates. Screen fees and the production time estimate (10 min per screen) follow the screen count.
 
+## Version 14.7.1: Mockup layout fix
+- On the customer's quote, the mockup name and comment boxes always stay inside their box, on any screen size.
+- Mockups whose file name is just a long code or a camera name (e.g. "656efcfa…", "IMG_4821") are shown as "Mockup 1", "Mockup 2"…, for staff, customers and notifications. Readable names are kept.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

@@ -100,15 +100,15 @@
   <% if (mockups.length) { %>
   <h2>Mockups</h2>
   <p class="muted small">Please review each mockup. Check spelling, colors, sizes, and placement carefully. We print exactly what you approve.</p>
-  <% mockups.forEach(mk => { %>
+  <% mockups.forEach((mk, mi) => { const mkTitle = mockupTitle(mk.label, mi); %>
     <div class="pubmock" id="mockup-<%= mk.id %>">
       <% if (mk.mime === 'application/pdf') { %>
-        <a class="pdf" href="/q/<%= token %>/mockups/<%= mk.id %>" target="_blank">Open PDF · <%= mk.label %></a>
+        <a class="pdf" href="/q/<%= token %>/mockups/<%= mk.id %>" target="_blank">Open PDF · <%= mkTitle %></a>
       <% } else { %>
-        <a href="/q/<%= token %>/mockups/<%= mk.id %>" target="_blank"><img src="/q/<%= token %>/mockups/<%= mk.id %>" alt="<%= mk.label %>"></a>
+        <a href="/q/<%= token %>/mockups/<%= mk.id %>" target="_blank"><img src="/q/<%= token %>/mockups/<%= mk.id %>" alt="<%= mkTitle %>"></a>
       <% } %>
       <div class="pubmock-body">
-        <strong><%= mk.label %></strong>
+        <strong class="mktitle"><%= mkTitle %></strong>
         <% if (mk.status === 'approved') { %>
           <div class="status m-approved">Approved by <%= mk.response_name %> · <%= fmtDate(mk.responded_at) %></div>
         <% } else { %>

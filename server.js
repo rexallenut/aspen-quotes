@@ -678,6 +678,13 @@ app.post('/quotes/:id/details', requireLogin, (req, res) => {
   res.redirect(`/quotes/${id}`);
 });
 
+// A mockup's title, unless the file name is just a long code (e.g. "656efcfacc34755e…" from a download).
+const mockupTitle = (label, i) => {
+  const t = String(label || '').trim();
+  const codeLike = !t || /^[0-9a-f_-]{16,}$/i.test(t) || (!/\s/.test(t) && t.length > 30) || /^(img|image|dsc|pxl)[_ -]?\d/i.test(t);
+  return codeLike ? `Mockup ${i + 1}` : t;
+};
+app.locals.mockupTitle = mockupTitle;
 // ----- designs -----
 // Screen printing: extra screens added to the color count for an underbase (e.g. 2 colors = 3 screens).
 // Set on the Pricing page; any design's screen count can still be changed by hand.
@@ -1039,14 +1046,15 @@ app.post('/q/:token/mockups/:mid/respond', (req, res) => {
   // Once a mockup is approved, or the job is invoiced, the answer is locked; ask the shop to reopen it.
   if (m.status === 'approved' || q.stage === 'invoice') return res.redirect(`/q/${req.params.token}?done=mockup_locked#mockup-${m.id}`);
   if (!name || (decision === 'changes' && !comment)) return res.redirect(`/q/${req.params.token}?done=need_mockup_${m.id}#mockup-${m.id}`);
+  const mkName = mockupTitle(m.label, db.prepare('SELECT COUNT(*) AS n FROM mockups WHERE quote_id = ? AND id < ?').get(m.quote_id, m.id).n);
   db.prepare('UPDATE mockups SET status = ?, response_name = ?, response_comment = ?, responded_at = datetime(\'now\'), response_ip = ? WHERE id = ?')
     .run(decision, name, comment || null, clientIp(req), m.id);
   logEvent(q.id, `Customer: ${name}`, decision === 'approved' ? 'Approved mockup' : 'Requested mockup changes',
     `${m.label || m.original_name}${comment ? ': ' + comment : ''}`, clientIp(req));
   db.prepare('UPDATE quotes SET updated_at = datetime(\'now\') WHERE id = ?').run(q.id);
   notify(watchersOf(q), decision === 'approved'
-    ? `${name} approved mockup "${m.label}" on #${q.number}`
-    : `${name} wants changes to mockup "${m.label}" on #${q.number}: "${comment.slice(0, 120)}"`, `/quotes/${q.id}#mockups`);
+    ? `${name} approved mockup "${mkName}" on #${q.number}`
+    : `${name} wants changes to mockup "${mkName}" on #${q.number}: "${comment.slice(0, 120)}"`, `/quotes/${q.id}#mockups`);
   res.redirect(`/q/${req.params.token}?done=mockup#mockup-${m.id}`);
 });
 

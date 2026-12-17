@@ -142,9 +142,9 @@
   <div class="twocol">
     <div>
       <% if (q.status === 'sent' || q.status === 'changes_requested') {
-           const lastTouch = q.last_followup_at || q.sent_at;
-           const age = Math.floor((Date.now() - new Date(lastTouch.replace(' ', 'T') + 'Z').getTime()) / 86400000); %>
-        <p><strong>Waiting on the customer.</strong> Sent <%= fmtDate(q.sent_at) %><% if (q.last_followup_at) { %>; last follow-up <%= fmtDate(q.last_followup_at) %><% } %>.
+           const lastTouch = q.last_followup_at || q.sent_at || q.updated_at || q.created_at;
+           const age = lastTouch ? Math.floor((Date.now() - new Date(String(lastTouch).replace(' ', 'T') + 'Z').getTime()) / 86400000) : 0; %>
+        <p><strong>Waiting on the customer.</strong><% if (q.sent_at) { %> Sent <%= fmtDate(q.sent_at) %><% } %><% if (q.last_followup_at) { %>; last follow-up <%= fmtDate(q.last_followup_at) %><% } %>.
           <% if (age >= followDays) { %><span class="tag warnbg"><%= age %> days, follow up</span><% } %></p>
         <form method="post" action="/quotes/<%= q.id %>/followup" class="row">
           <input name="note" placeholder="Follow-up note, e.g. Left voicemail" style="flex:1">
@@ -558,15 +558,15 @@
     <button class="btn primary">Upload</button>
   </form>
   <div class="mockgrid">
-    <% mockups.forEach(m => { %>
+    <% mockups.forEach((m, mi) => { const mkTitle = mockupTitle(m.label, mi); %>
       <div class="mock">
         <% if (m.mime === 'application/pdf') { %>
           <a class="pdf" href="/files/mockups/<%= m.id %>" target="_blank">PDF · <%= m.original_name %></a>
         <% } else { %>
-          <a href="/files/mockups/<%= m.id %>" target="_blank"><img src="/files/mockups/<%= m.id %>" alt="<%= m.label %>"></a>
+          <a href="/files/mockups/<%= m.id %>" target="_blank"><img src="/files/mockups/<%= m.id %>" alt="<%= mkTitle %>"></a>
         <% } %>
         <div class="mock-meta">
-          <strong><%= m.label %></strong>
+          <strong class="mktitle"><%= mkTitle %></strong>
           <span class="status m-<%= m.status %>"><%= m.status === 'approved' ? 'Approved' : m.status === 'changes' ? 'Changes requested' : 'Waiting on customer' %></span>
           <% if (m.responded_at) { %><div class="small muted"><%= m.response_name %>, <%= fmtDate(m.responded_at) %></div><% } %>
           <% if (m.response_comment) { %><div class="comment">“<%= m.response_comment %>”</div><% } %>
