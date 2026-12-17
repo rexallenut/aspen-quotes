@@ -10,6 +10,7 @@
   const money = n => '$' + Number(n || 0).toFixed(2);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   let results = [], active = -1, timer = null, seq = 0, linkedStyle = '', linkedColor = '';
+  let chosenStyle = null;   // an S&S style picked from the suggestions: { id, label }
 
   function showNote(cat, msg) {
     note.hidden = !cat && !msg; note.textContent = '';
@@ -56,12 +57,35 @@
     f('description').value = title.replace(/<[^>]*>/g, '').trim();
     f('blank_cost').value = c.baseCost.toFixed(2);
     linkedStyle = c.style; linkedColor = c.color;
-    close(); input.value = '';
+    close(); input.value = ''; chosenStyle = null;
     showNote(cat); loadStock(cat);
     f('blank_cost').dispatchEvent(new Event('input', { bubbles: true }));
     const first = form.querySelector('[name^="size_"]'); if (first) first.focus();
   }
 
+  // A partial style number shows matching styles first; picking one shows its colors.
+  function chooseStyle(st) {
+    chosenStyle = { id: st.ssStyleId, label: `${st.brand} ${st.style}` };
+    input.value = chosenStyle.label + ' ' + (st.colorWords ? st.colorWords : '');
+    input.focus();
+    run(st.colorWords || '', st.ssStyleId);
+  }
+  function renderStyles(styles) {
+    box.textContent = ''; results = styles.map(s => ({ ...s, isStyle: true })); active = -1;
+    box.append(el('div', 'lookup-msg', 'Matching styles. Pick one to see its colors:'));
+    results.forEach((st, i) => {
+      const b = el('button', 'lookup-item lookup-style'); b.type = 'button'; b.setAttribute('role', 'option');
+      b.append(el('span', 'swatch-blank'));
+      const t = el('span', 'lookup-text');
+      t.append(el('strong', null, `${st.brand} ${st.style}`), el('span', 'muted', st.title || ''));
+      b.append(t, el('span', 'lookup-price muted', 'colors →'), el('span', 'tag', 'S&S'));
+      b.onmousedown = ev => ev.preventDefault();
+      b.onclick = () => chooseStyle(st);
+      box.append(b);
+      if (i === 0) b.classList.add('first');
+    });
+    box.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
   function close() { box.hidden = true; box.textContent = ''; active = -1; input && input.setAttribute('aria-expanded', 'false'); }
   function render(list, msg) {
     box.textContent = ''; results = list; active = -1;
@@ -80,13 +104,14 @@
     box.hidden = !list.length && !msg;
     input.setAttribute('aria-expanded', String(!box.hidden));
   }
-  async function run(q) {
+  async function run(q, ssStyleId) {
     const my = ++seq;
     render([], 'Searching…');
     try {
-      const r = await fetch('/suppliers/search?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } });
+      const r = await fetch('/suppliers/search?q=' + encodeURIComponent(q) + (ssStyleId ? '&ss_style=' + encodeURIComponent(ssStyleId) : ''), { headers: { Accept: 'application/json' } });
       const j = await r.json();
       if (my !== seq) return;
+      if (j.styles && j.styles.length) return renderStyles(j.styles);
       render(j.results && j.results.length ? j.results : (j.allColors || []), j.message || (j.results && j.results.length ? null : 'Nothing found.'));
     } catch { if (my === seq) render([], 'Couldn\'t search right now.'); }
   }
@@ -94,6 +119,13 @@
     input.addEventListener('input', () => {
       clearTimeout(timer);
       const q = input.value.trim();
+      // Still typing after a picked style ("Gildan 5000B nav"): keep that style and filter its colors.
+      if (chosenStyle && (q + ' ').toLowerCase().startsWith(chosenStyle.label.toLowerCase() + ' ')) {
+        const rest = q.slice(chosenStyle.label.length).trim();
+        timer = setTimeout(() => run(rest, chosenStyle.id), 250);
+        return;
+      }
+      chosenStyle = null;
       if (q.length < 2) { close(); return; }
       timer = setTimeout(() => run(q), 350);
     });
@@ -105,7 +137,7 @@
         items.forEach((x, i) => x.classList.toggle('on', i === active)); items[active].scrollIntoView({ block: 'nearest' });
       } else if (e.key === 'Enter') {
         e.preventDefault();                       // never submit the garment form from the search box
-        if (results.length) pick(results[active >= 0 ? active : 0]);
+        if (results.length) { const r = results[active >= 0 ? active : 0]; r.isStyle ? chooseStyle(r) : pick(r); }
       } else if (e.key === 'Escape') close();
     });
     input.addEventListener('blur', () => setTimeout(close, 150));

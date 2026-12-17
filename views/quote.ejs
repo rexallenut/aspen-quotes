@@ -351,7 +351,7 @@
       <% if ((locals.suppliersReady || {}).sanmar || (locals.suppliersReady || {}).ss) { %>
       <div class="lookup">
         <label>Find a style <span class="muted small">(<%= [suppliersReady.sanmar && 'SanMar', suppliersReady.ss && 'S&S'].filter(Boolean).join(' first, then ') %>)</span>
-          <input id="styleLookup" autocomplete="off" spellcheck="false" placeholder="Type a style and color, e.g. NL6210 blue" role="combobox" aria-expanded="false" aria-controls="lookupResults"></label>
+          <input id="styleLookup" autocomplete="off" spellcheck="false" placeholder="Style and color, e.g. NL6210 blue (part of a style number works too)" role="combobox" aria-expanded="false" aria-controls="lookupResults"></label>
         <div id="lookupResults" class="lookup-results" role="listbox" hidden></div>
       </div>
       <% } %>

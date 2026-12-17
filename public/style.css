@@ -553,3 +553,4 @@ th.sorted-desc::after { content: ' ▼'; opacity: .9; }
 .pubmock-body input, .pubmock-body textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
 .pubmock-body .row, .pubmock-body .btnrow { flex-wrap: wrap; }
 .pubmock-body form > .row:last-child, .pubmock-body form button { align-self: flex-start; }
+.lookup-style .lookup-price { font-size: 12px; }

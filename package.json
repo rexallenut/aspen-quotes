@@ -1,6 +1,6 @@
 {
   "name": "shop-quote-app",
-  "version": "14.7.1",
+  "version": "14.8.0",
   "private": true,
   "description": "Prototype quoting, mockup approval and invoicing app for a print shop",
   "main": "server.js",

@@ -241,6 +241,12 @@ Owner → Admin → **AI assistants**. Everything is off until you turn it on.
 - On the customer's quote, the mockup name and comment boxes always stay inside their box, on any screen size.
 - Mockups whose file name is just a long code or a camera name (e.g. "656efcfa…", "IMG_4821") are shown as "Mockup 1", "Mockup 2"…, for staff, customers and notifications. Readable names are kept.
 
+## Version 14.8: Partial style numbers (S&S)
+- In the garment style lookup, type part of a style number and matching S&S styles pop up: "50" → Gildan 5000, 5000B, 5000L; "nl62" → Next Level 6210, 6240; "gildan 50 navy" keeps "navy" for the color.
+- Pick a style (click or Enter) to see its colors and your prices; keep typing to narrow the color.
+- A complete style number still goes straight to its colors. SanMar stays first when it's connected.
+- The app downloads S&S's style list (numbers and names only) once a day, so suggestions are instant and don't use up S&S lookups.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.
