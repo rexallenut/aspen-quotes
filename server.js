@@ -431,7 +431,14 @@ app.post('/settings', requireLogin, requirePerm('manage_settings'), (req, res) =
 });
 app.get('/pricing', requireLogin, requirePerm('edit_pricing'), (req, res) => {
   const type = validType(req.query.type);
-  res.render('pricing', { title: 'Pricing', type, config: pricingConfig(type), error: null });
+  res.render('pricing', { title: 'Pricing', type, config: pricingConfig(type), error: null, screenExtra: screenExtra() });
+});
+app.post('/pricing-screens', requireLogin, requirePerm('edit_pricing'), (req, res) => {
+  const n = Number(req.body.screen_extra);
+  if (!Number.isInteger(n) || n < 0 || n > 5) { flash(req, 'error', 'Extra screens must be a whole number from 0 to 5.'); return res.redirect('/pricing#screens'); }
+  setSetting('screenExtra', n);
+  flash(req, 'ok', `Saved. New screen-print designs start with ${n ? `the number of colors + ${n}` : 'one screen per color'}. Existing designs keep their screen counts.`);
+  res.redirect(`/pricing?type=${validType(req.body.type)}#screens`);
 });
 app.post('/pricing/:type', requireLogin, requirePerm('edit_pricing'), (req, res) => {
   const type = validType(req.params.type);
@@ -440,7 +447,7 @@ app.post('/pricing/:type', requireLogin, requirePerm('edit_pricing'), (req, res)
     parsed = Pricing.validateConfig(JSON.parse(req.body.config || '{}'));
   } catch (e) {
     let raw; try { raw = JSON.parse(req.body.config); } catch { raw = pricingConfig(type); }
-    return res.status(400).render('pricing', { title: 'Pricing', type, config: raw, error: e.message });
+    return res.status(400).render('pricing', { title: 'Pricing', type, config: raw, error: e.message, screenExtra: screenExtra() });
   }
   setSetting(`pricing_${type}`, parsed);
   flash(req, 'ok', `${typeName(type)} pricing saved. Existing quotes keep their old prices until you click "Reprice" on them.`);
@@ -639,7 +646,7 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
   const stageName = STAGE_LABELS[data.q.stage] || 'Quote';
   const requestInfo = data.q.request_info ? JSON.parse(data.q.request_info) : null;
   const views = db.prepare('SELECT viewed_at, stage, device FROM quote_views WHERE quote_id = ? ORDER BY id DESC LIMIT 10').all(data.q.id);
-  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, views, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, views, screenExtra: screenExtra(), editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
     requestInfo, requestFiles: requestInfo ? ctx.requestFilesFor(data.q.id) : [],
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
     locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
@@ -672,11 +679,15 @@ app.post('/quotes/:id/details', requireLogin, (req, res) => {
 });
 
 // ----- designs -----
+// Screen printing: extra screens added to the color count for an underbase (e.g. 2 colors = 3 screens).
+// Set on the Pricing page; any design's screen count can still be changed by hand.
+const screenExtra = () => { const n = Number(getSetting('screenExtra', 1)); return Number.isInteger(n) && n >= 0 && n <= 5 ? n : 1; };
+const defaultScreens = (m, levelIndex) => levelIndex + 1 + (/color/i.test(m.levelLabel || '') ? screenExtra() : 0);
 function designFromBody(body, config) {
   const m = config.methods.find(x => x.id === body.method_id) || config.methods[0];
   const levelIndex = Math.min(Math.max(0, Number(body.level_index) || 0), m.levels.length - 1);
   let screens = Math.max(0, Math.floor(Number(body.screens) || 0));
-  if (m.setup.mode === 'perScreen' && body.screens === undefined) screens = levelIndex + 1;
+  if (m.setup.mode === 'perScreen' && (body.screens === undefined || body.screens === '')) screens = defaultScreens(m, levelIndex);
   const adderIds = (m.adders || []).filter(a => body[`adder_${a.id}`]).map(a => a.id);
   const location = String(body.location || '').trim();
   return {
@@ -1044,7 +1055,7 @@ const ctx = {
   db, logEvent, getSetting, requireLogin, requireOwner, flash, money, fmtDate, fmtDay, localDate, addDays,
   loadQuote, clientIp, shopInfo, typeName, notify, ownerIds, watchersOf, followUpDays, FOLLOWUP_SQL,
   JOB_STATUSES, STATUS_LABELS, STAGE_LABELS, UPLOAD_DIR, requirePerm, twoFactor, sessionStore, bcrypt, secretKey: () => process.env.SESSION_SECRET || getSessionSecret(), multer, crypto, path, fs, Pricing, setSetting, pricingConfig, validType, Perm, fixFileName, DATA_DIR,
-  designFromBody, itemFromBody, productFromBody, customerFromBody, quoteConfig, isLocked, designIdsFor, saveTotal, parse, lateHandlers
+  designFromBody, itemFromBody, productFromBody, customerFromBody, quoteConfig, isLocked, designIdsFor, saveTotal, parse, lateHandlers, defaultScreens, screenExtra
 };
 require('./lib/requests')(app, ctx);
 require('./lib/email')(app, ctx);

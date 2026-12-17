@@ -259,6 +259,27 @@ test('discounts: dollars or percent, always with a note', async () => {
   assert.strictEqual((await api(SALES, 'GET', `/quotes/${id}`)).body.quote.totals.discount_percent, 25, 'no note: nothing changed');
 });
 
+test('screen print: colors + 1 underbase screen by default, changeable', async () => {
+  const mk = async designs => (await api(SALES, 'POST', '/quotes', { customer: { name: 'Screen Sam' }, designs })).body.quote;
+  let q = await mk([{ name: 'Front', method: 'screen', level: 1 }, { name: 'Back', method: 'screen', level: 3 }, { name: 'White tee', method: 'screen', level: 1, screens: 2 }]);
+  assert.deepStrictEqual(q.designs.map(d => d.screens), [3, 5, 2], '2 colors = 3 screens, 4 colors = 5, typed-in number kept');
+  const emb = await mk([{ name: 'Hat', method: 'embroidery', level: 2 }]);
+  assert.strictEqual(emb.designs[0].screens, undefined, 'embroidery has no screens');
+  // Owner changes the shop default to 0 on the Pricing page.
+  const html = await (await owner.get('/pricing')).text();
+  assert.match(html, /name="screen_extra"[^>]*value="1"/);
+  assert.strictEqual((await owner.post('/pricing-screens', { screen_extra: '9' })).status, 302);
+  assert.strictEqual(sql("SELECT value FROM settings WHERE key = 'screenExtra'").length, 0, 'out-of-range refused');
+  await owner.post('/pricing-screens', { screen_extra: '0', type: 'retail' });
+  q = await mk([{ name: 'Front', method: 'screen', level: 1 }]);
+  assert.strictEqual(q.designs[0].screens, 2);
+  await owner.post('/pricing-screens', { screen_extra: '1', type: 'retail' });
+  // Someone without pricing rights can't change it.
+  const prodKeyless = browser();
+  assert.notStrictEqual((await prodKeyless.post('/pricing-screens', { screen_extra: '3' })).status, 200);
+  assert.strictEqual(JSON.parse(sql("SELECT value FROM settings WHERE key = 'screenExtra'")[0].value), 1);
+});
+
 test('address limits, browser requests from other sites, turning a key off, rate limit', async () => {
   const fixed = await makeKey('Partner', 'sales', '203.0.113.9');
   assert.strictEqual((await api(fixed, 'GET', '/me')).status, 403);

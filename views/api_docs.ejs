@@ -69,7 +69,7 @@
 <table class="list">
   <tr><td>method</td><td>Required. One of: <%= methods.map(m => m.id).join(', ') %></td></tr>
   <tr><td>level</td><td>Position in that method's level list, starting at 0. Screen print: level 0 = 1 color, 1 = 2 colors… Embroidery: level 4 = 6,001–7,000 stitches. See <code>GET /pricing/options</code>.</td></tr>
-  <tr><td>screens</td><td>Screen print only: number of screens if different from the number of colors.</td></tr>
+  <tr><td>screens</td><td>Screen print only. Leave it out to use the shop's default: the number of colors plus the underbase screens set on the Pricing page (normally 1, so 2 colors = 3 screens). Send a number to override, e.g. no underbase on white shirts.</td></tr>
   <tr><td>adders</td><td>Upcharge ids, e.g. <code>["nonstd"]</code> for a non-standard location.</td></tr>
   <tr><td>setup_waived</td><td><code>true</code> to skip the screen/digitizing fee (e.g. a repeat design or customer-supplied file).</td></tr>
   <tr><td>name, location, notes, extra_each</td><td>Optional.</td></tr>

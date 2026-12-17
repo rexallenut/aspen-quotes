@@ -98,7 +98,7 @@ test('price estimates match the retail price list and say they are estimates', a
   assert.match(r.body.result.content[0].text, /estimate/i);
   assert.strictEqual(d.designs.length, 2);
   assert.match(d.designs[0].option, /2 colors/);
-  assert.strictEqual(d.designs[0].setup_fee, 50, 'two screens');
+  assert.strictEqual(d.designs[0].setup_fee, 75, 'two colors = three screens with the underbase');
   assert.match(d.designs[1].option, /6,001-7,000/);
   assert.strictEqual(d.garment, null);
   assert.ok(d.notes.some(n => /decoration only/.test(n)));

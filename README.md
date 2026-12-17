@@ -232,6 +232,11 @@ Owner → Admin → **AI assistants**. Everything is off until you turn it on.
 - **Customer opened it:** the quote page shows "Customer opened it 3 times · first … · last …" (with device), or "Not opened yet". Quote and invoice lists have an **Opened** column. You get a notification the first time. Staff previews and email link-scanners don't count; reloads within 30 minutes count once. The API includes `customer_opened`.
 - **Designs on the right garments:** each design shows which garments it's on (or "no garments yet" in red). With more than one design, new garments start with no designs ticked, a second design isn't put on every garment by default, and saving a garment with no design asks first.
 
+## Version 14.7: Underbase screens
+- New screen-print designs start with **colors + 1 screen** for the underbase (2 colors = 3 screens, 4 colors = 5). The extra number is set on the Pricing page (0–5, all price lists).
+- You can still type a different screen count on any design, e.g. no underbase on white shirts. Existing designs keep their counts.
+- Used everywhere screens are filled in automatically: the quote page, the API, and AI price estimates. Screen fees and the production time estimate (10 min per screen) follow the screen count.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

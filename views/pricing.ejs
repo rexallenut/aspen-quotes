@@ -38,6 +38,16 @@
   <div class="savebar"><button class="btn primary">Save <%= typeName(type) %> pricing</button></div>
 </form>
 
+<section class="card" style="margin-top:16px" id="screens">
+  <h2>Screen printing: underbase screens</h2>
+  <form method="post" action="/pricing-screens" class="row" style="align-items:flex-end;gap:12px">
+    <input type="hidden" name="type" value="<%= type %>">
+    <label>Extra screens added to the color count <input type="number" name="screen_extra" min="0" max="5" step="1" value="<%= screenExtra %>" style="width:90px"></label>
+    <button class="btn">Save</button>
+  </form>
+  <p class="small muted">With 1, a 2-color print starts at 3 screens and a 4-color print at 5. You can still change the screen count on any design (for example, no underbase on white shirts). Applies to all price lists.</p>
+</section>
+
 <section class="card" style="margin-top:16px">
   <h2>Shortcuts</h2>
   <div class="row">

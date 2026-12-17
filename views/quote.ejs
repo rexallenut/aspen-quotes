@@ -275,7 +275,7 @@
       <label>Design name <input name="name" value="<%= e ? e.name : '' %>" placeholder="e.g. Team logo (left blank, we'll name it from the location)"></label>
       <div class="grid3">
         <label id="dScreensWrap">Screens <input type="number" min="0" step="1" name="screens" id="dScreens" value="<%= e ? e.screens : '' %>">
-          <small class="muted">Usually one per color. Add one for a white underbase on dark garments.</small></label>
+          <small class="muted">Starts at colors + <%= screenExtra %> for the underbase (set on the Pricing page). Lower it if there's no underbase, e.g. on white shirts.</small></label>
         <label>Extra per piece ($) <input type="number" min="0" step="0.01" name="extra_each" value="<%= e && e.extraEach ? e.extraEach : '' %>">
           <small class="muted">For anything not on the price sheet.</small></label>
         <label>Notes <input name="notes" value="<%= e ? e.notes || '' : '' %>" placeholder="PMS colors, size, etc."></label>
@@ -602,10 +602,13 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 
 // ---- design form: options depend on the chosen method ----
 const EDIT_ADDERS = <%- safeJson(editDesign ? editDesign.adderIds : []) %>;
+const SCREEN_EXTRA = <%= screenExtra %>;
 const dMethod = document.getElementById('dMethod');
 if (dMethod) {
   const dLevel = document.getElementById('dLevel'), dScreens = document.getElementById('dScreens');
   let first = true;
+  // Colors + the shop's underbase screens (Pricing page); other screen methods: one screen per level.
+  const defaultScreens = m => /^\d+$/.test(m.levels[dLevel.value]) ? Number(m.levels[dLevel.value]) + (/color/i.test(m.levelLabel) ? SCREEN_EXTRA : 0) : 1;
   const refresh = () => {
     const m = CONFIG.methods.find(x => x.id === dMethod.value);
     const keep = first ? dLevel.dataset.selected : 0;
@@ -613,7 +616,7 @@ if (dMethod) {
     dLevel.innerHTML = m.levels.map((l, i) => `<option value="${i}" ${String(i) === String(keep) ? 'selected' : ''}>${esc(l)}</option>`).join('');
     const perScreen = m.setup.mode === 'perScreen';
     document.getElementById('dScreensWrap').style.display = perScreen ? '' : 'none';
-    if (perScreen && (!first || dScreens.value === '')) dScreens.value = /^\d+$/.test(m.levels[dLevel.value]) ? Number(m.levels[dLevel.value]) : 1;
+    if (perScreen && (!first || dScreens.value === '')) dScreens.value = defaultScreens(m);
     const hasSetup = m.setup.mode !== 'none';
     document.getElementById('dWaiveWrap').style.display = hasSetup ? '' : 'none';
     document.getElementById('dWaiveText').textContent = m.id === 'embroidery'
@@ -629,7 +632,7 @@ if (dMethod) {
   dMethod.addEventListener('change', refresh);
   dLevel.addEventListener('change', () => {
     const m = CONFIG.methods.find(x => x.id === dMethod.value);
-    if (m.setup.mode === 'perScreen' && /^\d+$/.test(m.levels[dLevel.value])) dScreens.value = Number(m.levels[dLevel.value]);
+    if (m.setup.mode === 'perScreen') dScreens.value = defaultScreens(m);
   });
   refresh();
 }
