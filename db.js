@@ -208,6 +208,18 @@ addColumn('quotes', 'inv_discount', 'REAL');
 addColumn('quotes', 'discount_percent', 'REAL');                       // when set, discount = this % of the subtotal
 addColumn('quotes', 'status_code', 'TEXT');                            // private code a customer (or their AI) uses to check a request's status
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS quotes_status_code ON quotes(status_code) WHERE status_code IS NOT NULL');
+// When the customer opens their quote or invoice link (counted by the page itself, so email link-scanners don't count).
+addColumn('quotes', 'view_count', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('quotes', 'first_viewed_at', 'TEXT');
+addColumn('quotes', 'last_viewed_at', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS quote_views (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  stage TEXT,                                  -- quote, job or invoice at the time
+  ip TEXT, device TEXT
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS quote_views_q ON quote_views(quote_id, viewed_at)');
 addColumn('quotes', 'discount_label', 'TEXT');                         // reason shown to the customer
 addColumn('quotes', 'inv_tax', 'REAL');
 addColumn('quotes', 'inv_tax_rate', 'REAL');

@@ -15,26 +15,27 @@
 <% if (status === 'followup') { %>
 <p class="muted">Quotes sent <%= followDays %>+ days ago with no approval and no follow-up since. Log a follow-up to take one off this list for another <%= followDays %> days. Change the number of days under Admin → Settings.</p>
 <table class="list">
-  <thead><tr><th>#</th><th>Customer</th><th>Contact</th><th>Waiting since</th><th class="num">Total</th><th>Log follow-up</th></tr></thead>
+  <thead><tr><th>#</th><th>Customer</th><th>Contact</th><th>Waiting since</th><th>Opened</th><th class="num">Total</th><th class="nosort">Log follow-up</th></tr></thead>
   <tbody>
   <% quotes.forEach(q => { const since = q.last_followup_at || q.sent_at; const days = Math.floor((Date.now() - new Date(since.replace(' ', 'T') + 'Z').getTime()) / 86400000); %>
     <tr>
       <td><a href="/quotes/<%= q.id %>"><%= q.number %></a></td>
       <td><%= q.customer_name %><% if (q.customer_company) { %> <span class="muted">· <%= q.customer_company %></span><% } %><% if (q.status === 'changes_requested') { %> <span class="status s-changes_requested">Changes requested</span><% } %></td>
       <td class="small"><% if (q.customer_phone) { %><a href="tel:<%= q.customer_phone %>"><%= q.customer_phone %></a><br><% } %><% if (q.customer_email) { %><a href="mailto:<%= q.customer_email %>"><%= q.customer_email %></a><% } %></td>
-      <td class="small"><strong class="overdue"><%= days %> days</strong><div class="muted"><%= q.last_followup_at ? 'last follow-up' : 'sent' %> <%= fmtDate(since) %></div></td>
+      <td class="small" data-sort="<%= since %>"><strong class="overdue"><%= days %> days</strong><div class="muted"><%= q.last_followup_at ? 'last follow-up' : 'sent' %> <%= fmtDate(since) %></div></td>
+      <td class="viewtag <%= q.view_count ? 'seen' : '' %>" data-sort="<%= q.last_viewed_at || '' %>"><% if (q.view_count) { %>👁 <%= fmtDate(q.last_viewed_at).split(',').slice(0, 2).join(',') %><%= q.view_count > 1 ? ' (' + q.view_count + '×)' : '' %><% } else if (q.sent_at) { %><span class="muted">Not yet</span><% } %></td>
       <td class="num"><%= money(q.total) %></td>
       <td><form method="post" action="/quotes/<%= q.id %>/followup" class="row nowrap"><input type="hidden" name="back" value="list"><input name="note" placeholder="Note" style="width:150px"><button class="btn small">Logged</button></form></td>
     </tr>
   <% }) %>
-  <% if (!quotes.length) { %><tr><td colspan="6" class="empty">Nothing to follow up on.</td></tr><% } %>
+  <% if (!quotes.length) { %><tr><td colspan="7" class="empty">Nothing to follow up on.</td></tr><% } %>
   </tbody>
 </table>
 <% } else { %>
 <% if (archived) { %><div class="flash archived-banner">Archived quotes. They're hidden from the lists and follow-ups. Restore any of them with the checkboxes.</div><% } %>
 <%- include('partials/archivebar', { kind: 'quotes', archived, back: archived ? '/quotes?archived=1' : '/quotes' + (status ? '?status=' + status : '') }) %>
 <table class="list">
-  <thead><tr><% if (can('archive')) { %><th class="pick"><input type="checkbox" id="bulkall" form="bulkform" title="Select all" onclick="event.stopPropagation()"></th><% } %><th>#</th><th>Customer</th><th>Type</th><th>Title</th><th>Status</th><th>Updated</th><th class="num">Total</th></tr></thead>
+  <thead><tr><% if (can('archive')) { %><th class="pick"><input type="checkbox" id="bulkall" form="bulkform" title="Select all" onclick="event.stopPropagation()"></th><% } %><th>#</th><th>Customer</th><th>Type</th><th>Title</th><th>Status</th><th>Opened</th><th>Updated</th><th class="num">Total</th></tr></thead>
   <tbody>
   <% quotes.forEach(q => { %>
     <tr class="clickable" onclick="location='/quotes/<%= q.id %>'">
@@ -44,11 +45,12 @@
       <td><span class="type type-<%= q.price_type %>"><%= typeName(q.price_type) %></span></td>
       <td><%= q.title || '' %></td>
       <td><span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span></td>
-      <td><%= fmtDate(q.updated_at) %></td>
+      <td class="viewtag <%= q.view_count ? 'seen' : '' %>" data-sort="<%= q.last_viewed_at || '' %>"><% if (q.view_count) { %>👁 <%= fmtDate(q.last_viewed_at).split(',').slice(0, 2).join(',') %><%= q.view_count > 1 ? ' (' + q.view_count + '×)' : '' %><% } else if (q.sent_at) { %><span class="muted">Not yet</span><% } %></td>
+      <td data-sort="<%= q.updated_at %>"><%= fmtDate(q.updated_at) %></td>
       <td class="num"><%= money(q.total) %></td>
     </tr>
   <% }) %>
-  <% if (!quotes.length) { %><tr><td colspan="8" class="empty"><%= archived ? 'Nothing archived.' : 'No quotes here yet.' %></td></tr><% } %>
+  <% if (!quotes.length) { %><tr><td colspan="9" class="empty"><%= archived ? 'Nothing archived.' : 'No quotes here yet.' %></td></tr><% } %>
   </tbody>
 </table>
 <% } %>

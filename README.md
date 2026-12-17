@@ -227,6 +227,11 @@ Owner → Admin → **AI assistants**. Everything is off until you turn it on.
 - Typing an exact number like **1042** or **#1042** opens that quote, job or invoice directly.
 - Each person only finds what their position can see: Production finds jobs only; archived items show up (marked) only for Owners and Managers.
 
+## Version 14.6: Sorting, "customer opened it", clearer design-to-garment links
+- **Sort any list:** click a column heading (number, customer, dates, totals, status…) to sort; click again to reverse. Each page remembers your choice.
+- **Customer opened it:** the quote page shows "Customer opened it 3 times · first … · last …" (with device), or "Not opened yet". Quote and invoice lists have an **Opened** column. You get a notification the first time. Staff previews and email link-scanners don't count; reloads within 30 minutes count once. The API includes `customer_opened`.
+- **Designs on the right garments:** each design shows which garments it's on (or "no garments yet" in red). With more than one design, new garments start with no designs ticked, a second design isn't put on every garment by default, and saving a garment with no design asks first.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

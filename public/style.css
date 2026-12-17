@@ -532,3 +532,17 @@ main.narrow.pricelist, .public main.narrow.pricelist { max-width: 1000px; }
 .stagechip.s-job { background: #fff4e0; color: #8a5300; }
 .stagechip.s-invoice { background: #e6f6ec; color: #1a7f37; }
 kbd { border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 12px; background: #fff; }
+/* customer opened the quote */
+.viewline { margin: -4px 0 12px; padding: 8px 12px; border-radius: 8px; background: #f4f6f9; font-size: 14px; }
+.viewline.seen { background: #e6f6ec; color: #14532d; }
+.viewline details { display: inline-block; margin-left: 8px; }
+.viewline summary { cursor: pointer; color: #1d4ed8; }
+.viewlist { margin: 6px 0 0 18px; padding: 0; }
+.viewtag { font-size: 12px; white-space: nowrap; }
+.viewtag.seen { color: #1a7f37; font-weight: 600; }
+/* sortable columns */
+th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+th.sortable:hover { color: #1d4ed8; }
+th.sortable::after { content: ' ↕'; opacity: .3; font-size: 11px; }
+th.sorted-asc::after { content: ' ▲'; opacity: .9; }
+th.sorted-desc::after { content: ' ▼'; opacity: .9; }

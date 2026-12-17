@@ -34,12 +34,12 @@
       <% if (can('archive')) { %><td class="pick" onclick="event.stopPropagation()"><input type="checkbox" name="ids" value="<%= j.id %>" form="bulkform"></td><% } %>
       <td class="nowrap"><a href="/quotes/<%= j.id %>">#<%= j.number %></a> <a class="labellink" href="/quotes/<%= j.id %>/label" target="_blank" title="Print box label">🏷</a></td>
       <td><a href="/quotes/<%= j.id %>" class="plain"><%= j.customer_company || j.customer_name %></a><% if (j.title) { %><div class="muted small"><%= j.title %></div><% } %></td>
-      <td class="small nowrap <%= j.order_date && j.order_date < today && j.job_status === 'new' ? 'overdue' : '' %>"><%= j.order_date ? fmtDay(j.order_date) : '—' %></td>
-      <td class="small nowrap"><%= j.production_date ? fmtDay(j.production_date) : '' %><% if (!j.production_date) { %><span class="tag warnbg">Not scheduled</span><% } %></td>
-      <td class="small nowrap <%= j.due_date && j.due_date < today ? 'overdue' : '' %>"><%= j.due_date ? fmtDay(j.due_date) : '—' %></td>
+      <td data-sort="<%= j.order_date || '' %>" class="small nowrap <%= j.order_date && j.order_date < today && j.job_status === 'new' ? 'overdue' : '' %>"><%= j.order_date ? fmtDay(j.order_date) : '—' %></td>
+      <td data-sort="<%= j.production_date || '' %>" class="small nowrap"><%= j.production_date ? fmtDay(j.production_date) : '' %><% if (!j.production_date) { %><span class="tag warnbg">Not scheduled</span><% } %></td>
+      <td data-sort="<%= j.due_date || '' %>" class="small nowrap <%= j.due_date && j.due_date < today ? 'overdue' : '' %>"><%= j.due_date ? fmtDay(j.due_date) : '—' %></td>
       <td class="small"><% if (calMap[j.id]) { calMap[j.id].forEach(n => { %><span class="calchip"><%= n %></span><% }) } else { %><span class="tag warnbg">None</span><% } %></td>
       <td class="small"><%= j.assignee_name || '—' %></td>
-      <td>
+      <td data-sort="<%= Object.keys(JOB_STATUSES).indexOf(j.job_status) %>">
         <% if (can('edit_jobs', 'job_status')) { %>
         <form method="post" action="/jobs/<%= j.id %>/status">
           <select name="job_status" class="j-<%= j.job_status %> compact" onchange="this.form.submit()">

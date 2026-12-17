@@ -151,5 +151,14 @@
   <% if (shop.terms) { %><div class="terms"><div class="label">Terms</div><div class="pre small"><%= shop.terms %></div></div><% } %>
   <footer class="muted small">Questions? Contact <%= shop.name %><%= shop.phone ? ' · ' + shop.phone : '' %><%= shop.email ? ' · ' + shop.email : '' %></footer>
 </main>
+<% if (!preview) { %><script>
+// Lets the shop know the page was opened (after it has been on screen for 2 seconds).
+(function () {
+  let sent = false, timer = null;
+  const send = () => { if (sent) return; sent = true; try { fetch(location.pathname.replace(/\/+$/, '') + '/seen', { method: 'POST', keepalive: true, credentials: 'same-origin' }); } catch (e) {} };
+  const check = () => { clearTimeout(timer); if (document.visibilityState === 'visible') timer = setTimeout(send, 2000); };
+  document.addEventListener('visibilitychange', check); check();
+})();
+</script><% } %>
 </body>
 </html>

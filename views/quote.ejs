@@ -45,6 +45,17 @@
 <section class="card sendbox" id="send">
   <div class="pagehead"><h2>Send to customer</h2>
     <% if (q.sent_at) { %><span class="muted small">Last sent <%= fmtDate(q.sent_at) %></span><% } %></div>
+  <% if (q.sent_at || q.view_count) { %>
+  <div class="viewline <%= q.view_count ? 'seen' : '' %>">
+    <% if (q.view_count) { %>
+      👁 <strong>Customer opened it <%= q.view_count === 1 ? 'once' : q.view_count + ' times' %></strong>
+      <span class="small">· first <%= fmtDate(q.first_viewed_at) %><% if (q.view_count > 1) { %> · last <%= fmtDate(q.last_viewed_at) %><% } %></span>
+      <% if (views.length) { %><details class="small"><summary>Details</summary><ul class="viewlist"><% views.forEach(v => { %><li><%= fmtDate(v.viewed_at) %> · <%= v.device %><%= v.stage !== 'quote' ? ' · as ' + v.stage : '' %></li><% }) %></ul></details><% } %>
+    <% } else { %>
+      <span class="muted">👁 Not opened yet</span>
+    <% } %>
+  </div>
+  <% } %>
   <% if (linkIsLocal) { %><div class="flash warn small">Links point to this computer, so customers can't open them yet. This starts working once the app is online and its web address is set under Settings → Email.</div><% } %>
   <div class="sendgrid">
     <details class="sendopt" <%= emailReady ? '' : '' %>>
@@ -91,7 +102,7 @@
     <div><div class="label">Needed by</div><%= r.needed_by ? fmtDay(r.needed_by) : '—' %></div>
   </div>
   <% if ((r.items || []).length) { const oldSizes = r.items.some(it => it.quantity || it.sizes_text); %>
-  <table class="list reqitems" style="margin-top:12px">
+  <table class="list reqitems nosort" style="margin-top:12px">
     <thead><tr><th>Item</th><th>Color</th><th>Style</th><% if (oldSizes) { %><th>Sizes</th><% } %></tr></thead>
     <% r.items.forEach(it => { %>
       <tr><td><%= it.product || '—' %></td><td><%= it.color || '—' %></td><td><%= it.style || '—' %></td>
@@ -221,12 +232,14 @@
   <h2>1. Designs</h2>
   <p class="muted small">One design per piece of artwork and location. Price breaks and setup fees count every piece the design goes on, across all garments on this quote.</p>
   <% if (designs.length) { %>
-  <table class="list">
+  <table class="list nosort">
     <thead><tr><th>Design</th><th>Decoration</th><th class="num">Pieces</th><th class="num">Each</th><th>Setup</th><th></th></tr></thead>
     <tbody>
     <% designs.forEach(d => { const r = priced.designs[d.id]; %>
       <tr class="<%= editDesign && editDesign.id === d.id ? 'editing-row' : '' %>">
-        <td><strong><%= d.name %></strong><% if (d.notes) { %><div class="muted small"><%= d.notes %></div><% } %></td>
+        <td><strong><%= d.name %></strong><% if (d.notes) { %><div class="muted small"><%= d.notes %></div><% } %>
+          <% const onItems = items.filter(i => i.kind !== 'product' && (i.designIds || []).includes(d.id)); %>
+          <div class="small <%= onItems.length ? 'muted' : 'overdue' %>">On: <%= onItems.length ? onItems.map(i => [i.description, i.color].filter(Boolean).join(' – ')).join(', ') : 'no garments yet' %></div></td>
         <td><%= r.method %><%= r.level ? ' · ' + r.levelLabel + ': ' + r.level : '' %>
           <div class="muted small"><%= r.qtyBreak ? r.qtyBreak + '+ rate ' + money(r.base) : '' %><% r.addersUsed.forEach(a => { %> · <%= a.name %> +<%= money(a.amount) %><% }) %><% if (r.extra) { %> · extra +<%= money(r.extra) %><% } %></div>
           <% r.warnings.forEach(w => { %><div class="warnline">⚠ <%= w %></div><% }) %></td>
@@ -269,7 +282,7 @@
       </div>
       <div id="dAdders" class="checks"></div>
       <label class="check" id="dWaiveWrap"><input type="checkbox" name="waive_setup" value="1" <%= e && e.waiveSetup ? 'checked' : '' %>> <span id="dWaiveText">No setup fee: repeat design or customer-provided file</span></label>
-      <% if (!e && items.length) { %><label class="check"><input type="checkbox" name="add_to_all" value="1" checked> Put this design on every garment already on the quote</label><% } %>
+      <% if (!e && items.length) { %><label class="check"><input type="checkbox" name="add_to_all" value="1" <%= designs.length ? '' : 'checked' %>> Put this design on every garment already on the quote</label><% if (designs.length) { %><div class="small muted">Leave unticked if this design only goes on some garments; then tick it on those garments with Edit.</div><% } %><% } %>
       <div class="row">
         <button class="btn primary"><%= e ? 'Save design' : 'Add design' %></button>
         <% if (e) { %><a class="btn" href="/quotes/<%= q.id %>#designs">Cancel</a><% } %>
@@ -362,11 +375,11 @@
         </div>
       </div>
       <div>
-        <div class="label">Designs on this garment</div>
+        <div class="label">Designs on this garment</div><% if (designs.length > 1) { %><div class="small muted">Tick only the designs that go on this garment (e.g. the hat logo on the hats, the polo logo on the polos).</div><% } %>
         <% if (designs.length) { %>
           <div class="checks">
           <% designs.forEach(d => { %>
-            <label class="check"><input type="checkbox" name="design_<%= d.id %>" value="1" <%= (e ? e.designIds.includes(d.id) : true) ? 'checked' : '' %>> <%= d.name %> <span class="muted small">(<%= priced.designs[d.id].method %>)</span></label>
+            <label class="check"><input type="checkbox" name="design_<%= d.id %>" value="1" <%= (e ? e.designIds.includes(d.id) : designs.length === 1) ? 'checked' : '' %>> <%= d.name %> <span class="muted small">(<%= priced.designs[d.id].method %>)</span></label>
           <% }) %>
           </div>
         <% } else { %><p class="muted small">No designs yet. Add one above, or add the garment now and pick designs later.</p><% } %>
@@ -646,6 +659,10 @@ if (pForm) {
   v.addEventListener('input', sync); sync();
 })();
 const form = document.getElementById('itemForm');
+if (form && DATA.designs.length) form.addEventListener('submit', ev => {
+  if (![...form.querySelectorAll('input[name^="design_"]')].some(c => c.checked)
+      && !confirm('No design is checked for this garment, so it will be priced as a blank garment with no decoration. Save it anyway?')) ev.preventDefault();
+});
 if (form) {
   const update = () => {
     const fd = new FormData(form);

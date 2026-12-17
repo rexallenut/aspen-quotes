@@ -638,7 +638,8 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
   const publicUrl = `${ctx.publicBase(req)}/q/${data.q.public_token}`;
   const stageName = STAGE_LABELS[data.q.stage] || 'Quote';
   const requestInfo = data.q.request_info ? JSON.parse(data.q.request_info) : null;
-  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
+  const views = db.prepare('SELECT viewed_at, stage, device FROM quote_views WHERE quote_id = ? ORDER BY id DESC LIMIT 10').all(data.q.id);
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, views, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
     requestInfo, requestFiles: requestInfo ? ctx.requestFilesFor(data.q.id) : [],
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
     locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
@@ -964,6 +965,29 @@ function publicGuard(req, res) {
 const signer = b => String(b.name || '').trim().slice(0, 120);
 // Customer buttons: at most 20 per hour from one address on one quote link.
 const publicHits = new Map();
+// The customer's page reports itself as seen once it has been open and visible for a moment.
+// Staff previews (signed in) and obvious robots don't count; reloads within 30 minutes count once.
+const BOT_UA = /bot|crawl|spider|preview|scan|proofpoint|mimecast|barracuda|safelinks|headless|phantom|python|curl|wget|java\/|okhttp|facebookexternalhit|slackbot|whatsapp|skypeuri/i;
+const seenHits = new Map();
+app.post('/q/:token/seen', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.user) return res.sendStatus(204);
+  const ua = String(req.get('user-agent') || '');
+  if (!ua || BOT_UA.test(ua)) return res.sendStatus(204);
+  const ip = clientIp(req), now = Date.now(), key = ip + '|' + req.params.token;
+  const last = seenHits.get(key);
+  if (last && now - last < 30 * 60000) return res.sendStatus(204);
+  if (seenHits.size > 20000) for (const [k, t] of seenHits) if (now - t > 30 * 60000) seenHits.delete(k);
+  const q = db.prepare('SELECT id, number, stage, status, first_viewed_at FROM quotes WHERE public_token = ?').get(String(req.params.token));
+  if (!q || q.status === 'draft' || q.status === 'request') return res.sendStatus(204);
+  seenHits.set(key, now);
+  const device = /iphone|ipad/i.test(ua) ? 'iPhone/iPad' : /android/i.test(ua) ? 'Android' : /mac os/i.test(ua) ? 'Mac' : /windows/i.test(ua) ? 'Windows' : 'Other';
+  db.prepare("UPDATE quotes SET view_count = view_count + 1, first_viewed_at = COALESCE(first_viewed_at, datetime('now')), last_viewed_at = datetime('now') WHERE id = ?").run(q.id);
+  db.prepare('INSERT INTO quote_views (quote_id, stage, ip, device) VALUES (?, ?, ?, ?)').run(q.id, q.stage, ip, device);
+  db.prepare('DELETE FROM quote_views WHERE quote_id = ? AND id NOT IN (SELECT id FROM quote_views WHERE quote_id = ? ORDER BY id DESC LIMIT 200)').run(q.id, q.id);
+  if (!q.first_viewed_at) notify(watchersOf(q), `The customer opened ${q.stage === 'invoice' ? 'invoice' : 'quote'} #${q.number}.`, `/quotes/${q.id}`);
+  res.sendStatus(204);
+});
 app.post('/q/:token/*', (req, res, next) => {
   const key = clientIp(req) + '|' + req.params.token, now = Date.now();
   const list = (publicHits.get(key) || []).filter(t => now - t < 3600000); list.push(now); publicHits.set(key, list);

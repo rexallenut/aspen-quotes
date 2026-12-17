@@ -1,5 +1,6 @@
 </main>
 <% if (locals.user && (user.position === 'owner' || user.position === 'manager')) { %><footer class="appfooter noprint">Version <%= APP_VERSION %></footer><% } %>
+<% if (locals.user) { %><script src="/static/js/sort.js" defer></script><% } %>
 <% if (locals.user) { %><script>
 // Press "/" anywhere (except while typing) to jump to the search box.
 document.addEventListener('keydown', e => {
