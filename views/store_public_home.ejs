@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title><%= shop.name %></title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="public shoppage">
+<main class="shopwrap narrowshop">
+  <header class="shophead">
+    <div class="shopbrand"><% if (locals.logoUrl) { %><img src="<%= logoUrl %>" alt="<%= shop.name %>" class="shoplogo"><% } else { %><strong><%= shop.name %></strong><% } %></div>
+    <h1><%= locals.notFound ? 'Store not found' : 'Team stores' %></h1>
+  </header>
+  <section class="card">
+    <p><%= locals.notFound ? 'We couldn\'t find that store. Check the link your coach or organizer sent you.' : 'Looking for your team\'s store? Use the link your coach or organizer sent you.' %></p>
+    <p class="muted small">Questions? Contact <%= shop.name %><%= shop.email ? ' at ' + shop.email : '' %><%= shop.phone ? ' or ' + shop.phone : '' %>.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Webstores</h1></div>
+<% if (!payReady) { %>
+  <div class="card warnbox"><strong>Card payments aren't set up yet.</strong> You can build and preview stores now; to open one, add <code>STRIPE_SECRET_KEY</code> in Render (see "Setting up payments" on any store page).</div>
+<% } else if (payTest) { %>
+  <div class="card warnbox"><strong>Test mode.</strong> Stores take Stripe's test cards only; no real money is charged. Switch to your live Stripe key in Render when you're ready.</div>
+<% } %>
+<p class="muted">To make a store, open a quote with the garments and designs, then click <strong>Create webstore</strong>.</p>
+<table class="list">
+  <thead><tr><th>Store</th><th>Customer</th><th>Status</th><th>Closes</th><th class="num">Orders</th><th class="num">Pieces</th><th class="num">Sales</th></tr></thead>
+  <tbody>
+  <% stores.forEach(s => { %>
+    <tr>
+      <td><a href="/stores/<%= s.id %>"><strong><%= s.title %></strong></a><div class="muted small">/<%= s.slug %></div></td>
+      <td><%= s.customer_company || s.customer_name %></td>
+      <td><span class="status <%= s.openNow ? 's-approved' : s.status === 'draft' ? 's-draft' : 's-sent' %>"><%= s.openNow ? 'Open' : s.status === 'draft' ? 'Draft' : s.job_id ? 'Closed · job made' : 'Closed' %></span></td>
+      <td data-sort="<%= s.closes_on || '' %>"><%= s.closes_on ? fmtDay(s.closes_on) : '—' %></td>
+      <td class="num"><%= s.sales.orders %></td>
+      <td class="num"><%= s.pieces %></td>
+      <td class="num"><%= money(s.sales.total) %></td>
+    </tr>
+  <% }) %>
+  <% if (!stores.length) { %><tr><td colspan="7" class="empty">No webstores yet.</td></tr><% } %>
+  </tbody>
+</table>
+<%- include('partials/footer') %>

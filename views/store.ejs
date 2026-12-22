@@ -1,0 +1,181 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div>
+    <div class="muted small"><a href="/stores">Webstores</a><% if (quote) { %> · from <a href="/quotes/<%= quote.id %>">quote #<%= quote.number %></a><% } %></div>
+    <h1><%= store.title %></h1>
+  </div>
+  <div class="row" style="gap:8px">
+    <span class="status <%= openNow ? 's-approved' : store.status === 'draft' ? 's-draft' : 's-sent' %>"><%= openNow ? 'Open' : store.status === 'draft' ? 'Draft' : 'Closed' %></span>
+  </div>
+</div>
+
+<% if (!payReady) { %>
+  <div class="card warnbox"><strong>Card payments aren't set up yet,</strong> so the store can't open. You can still set it up and preview it. See "Setting up payments" at the bottom of this page.</div>
+<% } else if (payTest) { %>
+  <div class="card warnbox"><strong>Test mode:</strong> only Stripe test cards work (4242 4242 4242 4242). No real money is charged.</div>
+<% } %>
+<% if (store.status === 'open' && !openNow) { %><div class="card warnbox">The close date has passed, so the store is no longer taking orders.</div><% } %>
+
+<div class="twocol">
+  <section class="card">
+    <h2>Store link</h2>
+    <p><a href="<%= url %>" target="_blank" rel="noopener" class="storelink"><%= url %></a></p>
+    <p class="row" style="gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn small" data-copy="<%= url %>">Copy link</button>
+      <a class="btn small" href="/stores/<%= store.id %>/qr.png" target="_blank" rel="noopener">QR code</a>
+      <a class="btn small" href="/shop/<%= store.slug %>" target="_blank" rel="noopener"><%= store.status === 'draft' ? 'Preview' : 'View store' %></a>
+    </p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">
+      <% if (store.status !== 'open' && !job) { %>
+        <form method="post" action="/stores/<%= store.id %>/status"><input type="hidden" name="status" value="open"><button class="btn primary">Open the store</button></form>
+      <% } %>
+      <% if (store.status === 'open') { %>
+        <form method="post" action="/stores/<%= store.id %>/status" onsubmit="return confirm('Close the store to new orders now?')"><input type="hidden" name="status" value="closed"><button class="btn">Close now</button></form>
+      <% } %>
+      <% if (store.status === 'closed' && !job && !sales.orders) { %>
+        <form method="post" action="/stores/<%= store.id %>/status"><input type="hidden" name="status" value="draft"><button class="btn">Back to draft</button></form>
+      <% } %>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Sales</h2>
+    <div class="statgrid">
+      <div><div class="label">Orders</div><div class="big"><%= sales.orders %></div></div>
+      <div><div class="label">Pieces</div><div class="big"><%= pieces %></div></div>
+      <div><div class="label">Collected</div><div class="big"><%= money(sales.total) %></div></div>
+      <div><div class="label">Fundraising</div><div class="big"><%= money(sales.fundraising) %></div></div>
+    </div>
+    <p class="muted small">Collected includes <%= money(sales.tax) %> sales tax<%= sales.shipping ? ' and ' + money(sales.shipping) + ' shipping' : '' %>.<% if (pending) { %> <%= pending %> checkout<%= pending === 1 ? ' is' : 's are' %> still at the payment page.<% } %></p>
+    <% if (job) { %>
+      <p>Made into <a href="/quotes/<%= job.id %>"><strong>Job #<%= job.number %></strong></a>.</p>
+    <% } else if (sales.orders && !openNow) { %>
+      <form method="post" action="/stores/<%= store.id %>/job" onsubmit="return confirm('Make one job with every paid size? The store stays closed.')">
+        <button class="btn primary">Make the job</button>
+        <span class="muted small">One job with all paid sizes, the designs and mockups from the quote, and the names/numbers list.</span>
+      </form>
+    <% } else if (sales.orders) { %>
+      <p class="muted small">When the store closes, you'll make one job with all the sizes from here.</p>
+    <% } %>
+  </section>
+</div>
+
+<section class="card" id="settings">
+  <h2>Settings</h2>
+  <form method="post" action="/stores/<%= store.id %>/settings">
+    <div class="grid2">
+      <label>Store name <input name="title" value="<%= store.title %>" maxlength="120" required></label>
+      <label>Address <span class="muted small">(letters, numbers, dashes)</span><input name="slug" value="<%= store.slug %>" maxlength="40" pattern="[a-z0-9-]{3,40}" required></label>
+      <label>Last day to order <input type="date" name="closes_on" value="<%= store.closes_on || '' %>" min="<%= today %>"></label>
+      <label>Delivered by <span class="muted small">(for the job)</span><input type="date" name="deliver_by" value="<%= store.deliver_by || '' %>"></label>
+    </div>
+    <label>Welcome message <textarea name="welcome" rows="3" maxlength="1500"><%= store.welcome || '' %></textarea></label>
+    <div class="grid2">
+      <fieldset>
+        <legend>Delivery</legend>
+        <label class="check"><input type="checkbox" name="allow_pickup" value="1" <%= store.allow_pickup ? 'checked' : '' %>> <span>Pick up with the team</span></label>
+        <label>Pickup note <input name="pickup_note" value="<%= store.pickup_note || '' %>" maxlength="200" placeholder="Handed out at practice"></label>
+        <label class="check"><input type="checkbox" name="allow_ship" value="1" <%= store.allow_ship ? 'checked' : '' %>> <span>Ship to home</span></label>
+        <label>Shipping charge per order ($) <input type="number" step="0.01" min="0" name="ship_fee" value="<%= store.ship_fee %>"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Money</legend>
+        <label>Fundraising added to each item
+          <span class="row" style="gap:6px;flex-wrap:nowrap">
+            <select name="markup_kind" style="width:64px;flex:none"><option value="amount" <%= store.markup_kind === 'amount' ? 'selected' : '' %>>$</option><option value="percent" <%= store.markup_kind === 'percent' ? 'selected' : '' %>>%</option></select>
+            <input type="number" step="0.01" min="0" name="markup" value="<%= store.markup %>">
+          </span></label>
+        <label>Name / number fee each ($) <input type="number" step="0.01" min="0" name="name_fee" value="<%= store.name_fee %>"></label>
+        <label>Sales tax rate (%) <input type="number" step="0.001" min="0" max="20" name="tax_rate" value="<%= store.tax_rate %>"></label>
+        <label class="check"><input type="checkbox" name="tax_exempt" value="1" <%= store.tax_exempt ? 'checked' : '' %>> <span>No sales tax (tax-exempt organization)</span></label>
+        <label>Coach / organizer email <span class="muted small">(gets a summary when it closes)</span><input type="email" name="contact_email" value="<%= store.contact_email || '' %>" maxlength="160"></label>
+      </fieldset>
+    </div>
+    <button class="btn primary">Save settings</button>
+  </form>
+</section>
+
+<section class="card" id="items">
+  <h2>Items</h2>
+  <p class="muted small">Prices start from the quote (garment + decoration + a share of the setup fees, rounded up to the next 50¢). Parents see the price plus fundraising<%= store.name_fee > 0 ? ', and the name/number fee when they add one' : '' %>. Changing the quote later doesn't change the store.</p>
+  <% items.forEach(it => { const ex = unitFor(store, it, it.sizes[0], false); %>
+  <div class="storeitem <%= it.active ? '' : 'inactive' %>" id="item-<%= it.id %>">
+    <div class="storeitemimg">
+      <% if (it.image) { %><img src="/shop/<%= store.slug %>/img/<%= it.id %>" alt=""><% } else { %><span class="muted small">No picture</span><% } %>
+      <form method="post" action="/stores/<%= store.id %>/items/<%= it.id %>/image" enctype="multipart/form-data" class="small">
+        <input type="file" name="image" accept="image/png,image/jpeg,image/webp" onchange="this.form.submit()" aria-label="Upload a picture">
+      </form>
+    </div>
+    <form method="post" action="/stores/<%= store.id %>/items/<%= it.id %>" class="storeitemform">
+      <div class="grid3">
+        <label>Name <input name="name" value="<%= it.name %>" maxlength="120"></label>
+        <label>Price ($) <input type="number" step="0.01" min="0" name="price" value="<%= it.price %>"></label>
+        <div><div class="label">Parents pay</div><strong><%= money(ex.unit) %></strong><span class="muted small"><%= ex.fund ? ' incl. ' + money(ex.fund) + ' fundraising' : '' %></span></div>
+      </div>
+      <div class="muted small"><%= [it.style, it.color].filter(Boolean).join(' · ') %></div>
+      <label>Description <span class="muted small">(optional)</span><textarea name="description" rows="2" maxlength="600"><%= it.description || '' %></textarea></label>
+      <% if (it.kind === 'apparel') { %>
+      <div class="label">Sizes offered <span class="muted small">(upcharge $ for bigger sizes)</span></div>
+      <div class="storesizes">
+        <% sizesAll.forEach(z => { const on = it.sizes.includes(z); %>
+          <label class="sizebox <%= on ? 'on' : '' %>"><input type="checkbox" name="sizes" value="<%= z %>" <%= on ? 'checked' : '' %>><span><%= z %></span>
+            <input type="number" step="0.01" min="0" name="up_<%= z %>" value="<%= it.upcharges[z] || '' %>" placeholder="+0" aria-label="<%= z %> upcharge"></label>
+        <% }) %>
+      </div>
+      <% } %>
+      <div class="row" style="gap:16px;flex-wrap:wrap">
+        <label class="check"><input type="checkbox" name="personalize" value="1" <%= it.personalize ? 'checked' : '' %>> <span>Allow a name / number</span></label>
+        <label class="check"><input type="checkbox" name="active" value="1" <%= it.active ? 'checked' : '' %>> <span>Show in the store</span></label>
+        <button class="btn small primary">Save item</button>
+      </div>
+      <% const sz = bySize[it.id]; if (sz) { %>
+        <div class="small sizetotals"><strong>Ordered:</strong> <%= Object.entries(sz).map(([k, v]) => k + ' ' + v).join(' · ') %> (<%= Object.values(sz).reduce((a, b) => a + b, 0) %> total)</div>
+      <% } %>
+    </form>
+  </div>
+  <% }) %>
+</section>
+
+<section class="card" id="orders">
+  <div class="row between"><h2>Orders</h2><% if (orders.length) { %><a class="btn small" href="/stores/<%= store.id %>/orders.csv">Download list (CSV)</a><% } %></div>
+  <% if (!orders.length) { %><p class="muted">No orders yet.</p><% } else { %>
+  <table class="list">
+    <thead><tr><th>Order</th><th>Buyer</th><th>Player</th><th>Items</th><th>Delivery</th><th class="num">Total</th><th>Status</th><th class="nosort"></th></tr></thead>
+    <tbody>
+    <% orders.forEach(o => { const ol = lines.filter(l => l.order_id === o.id); %>
+      <tr>
+        <td data-sort="<%= o.id %>"><strong><%= o.number %></strong><div class="muted small"><%= fmtDate(o.created_at) %></div></td>
+        <td><%= o.buyer_name %><div class="muted small"><%= o.email %><%= o.phone ? ' · ' + o.phone : '' %></div></td>
+        <td><%= o.player || '' %></td>
+        <td class="small"><%= ol.map(l => l.qty + '× ' + l.item_name + (l.size ? ' ' + l.size : '') + (l.name_text || l.number_text ? ' (' + [l.name_text, l.number_text && '#' + l.number_text].filter(Boolean).join(' ') + ')' : '')).join(', ') || '—' %></td>
+        <td class="small"><%= o.delivery === 'ship' ? 'Ship: ' + [o.ship_street, o.ship_city, o.ship_state, o.ship_zip].filter(Boolean).join(', ') : 'Pickup' %></td>
+        <td class="num"><%= money(o.total) %><%= o.test_mode ? ' (test)' : '' %></td>
+        <td><span class="status <%= o.status === 'paid' ? 's-approved' : 's-draft' %>"><%= o.status === 'paid' ? 'Paid' : o.status === 'refunded' ? 'Refunded' : 'Cancelled' %></span></td>
+        <td>
+          <% if (o.status === 'paid') { %>
+          <form method="post" action="/stores/<%= store.id %>/orders/<%= o.id %>/status" onsubmit="return confirm('Mark order <%= o.number %> as refunded? Refund it in Stripe too.')">
+            <input type="hidden" name="status" value="refunded"><button class="btn small">Mark refunded</button>
+          </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+</section>
+
+<details class="card" id="payments-help" <%= payReady ? '' : 'open' %>>
+  <summary><strong>Setting up payments</strong> <%= payReady ? (payTest ? '(test mode)' : '(live)') : '(not set up)' %></summary>
+  <ol class="small">
+    <li>Create a free account at stripe.com (or sign in) and stay in <strong>Test mode</strong> to start.</li>
+    <li>In Stripe: Developers → API keys. Copy the <strong>Secret key</strong> (starts with <code>sk_test_</code>).</li>
+    <li>In Render: your service → Environment → add <code>STRIPE_SECRET_KEY</code> with that key. Save and redeploy.</li>
+    <li>Recommended: in Stripe, Developers → Webhooks → Add endpoint <code><%= appBase %>/stripe/webhook</code> with the event <code>checkout.session.completed</code>. Copy its signing secret (<code>whsec_…</code>) into Render as <code>STRIPE_WEBHOOK_SECRET</code>. <%= hookReady ? '✓ Set.' : 'Not set yet: orders still confirm when the buyer returns from paying, but this catches buyers who close the page early.' %></li>
+    <li>When everything works with test cards, switch both to your <strong>live</strong> keys.</li>
+  </ol>
+</details>
+<script>
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => navigator.clipboard.writeText(b.dataset.copy).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy link', 1500); })));
+document.querySelectorAll('.sizebox input[type=checkbox]').forEach(c => c.addEventListener('change', () => c.closest('.sizebox').classList.toggle('on', c.checked)));
+</script>
+<%- include('partials/footer') %>

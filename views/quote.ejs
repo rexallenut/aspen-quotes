@@ -226,6 +226,22 @@
   <% } %>
 <% } %>
 </section>
+<% if (can('manage_stores') && q.stage !== 'invoice') { %>
+<section class="card" id="webstore">
+  <div class="row between">
+    <div>
+      <h2>Team webstore</h2>
+      <p class="muted small" style="margin:0">Sell these items online to parents or members: they pick sizes and pay by card, then every order comes back as one job.</p>
+    </div>
+    <form method="post" action="/quotes/<%= q.id %>/webstore"><button class="btn">Create webstore</button></form>
+  </div>
+  <% if (locals.stores && stores.length) { %>
+  <ul class="small" style="margin:10px 0 0">
+    <% stores.forEach(st => { %><li><a href="/stores/<%= st.id %>"><%= st.title %></a> <span class="muted">/<%= st.slug %> · <%= st.status %></span></li><% }) %>
+  </ul>
+  <% } %>
+</section>
+<% } %>
 
 <!-- ================= DESIGNS ================= -->
 <section class="card" id="designs">

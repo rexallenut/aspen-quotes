@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title><%= title %></title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="public shoppage">
+<% if (order.test_mode) { %><div class="testbar">TEST ORDER: no real money was charged.</div><% } %>
+<main class="shopwrap narrowshop">
+  <header class="shophead">
+    <div class="shopbrand"><% if (locals.logoUrl) { %><img src="<%= logoUrl %>" alt="<%= shop.name %>" class="shoplogo"><% } else { %><strong><%= shop.name %></strong><% } %></div>
+    <h1><%= order.status === 'paid' ? 'Thank you!' : 'Almost done…' %></h1>
+  </header>
+  <section class="card">
+    <% if (order.status === 'paid') { %>
+      <p>Your order <strong><%= order.number %></strong> is paid<%= order.emailed_at ? ', and a receipt is on its way to ' + order.email : '' %>.</p>
+    <% } else { %>
+      <p>We're confirming your payment for order <strong><%= order.number %></strong>. This usually takes a few seconds. <a href="">Refresh this page</a>.</p>
+      <% if (problem) { %><p class="muted small"><%= problem %></p><% } %>
+    <% } %>
+    <table class="list">
+      <% lines.forEach(l => { %><tr><td><%= l.qty %> × <%= l.item_name %><% if (l.size) { %> (<%= l.size %>)<% } %><% if (l.name_text || l.number_text) { %><div class="muted small"><%= [l.name_text, l.number_text && '#' + l.number_text].filter(Boolean).join(' ') %></div><% } %></td><td class="num"><%= money(l.unit_price * l.qty) %></td></tr><% }) %>
+      <% if (order.shipping) { %><tr><td>Shipping</td><td class="num"><%= money(order.shipping) %></td></tr><% } %>
+      <% if (order.tax) { %><tr><td>Sales tax</td><td class="num"><%= money(order.tax) %></td></tr><% } %>
+      <tr><td><strong>Total</strong></td><td class="num"><strong><%= money(order.total) %></strong></td></tr>
+    </table>
+    <p class="small">
+      Everything is printed together after the store closes<%= store.closes_on ? ' on ' + fmtDay(store.closes_on) : '' %>.
+      <%= order.delivery === 'ship' ? 'We\'ll ship it to ' + [order.ship_street, order.ship_city, order.ship_state, order.ship_zip].filter(Boolean).join(', ') + '.' : (store.pickup_note || 'Orders are delivered to the team for pickup.') %>
+    </p>
+    <p><a class="btn" href="<%= base %>">Back to the store</a></p>
+  </section>
+  <% if (order.status === 'paid') { %><script>try { localStorage.removeItem(<%- JSON.stringify('cart:' + store.slug).replace(/</g, '\\u003c') %>); } catch (e) {}</script><% } %>
+</main>
+</body>
+</html>

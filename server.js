@@ -108,6 +108,14 @@ app.use((req, res, next) => {
 // reads or sets a sign-in cookie; the handler is filled in once the modules load.
 const lateHandlers = {};
 app.all('/mcp', (req, res, next) => (lateHandlers.mcp ? lateHandlers.mcp(req, res, next) : next()));
+// Stripe's payment notifications for webstores (lib/stores.js): needs the raw, unparsed body to check Stripe's signature.
+app.post('/stripe/webhook', (req, res, next) => (lateHandlers.stripeWebhook ? lateHandlers.stripeWebhook(req, res, next) : res.sendStatus(503)));
+// Team webstores live on their own address (shop.aspenbrandworks.com/<store>). On that address, every page is a
+// store page: shop.…/mapletonsoccer is served as /shop/mapletonsoccer, and staff pages simply don't exist there.
+app.use((req, res, next) => {
+  if (/^shop\./i.test(req.hostname || '') && !/^\/(static|shop|healthz|stripe|logo)(\/|$)/.test(req.path)) req.url = '/shop' + (req.url === '/' ? '' : req.url);
+  next();
+});
 app.get('/healthz', (req, res) => { try { db.prepare('SELECT 1').get(); res.type('text').send('ok'); } catch { res.status(500).type('text').send('database error'); } });
 app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 // Install on phones ("Add to Home Screen"): the app description and a small background helper.
@@ -646,7 +654,8 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
   const stageName = STAGE_LABELS[data.q.stage] || 'Quote';
   const requestInfo = data.q.request_info ? JSON.parse(data.q.request_info) : null;
   const views = db.prepare('SELECT viewed_at, stage, device FROM quote_views WHERE quote_id = ? ORDER BY id DESC LIMIT 10').all(data.q.id);
-  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, views, screenExtra: screenExtra(), editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
+  const stores = db.prepare('SELECT id, slug, title, status FROM stores WHERE quote_id = ? ORDER BY id DESC').all(data.q.id);
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
     requestInfo, requestFiles: requestInfo ? ctx.requestFilesFor(data.q.id) : [],
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
     locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
@@ -1079,6 +1088,7 @@ require('./lib/api')(app, ctx);
 require('./lib/ai')(app, ctx);
 require('./lib/search')(app, ctx);
 require('./lib/workflow')(app, ctx);
+require('./lib/stores')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);
 require('./lib/reports')(app, ctx);

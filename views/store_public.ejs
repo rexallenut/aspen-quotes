@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title><%= store.title %> · <%= shop.name %></title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="public shoppage">
+<% if (preview) { %><div class="previewbar">Preview: this store is still a draft, so only staff can see it. Open it from the store page when it's ready.</div><% } %>
+<% if (payTest) { %><div class="testbar">TEST MODE: use card 4242 4242 4242 4242, any future date, any CVC. No real money is charged.</div><% } %>
+<main class="shopwrap">
+  <header class="shophead">
+    <div class="shopbrand">
+      <% if (locals.logoUrl) { %><img src="<%= logoUrl %>" alt="<%= shop.name %>" class="shoplogo"><% } else { %><strong><%= shop.name %></strong><% } %>
+    </div>
+    <h1><%= store.title %></h1>
+    <% if (openNow && store.closes_on) { %><div class="closepill">Orders close <%= fmtDay(store.closes_on) %></div><% } %>
+    <% if (store.welcome) { %><p class="pre shopwelcome"><%= store.welcome %></p><% } %>
+  </header>
+
+  <% if (!openNow) { %>
+    <div class="card shopclosed">
+      <h2><%= store.status === 'draft' ? 'This store isn\'t open yet.' : 'This store is closed.' %></h2>
+      <p class="muted">Questions? Contact <%= shop.name %><%= shop.email ? ' at ' + shop.email : '' %><%= shop.phone ? ' or ' + shop.phone : '' %>.</p>
+    </div>
+  <% } %>
+  <div class="shopnote" id="cancelNote" hidden>Payment was cancelled. Your cart is still here.</div>
+
+  <section class="shopgrid">
+    <% items.forEach(it => { const sizes = it.kind === 'apparel' ? it.sizes : ['One size']; %>
+    <article class="shopitem" data-item="<%= it.id %>">
+      <div class="shopimg"><% if (it.image) { %><img src="<%= base %>/img/<%= it.id %>" alt="<%= it.name %>" loading="lazy"><% } else { %><span><%= it.color || it.name %></span><% } %></div>
+      <div class="shopinfo">
+        <h3><%= it.name %></h3>
+        <div class="muted small"><%= [it.color, it.style].filter(Boolean).join(' · ') %></div>
+        <% if (it.description) { %><p class="small pre"><%= it.description %></p><% } %>
+        <div class="shopprice">$<%= it.from.toFixed(2) %><% if (new Set(Object.values(it.prices)).size > 1) { %><span class="muted small"> and up</span><% } %></div>
+        <% if (openNow) { %>
+        <div class="shopchoose">
+          <% if (it.kind === 'apparel') { %>
+          <label>Size <select class="pickSize">
+            <% sizes.forEach(z => { %><option value="<%= z %>" data-price="<%= it.prices[z] %>"><%= z %><%= it.prices[z] !== it.from ? ' (+$' + (it.prices[z] - it.from).toFixed(2) + ')' : '' %></option><% }) %>
+          </select></label>
+          <% } %>
+          <label>Qty <input type="number" class="pickQty" min="1" max="100" value="1" inputmode="numeric"></label>
+        </div>
+        <% if (it.personalize) { %>
+        <div class="shoppersonal">
+          <label>Name on it <span class="muted">(optional)</span><input class="pickName" maxlength="20" autocomplete="off"></label>
+          <label>Number <input class="pickNumber" maxlength="3" inputmode="numeric" pattern="\d{1,3}" autocomplete="off"></label>
+          <% if (store.name_fee > 0) { %><div class="muted small">+$<%= Number(store.name_fee).toFixed(2) %> each with a name or number</div><% } %>
+        </div>
+        <% } %>
+        <button type="button" class="btn primary addBtn">Add to cart</button>
+        <% } %>
+      </div>
+    </article>
+    <% }) %>
+  </section>
+
+  <% if (openNow) { %>
+  <section class="card shopcart" id="cart">
+    <h2>Your order</h2>
+    <div id="cartEmpty" class="muted">Your cart is empty.</div>
+    <table class="list" id="cartTable" hidden><tbody></tbody></table>
+    <div id="cartTotals" hidden>
+      <div class="row between"><span>Items</span><span id="tSub"></span></div>
+      <div class="row between" id="tShipRow" hidden><span>Shipping</span><span id="tShip"></span></div>
+      <div class="row between" id="tTaxRow" <%= rate ? '' : 'hidden' %>><span>Sales tax (<%= rate %>%)</span><span id="tTax"></span></div>
+      <div class="row between shoptotal"><strong>Total</strong><strong id="tTotal"></strong></div>
+    </div>
+    <form id="checkoutForm" hidden novalidate>
+      <h3>Your details</h3>
+      <div class="grid2">
+        <label>Your name <input name="name" autocomplete="name" required maxlength="120"></label>
+        <label>Email (for your receipt) <input name="email" type="email" autocomplete="email" required maxlength="160"></label>
+        <label>Phone <span class="muted">(optional)</span><input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+        <label>Player / student name <span class="muted">(helps sort orders)</span><input name="player" maxlength="120"></label>
+      </div>
+      <fieldset class="shopdelivery">
+        <legend>Delivery</legend>
+        <% if (store.allow_pickup) { %><label class="check"><input type="radio" name="delivery" value="pickup" checked> <span>Pick up with the team<% if (store.pickup_note) { %><span class="muted small"> · <%= store.pickup_note %></span><% } %></span></label><% } %>
+        <% if (store.allow_ship) { %><label class="check"><input type="radio" name="delivery" value="ship" <%= store.allow_pickup ? '' : 'checked' %>> <span>Ship to me<%= store.ship_fee > 0 ? ' (+$' + Number(store.ship_fee).toFixed(2) + ')' : '' %></span></label><% } %>
+      </fieldset>
+      <div id="shipFields" hidden class="grid2">
+        <label>Street <input name="ship_street" autocomplete="street-address" maxlength="160"></label>
+        <label>City <input name="ship_city" autocomplete="address-level2" maxlength="80"></label>
+        <label>State <input name="ship_state" autocomplete="address-level1" maxlength="2" placeholder="UT"></label>
+        <label>ZIP <input name="ship_zip" autocomplete="postal-code" maxlength="10" inputmode="numeric"></label>
+      </div>
+      <p class="overdue small" id="coError" hidden></p>
+      <button class="btn primary big" id="payBtn" type="submit">Pay with card</button>
+      <p class="muted small">You'll pay on Stripe's secure page. <%= shop.name %> never sees your card number.</p>
+    </form>
+  </section>
+  <a href="#cart" class="cartbar" id="cartBar" hidden><span id="cartCount"></span><strong id="cartBarTotal"></strong><span>Checkout →</span></a>
+  <% } %>
+  <footer class="muted small shopfoot"><%= shop.name %><%= shop.phone ? ' · ' + shop.phone : '' %><%= shop.email ? ' · ' + shop.email : '' %></footer>
+</main>
+<% if (openNow) { %>
+<script>
+(function () {
+  const SLUG = <%- JSON.stringify(store.slug).replace(/</g, '\\u003c') %>, RATE = <%= Number(rate) %>, SHIP = <%= Number(store.ship_fee || 0) %>, NAMEFEE = <%= Number(store.name_fee || 0) %>;
+  const ITEMS = <%- JSON.stringify(Object.fromEntries(items.map(i => [i.id, { name: i.name, prices: i.prices, personalize: !!i.personalize }]))).replace(/</g, '\\u003c') %>;
+  const KEY = 'cart:' + SLUG;
+  let cart = [], cartInView = false;
+  // The cart lives only in this browser. Prices shown here are for display; the shop recalculates them at checkout.
+  try { cart = JSON.parse(localStorage.getItem(KEY) || '[]').filter(l => ITEMS[l.item]); } catch (e) { cart = []; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} };
+  const $ = s => document.querySelector(s);
+  const fmt = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
+  const unit = l => { const it = ITEMS[l.item]; return (it.prices[l.size] || 0) + ((l.name_text || l.number_text) && it.personalize ? NAMEFEE : 0); };
+  if (/cancelled=1/.test(location.search)) $('#cancelNote').hidden = false;
+
+  document.querySelectorAll('.shopitem').forEach(card => {
+    const btn = card.querySelector('.addBtn'); if (!btn) return;
+    btn.addEventListener('click', () => {
+      const item = Number(card.dataset.item), sizeSel = card.querySelector('.pickSize');
+      const qty = Math.max(1, Math.min(100, parseInt(card.querySelector('.pickQty').value, 10) || 1));
+      const nm = card.querySelector('.pickName'), no = card.querySelector('.pickNumber');
+      const line = { item, size: sizeSel ? sizeSel.value : 'One size', qty, name_text: nm ? nm.value.trim().slice(0, 20) : '', number_text: no ? no.value.replace(/\D/g, '').slice(0, 3) : '' };
+      const same = cart.find(l => l.item === line.item && l.size === line.size && l.name_text === line.name_text && l.number_text === line.number_text);
+      if (same) same.qty = Math.min(100, same.qty + qty); else cart.push(line);
+      save(); render();
+      btn.textContent = 'Added ✓'; setTimeout(() => { btn.textContent = 'Add to cart'; }, 1200);
+      if (nm) nm.value = ''; if (no) no.value = '';
+    });
+  });
+
+  function totals() {
+    const sub = cart.reduce((t, l) => t + unit(l) * l.qty, 0);
+    const ship = (document.querySelector('input[name=delivery]:checked') || {}).value === 'ship' ? SHIP : 0;
+    const tax = Math.round(sub * RATE) / 100;
+    return { sub, ship, tax, total: sub + ship + tax };
+  }
+  function render() {
+    const tb = $('#cartTable tbody'); tb.textContent = '';
+    cart.forEach((l, i) => {
+      const tr = document.createElement('tr');
+      const d = document.createElement('td');
+      const extra = [l.size !== 'One size' ? l.size : '', l.name_text, l.number_text ? '#' + l.number_text : ''].filter(Boolean).join(' · ');
+      d.innerHTML = '<strong></strong><div class="muted small"></div>';
+      d.querySelector('strong').textContent = ITEMS[l.item].name; d.querySelector('div').textContent = extra;
+      const q = document.createElement('td'); q.className = 'nowrap';
+      const qi = document.createElement('input'); qi.type = 'number'; qi.min = 1; qi.max = 100; qi.value = l.qty; qi.className = 'cartqty'; qi.setAttribute('aria-label', 'Quantity');
+      qi.addEventListener('change', () => { l.qty = Math.max(1, Math.min(100, parseInt(qi.value, 10) || 1)); save(); render(); });
+      q.append(qi);
+      const p = document.createElement('td'); p.className = 'num'; p.textContent = fmt(unit(l) * l.qty);
+      const x = document.createElement('td'); const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'btn small'; rb.textContent = 'Remove';
+      rb.addEventListener('click', () => { cart.splice(i, 1); save(); render(); }); x.append(rb);
+      tr.append(d, q, p, x); tb.append(tr);
+    });
+    const has = cart.length > 0, t = totals();
+    $('#cartEmpty').hidden = has; $('#cartTable').hidden = !has; $('#cartTotals').hidden = !has; $('#checkoutForm').hidden = !has;
+    $('#tSub').textContent = fmt(t.sub); $('#tTax').textContent = fmt(t.tax); $('#tShip').textContent = fmt(t.ship); $('#tShipRow').hidden = !t.ship; $('#tTotal').textContent = fmt(t.total);
+    const n = cart.reduce((a, l) => a + l.qty, 0);
+    $('#cartBar').hidden = !has || cartInView; $('#cartCount').textContent = n + (n === 1 ? ' item' : ' items'); $('#cartBarTotal').textContent = fmt(t.total);
+    $('#shipFields').hidden = (document.querySelector('input[name=delivery]:checked') || {}).value !== 'ship';
+  }
+  document.querySelectorAll('input[name=delivery]').forEach(r => r.addEventListener('change', render));
+  // The "Checkout" bar at the bottom hides while the cart itself is on screen, so it never covers the form.
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { cartInView = es[0].isIntersecting; render(); }, { threshold: 0.05 }).observe($('#cart'));
+
+  $('#checkoutForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const f = ev.target, err = $('#coError'), btn = $('#payBtn');
+    err.hidden = true;
+    const body = Object.fromEntries(new FormData(f).entries());
+    body.lines = cart.map(l => ({ item: l.item, size: l.size, qty: l.qty, name_text: l.name_text, number_text: l.number_text }));
+    btn.disabled = true; btn.textContent = 'Starting payment…';
+    try {
+      const r = await fetch(location.pathname.replace(/\/+$/, '') + '/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
+      const j = await r.json().catch(() => ({}));
+      if (j.ok && j.url) { location.href = j.url; return; }
+      err.textContent = j.error || 'Something went wrong. Please try again.'; err.hidden = false;
+    } catch (e) { err.textContent = 'Couldn\'t reach the store. Check your connection and try again.'; err.hidden = false; }
+    btn.disabled = false; btn.textContent = 'Pay with card';
+  });
+  render();
+})();
+</script>
+<% } %>
+</body>
+</html>

@@ -220,6 +220,68 @@ db.exec(`CREATE TABLE IF NOT EXISTS quote_views (
   ip TEXT, device TEXT
 )`);
 db.exec('CREATE INDEX IF NOT EXISTS quote_views_q ON quote_views(quote_id, viewed_at)');
+
+// ---------- Team webstores ----------
+// A store is made from a quote: each garment becomes a product parents can buy until the close date.
+db.exec(`CREATE TABLE IF NOT EXISTS stores (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER REFERENCES quotes(id) ON DELETE SET NULL,   -- the quote it was made from
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
+  slug TEXT NOT NULL UNIQUE,                                   -- shop.aspenbrandworks.com/<slug>
+  title TEXT NOT NULL,
+  welcome TEXT,
+  status TEXT NOT NULL DEFAULT 'draft',                        -- draft, open, closed
+  closes_on TEXT,                                              -- last day to order (YYYY-MM-DD, shop time)
+  deliver_by TEXT,
+  allow_pickup INTEGER NOT NULL DEFAULT 1, pickup_note TEXT,
+  allow_ship INTEGER NOT NULL DEFAULT 0, ship_fee REAL NOT NULL DEFAULT 0,
+  tax_exempt INTEGER NOT NULL DEFAULT 0, tax_rate REAL NOT NULL DEFAULT 0,
+  markup_kind TEXT NOT NULL DEFAULT 'amount', markup REAL NOT NULL DEFAULT 0,   -- fundraising added to each item
+  name_fee REAL NOT NULL DEFAULT 0,                            -- for names/numbers on items that allow them
+  contact_email TEXT,                                          -- coach: gets the order summary
+  job_id INTEGER REFERENCES quotes(id) ON DELETE SET NULL,     -- the job made when the store closed
+  created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS store_items (
+  id INTEGER PRIMARY KEY,
+  store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  quote_item_id INTEGER,                       -- the garment on the quote it came from (copied, so later quote edits don't change the store)
+  position INTEGER NOT NULL DEFAULT 0,
+  name TEXT NOT NULL, description TEXT, style TEXT, color TEXT,
+  kind TEXT NOT NULL DEFAULT 'apparel',        -- apparel (sizes) or product (one size)
+  price REAL NOT NULL,                         -- base price before fundraising and size upcharges
+  sizes TEXT NOT NULL DEFAULT '[]',            -- sizes offered, in order
+  upcharges TEXT NOT NULL DEFAULT '{}',        -- {"2XL": 2, ...}
+  personalize INTEGER NOT NULL DEFAULT 0,      -- buyers may add a name / number
+  image TEXT,                                  -- file in the uploads folder
+  active INTEGER NOT NULL DEFAULT 1,
+  snapshot TEXT                                -- the garment and designs as they were on the quote (JSON)
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS store_orders (
+  id INTEGER PRIMARY KEY,
+  store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  number TEXT NOT NULL UNIQUE,                 -- e.g. MAP-1004
+  status TEXT NOT NULL DEFAULT 'pending',      -- pending (at payment page), paid, cancelled, refunded, expired
+  buyer_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT, player TEXT,
+  delivery TEXT NOT NULL DEFAULT 'pickup',     -- pickup or ship
+  ship_name TEXT, ship_street TEXT, ship_city TEXT, ship_state TEXT, ship_zip TEXT,
+  subtotal REAL NOT NULL, fundraising REAL NOT NULL DEFAULT 0, shipping REAL NOT NULL DEFAULT 0, tax REAL NOT NULL DEFAULT 0, total REAL NOT NULL,
+  payment_session TEXT, payment_ref TEXT, test_mode INTEGER NOT NULL DEFAULT 0,
+  paid_at TEXT, emailed_at TEXT, note TEXT, ip TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS store_order_lines (
+  id INTEGER PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES store_orders(id) ON DELETE CASCADE,
+  store_item_id INTEGER NOT NULL REFERENCES store_items(id),
+  item_name TEXT NOT NULL, size TEXT, qty INTEGER NOT NULL,
+  name_text TEXT, number_text TEXT,
+  unit_price REAL NOT NULL,                    -- what the buyer paid each, all in (before tax)
+  fundraising_each REAL NOT NULL DEFAULT 0
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS store_orders_store ON store_orders(store_id, status)');
+db.exec('CREATE INDEX IF NOT EXISTS store_lines_order ON store_order_lines(order_id)');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS store_orders_session ON store_orders(payment_session) WHERE payment_session IS NOT NULL');
 addColumn('quotes', 'discount_label', 'TEXT');                         // reason shown to the customer
 addColumn('quotes', 'inv_tax', 'REAL');
 addColumn('quotes', 'inv_tax_rate', 'REAL');

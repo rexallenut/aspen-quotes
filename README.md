@@ -247,6 +247,22 @@ Owner → Admin → **AI assistants**. Everything is off until you turn it on.
 - A complete style number still goes straight to its colors. SanMar stays first when it's connected.
 - The app downloads S&S's style list (numbers and names only) once a day, so suggestions are instant and don't use up S&S lookups.
 
+## Version 14.8.1: Lookup fixes from the live S&S test
+- Typing a number that's a complete style for one brand but the start of others ("500") now lists all of them, exact match first, instead of jumping to one. A complete style plus a color ("5000 black") still goes straight to the colors.
+- Fixed: a complete S&S style number could be read by S&S as its internal ID and return a different product (e.g. "500" returned a Bulwark jean).
+- SanMar "didn't accept the sign-in" messages now include SanMar's exact words (with sign-in details blanked out), to make setup problems easier to fix.
+
+## Version 15: Team webstores
+Turn a quote into an online store where parents or members choose sizes and pay by card; when it closes, every order becomes one job.
+- **Create:** on a quote, **Create webstore**. Each garment becomes an item, priced from the quote (garment + decoration + a share of setup, rounded up to the next 50¢). Edit names, prices, sizes, size upcharges and pictures.
+- **Settings per store:** address (`shop.aspenbrandworks.com/<name>`), close date, welcome message, pickup and/or shipping (with a shipping charge), fundraising added to each item ($ or %), names/numbers with a fee, sales tax rate or tax-exempt, coach's email.
+- **Parents:** a phone-friendly store with a cart; they pay on Stripe's secure page (the app never sees card numbers) and get an email receipt.
+- **Staff:** live sales, pieces, fundraising, sizes ordered per item, the order list, a CSV handout list, QR code.
+- **Closing:** stores close themselves after the last day (staff and the coach are told), then **Make the job** creates one job with every paid size, the quote's designs and mockups, and the names/numbers list.
+- **Safety:** prices are always recalculated by the app (a tampered browser can't change them); payments are confirmed with Stripe directly and by Stripe's signed notifications; drafts are hidden from the public; on the shop address only store pages exist.
+- **Render settings:** `STRIPE_SECRET_KEY` (test key `sk_test_…` first), `STRIPE_WEBHOOK_SECRET` (recommended), `SHOP_HOST=shop.aspenbrandworks.com` once that domain is added.
+- New permission **"Create and run team webstores"**: on for Sales, Department managers, Managers and Owners.
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.
