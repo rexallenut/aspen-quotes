@@ -24,7 +24,7 @@
     <a href="/dashboard" class="<%= isOn('/dashboard') ? 'on' : '' %>">Dashboard</a>
     <% if (can('view_quotes')) { %><a href="/quotes" class="<%= isOn('/quotes') ? 'on' : '' %>">Quotes</a><% } %>
     <% if (can('view_jobs')) { %><a href="/jobs" class="<%= isOn('/jobs') ? 'on' : '' %>">Jobs</a><% } %>
-    <% if (can('manage_stores')) { const ms = menuStores(); %>
+    <% if (can('manage_stores')) { const ms = typeof menuStores === 'function' ? menuStores() : []; %>
       <details class="adminmenu storesmenu">
         <summary class="<%= isOn('/stores') ? 'on' : '' %>">Webstores ▾</summary>
         <div class="menu">
@@ -114,4 +114,9 @@
 </script>
 <% } %>
 <main class="<%= user ? '' : 'narrow' %>">
+<% const uploadCheck = locals.uploadCheck; if (user && ['owner', 'manager'].includes(user.position) && uploadCheck && uploadCheck.checked && !uploadCheck.ok) { const bad = [...uploadCheck.missing.map(f => f + ' (missing)'), ...uploadCheck.changed]; %>
+  <div class="flash err uploadwarn"><strong>⚠ The last upload looks incomplete.</strong> <%= bad.length %> file<%= bad.length === 1 ? ' is' : 's are' %> missing or from a different version<%= uploadCheck.versionMismatch ? ' (package.json says ' + uploadCheck.versionMismatch.package + ', the files list says ' + uploadCheck.versionMismatch.manifest + ')' : '' %>, which can cause errors.
+    Upload the whole app again (in two rounds: first the <code>views</code> folder, then everything else).
+    <details><summary>Which files</summary><div class="small"><%= bad.slice(0, 60).join(', ') %><%= bad.length > 60 ? ' …' : '' %></div></details></div>
+<% } %>
 <% if (flash) { %><div class="flash <%= flash.type %>"><%= flash.msg %></div><% } %>
