@@ -237,6 +237,23 @@ test('staff page, CSV list, close into one job', async () => {
   assert.match(html, /job made/);
 });
 
+test('the Webstores menu drops down with every store', async () => {
+  const html = await (await owner.get('/dashboard')).text();
+  assert.match(html, /Webstores ▾/);
+  assert.match(html, new RegExp(`href="/stores/${S.sid}"[\\s\\S]*?Closed · job made`));
+  assert.match(html, /All webstores →/);
+});
+
+test("the customer's page lists their webstores", async () => {
+  const cid = sql('SELECT customer_id FROM stores WHERE id = ?', S.sid)[0].customer_id;
+  const html = await (await owner.get(`/customers/${cid}`)).text();
+  assert.match(html, /Webstores \(1\)/);
+  assert.match(html, new RegExp(`/stores/${S.sid}`));
+  assert.match(html, /Closed · job made/); assert.match(html, /2 orders/);
+  const other = Number(sql("INSERT INTO customers (name) VALUES ('No Stores Co') RETURNING id")[0].id);
+  assert.match(await (await owner.get(`/customers/${other}`)).text(), /Webstores \(0\)[\s\S]*No webstores yet/);
+});
+
 test('a store past its close date stops taking orders', async () => {
   const r = await owner.post(`/quotes/${S.qid}/webstore`);
   const sid = Number(r.headers.get('location').split('/').pop());

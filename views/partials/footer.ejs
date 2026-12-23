@@ -2,6 +2,10 @@
 <% if (locals.user && (user.position === 'owner' || user.position === 'manager')) { %><footer class="appfooter noprint">Version <%= APP_VERSION %></footer><% } %>
 <% if (locals.user) { %><script src="/static/js/sort.js" defer></script><% } %>
 <% if (locals.user) { %><script>
+// Dropdown buttons close when you click somewhere else or press Escape.
+const DROPS = 'details.dropmenu[open], details.adminmenu[open]';
+document.addEventListener('click', e => document.querySelectorAll(DROPS).forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll(DROPS).forEach(d => { d.open = false; }); });
 // Press "/" anywhere (except while typing) to jump to the search box.
 document.addEventListener('keydown', e => {
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;

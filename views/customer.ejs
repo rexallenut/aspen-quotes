@@ -8,6 +8,23 @@
   </div>
   <div class="row">
     <a class="btn" href="/customers/<%= c.id %>/edit">Edit</a>
+    <% if (locals.stores) { %>
+    <details class="dropmenu">
+      <summary class="btn">🛍 Webstores (<%= stores.length %>) ▾</summary>
+      <div class="dropmenu-list">
+        <% if (!stores.length) { %>
+          <div class="dropmenu-empty muted small">No webstores yet. Open one of this customer's quotes and click <strong>Create webstore</strong>.</div>
+        <% } %>
+        <% stores.forEach(st => { const open = st.status === 'open' && (!st.closes_on || today <= st.closes_on); %>
+          <a href="/stores/<%= st.id %>">
+            <strong><%= st.title %></strong>
+            <span class="status <%= open ? 's-approved' : st.status === 'draft' ? 's-draft' : 's-sent' %>"><%= open ? 'Open' : st.status === 'draft' ? 'Draft' : st.job_id ? 'Closed · job made' : 'Closed' %></span>
+            <span class="muted small">/<%= st.slug %> · <%= st.orders %> order<%= st.orders === 1 ? '' : 's' %> · <%= money(st.sales) %><%= open && st.closes_on ? ' · closes ' + fmtDay(st.closes_on) : '' %></span>
+          </a>
+        <% }) %>
+      </div>
+    </details>
+    <% } %>
     <form method="post" action="/quotes"><input type="hidden" name="customer_id" value="<%= c.id %>"><button class="btn primary">+ New quote</button></form>
     <% if (can('archive') && !c.archived_at) { %>
       <form method="post" action="/customers/<%= c.id %>/archive" onsubmit="return confirm('Archive this customer? They\'ll be hidden from the customer list and the new-quote picker. Nothing is deleted.')"><input type="hidden" name="back" value="/customers"><button class="btn">🗄 Archive</button></form>

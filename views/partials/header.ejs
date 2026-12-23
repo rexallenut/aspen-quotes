@@ -24,6 +24,19 @@
     <a href="/dashboard" class="<%= isOn('/dashboard') ? 'on' : '' %>">Dashboard</a>
     <% if (can('view_quotes')) { %><a href="/quotes" class="<%= isOn('/quotes') ? 'on' : '' %>">Quotes</a><% } %>
     <% if (can('view_jobs')) { %><a href="/jobs" class="<%= isOn('/jobs') ? 'on' : '' %>">Jobs</a><% } %>
+    <% if (can('manage_stores')) { const ms = menuStores(); %>
+      <details class="adminmenu storesmenu">
+        <summary class="<%= isOn('/stores') ? 'on' : '' %>">Webstores ▾</summary>
+        <div class="menu">
+          <% ms.forEach(st => { const open = st.status === 'open' && (!st.closes_on || today <= st.closes_on); %>
+            <a href="/stores/<%= st.id %>"><span class="dot <%= open ? 'dot-open' : st.status === 'draft' ? 'dot-draft' : 'dot-closed' %>"></span><%= st.title %>
+              <span class="menusub"><%= open ? 'Open' + (st.closes_on ? ' · closes ' + fmtDay(st.closes_on) : '') : st.status === 'draft' ? 'Draft' : st.job_id ? 'Closed · job made' : 'Closed' %></span></a>
+          <% }) %>
+          <% if (!ms.length) { %><span class="menunote">No webstores yet. Create one from a quote.</span><% } %>
+          <a href="/stores" class="menuall">All webstores →</a>
+        </div>
+      </details>
+    <% } %>
     <% if (can('view_invoices')) { %><a href="/invoices" class="<%= isOn('/invoices') ? 'on' : '' %>">Invoices</a><% } %>
     <% if (can('view_jobs')) { %><a href="/calendar" class="<%= isOn('/calendar') ? 'on' : '' %>">Calendar</a><% } %>
     <% if (can('view_quotes')) { %><a href="/customers" class="<%= isOn('/customers') ? 'on' : '' %>">Customers</a><% } %>
