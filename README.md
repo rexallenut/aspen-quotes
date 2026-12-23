@@ -273,6 +273,13 @@ Turn a quote into an online store where parents or members choose sizes and pay 
 - If even the error page can't be shown, a plain page with the error code appears instead of a bare "Internal Server Error".
 - 15.1.2: the check ignores `package-lock.json` (Render rewrites it) and hidden files starting with a dot (Macs hide them, so they're often not uploaded).
 
+
+## Version 15.2: Deposits, card payments and charge accounts
+
+- **Required deposits.** Every quote has one: the default in Admin → Payments & deposits (50% to start), or a % or $ amount staff set in the quote's Totals box. A quote can't become a job until the deposit is paid, unless someone with "Start a job before its required deposit is paid" (Owners and Managers by default) checks "Start without the deposit". That is logged.
+- **Card payments.** Customers can pay the deposit after approving, and invoice balances, from their link. Staff can also take a card in the shop: Payments → "Take a card payment in the shop" opens Stripe's card page on the shop's screen. Each payment records itself in Payments. Stripe test mode works for all of this.
+- **Charge accounts** (BYU and other customers who pay on invoice). On the customer's page, Owners and Managers turn on Charge account and set a credit limit. Approvals that would put the account over its limit are refused, both on the customer's link and when staff start the job. Charge accounts need no deposit unless one is set on the quote.
+- New permissions: "Take card payments in the shop…" (Sales and Department managers have it by default), "Start a job before its required deposit is paid" and "Set up charge accounts and credit limits" (Owners and Managers).
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

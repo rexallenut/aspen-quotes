@@ -165,6 +165,9 @@ table.doctotals td { padding: 6px 0; }
 .approvebox details { margin-top: 16px; }
 .approvebox summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .approvebox details form { margin-top: 12px; }
+.paybox { border: 2px solid var(--ok); border-radius: 10px; padding: 20px; margin: 24px 0; }
+.paybox h2 { margin-top: 0; }
+.paybox .testnote { background: #fff7d6; color: #6b5200; padding: 8px 10px; border-radius: 6px; }
 .approvedbox { background: var(--ok-bg); color: var(--ok); padding: 16px; border-radius: 10px; margin: 24px 0; font-size: 16px; }
 .terms { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 main.doc footer { margin-top: 24px; text-align: center; }
@@ -194,7 +197,7 @@ table.grid.adders input.wide { width: 320px; text-align: left; }
 .logo-setting { display: flex; gap: 16px; align-items: flex-start; }
 .logo-preview { width: 200px; height: 110px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #fafbfc; }
 .logo-preview img { max-width: 184px; max-height: 96px; object-fit: contain; }
-@media print { .previewbar, .approvebox, .pubmock form { display: none; } body.public { background: #fff; } main.doc { box-shadow: none; margin: 0; } }
+@media print { .previewbar, .approvebox, .paybox, .pubmock form { display: none; } body.public { background: #fff; } main.doc { box-shadow: none; margin: 0; } }
 @media (max-width: 640px) { .doclogo { height: 60px; } .brandblock { gap: 10px; } }
 
 /* ---------- v2: workflow, dashboard, calendar, time, reports ---------- */
@@ -636,3 +639,7 @@ th.sorted-desc::after { content: ' ▼'; opacity: .9; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot-open { background: #1a7f37; } .dot-draft { background: #d0d5dd; } .dot-closed { background: #98a2b3; }
 @media (max-width: 760px) { .storesmenu .menusub, .storesmenu .menunote { color: #98a2b3; } }
+
+.depositbox { border-top: 1px solid var(--line, #e5e5e5); margin-top: 10px; padding-top: 10px; }
+.ok-text { color: var(--ok); }
+.instore { background: var(--ok-bg); padding: 10px 12px; border-radius: 8px; flex-wrap: wrap; gap: 8px; }

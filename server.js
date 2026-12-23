@@ -526,7 +526,7 @@ app.get('/customers/:id(\\d+)', requireLogin, (req, res) => {
       (SELECT COUNT(*) FROM store_orders o WHERE o.store_id = s.id AND o.status = 'paid') AS orders,
       (SELECT COALESCE(SUM(total), 0) FROM store_orders o WHERE o.store_id = s.id AND o.status = 'paid') AS sales
     FROM stores s WHERE s.customer_id = ? ORDER BY s.id DESC`).all(c.id) : null;
-  res.render('customer', { title: c.name, c, quotes, stores, today: ctx.localDate(), bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
+  res.render('customer', { title: c.name, c, quotes, stores, credit: ctx.creditFor(c.id), today: ctx.localDate(), bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
     stmts: req.can('statements') && ctx.statementsFor ? ctx.statementsFor(c.id) : [], rate: ctx.interestRateFor ? ctx.interestRateFor(c) : null,
     BUCKETS: ctx.AGING_BUCKETS || [] });
 });
@@ -665,7 +665,8 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
   const requestInfo = data.q.request_info ? JSON.parse(data.q.request_info) : null;
   const views = db.prepare('SELECT viewed_at, stage, device FROM quote_views WHERE quote_id = ? ORDER BY id DESC LIMIT 10').all(data.q.id);
   const stores = db.prepare('SELECT id, slug, title, status FROM stores WHERE quote_id = ? ORDER BY id DESC').all(data.q.id);
-  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
+  const jx = ctx.jobExtras(data.q);
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...jx, cardPay: ctx.cardPayable(data.q, jx), cardInfo: ctx.cardPayInfo(), deposit: ctx.depositFor(data.q, jx), credit: ctx.creditFor(data.q.customer_id), creditOver: data.q.stage === 'quote' ? ctx.creditBlock(data.q) : null, stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
     requestInfo, requestFiles: requestInfo ? ctx.requestFilesFor(data.q.id) : [],
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
     locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
@@ -984,7 +985,7 @@ app.get('/q/:token', (req, res) => {
   if ((data.q.status === 'draft' || data.q.status === 'request') && !preview) return res.render('public_missing', { title: 'Quote not ready', notReady: true });
   const x = ctx.jobExtras(data.q);
   res.render('public_quote', { title: `${data.q.stage === 'invoice' ? 'Invoice' : 'Quote'} #${data.q.number}`, ...data,
-    payments: x.payments, paid: x.paid, balance: x.balance, amountDue: x.amountDue, finCharges: x.finCharges,
+    cardPay: ctx.cardPayable(data.q, x), cardInfo: ctx.cardPayInfo(), deposit: ctx.depositFor(data.q, x), payments: x.payments, paid: x.paid, balance: x.balance, amountDue: x.amountDue, finCharges: x.finCharges,
     preview, token: req.params.token, done: String(req.query.done || '') || null });
 });
 app.get('/q/:token/mockups/:mid', (req, res) => {
@@ -1037,6 +1038,15 @@ app.post('/q/:token/approve', (req, res) => {
   const q = publicGuard(req, res); if (!q) return;
   const name = signer(req.body);
   if (!name || !req.body.agree) return res.redirect(`/q/${req.params.token}?done=need_name#approve`);
+  if (q.status !== 'approved' && q.stage === 'quote') {
+    // Charge accounts can't approve past their credit limit.
+    const over = ctx.creditBlock(q);
+    if (over) {
+      logEvent(q.id, `Customer: ${name}`, 'Approval refused: over credit limit', `Limit ${money(over.limit)}, owing ${money(over.used)}, this ${money(over.add)}`, clientIp(req));
+      notify(watchersOf(q), `${name} tried to approve #${q.number} (${money(over.add)}), but it would put the account ${money(over.over)} over its ${money(over.limit)} credit limit.`, `/quotes/${q.id}`);
+      return res.redirect(`/q/${req.params.token}?done=credit_limit#approve`);
+    }
+  }
   if (q.status !== 'approved') {
     db.prepare('UPDATE quotes SET status = \'approved\', approved_at = datetime(\'now\'), approved_name = ?, updated_at = datetime(\'now\') WHERE id = ?').run(name, q.id);
     const t = loadQuote(q.id).totals;
@@ -1099,6 +1109,7 @@ require('./lib/ai')(app, ctx);
 require('./lib/search')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/stores')(app, ctx);
+require('./lib/quotepay')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);
 require('./lib/reports')(app, ctx);

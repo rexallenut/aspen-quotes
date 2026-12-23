@@ -282,6 +282,24 @@ db.exec(`CREATE TABLE IF NOT EXISTS store_order_lines (
 db.exec('CREATE INDEX IF NOT EXISTS store_orders_store ON store_orders(store_id, status)');
 db.exec('CREATE INDEX IF NOT EXISTS store_lines_order ON store_order_lines(order_id)');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS store_orders_session ON store_orders(payment_session) WHERE payment_session IS NOT NULL');
+// Card payments customers make on their quote or invoice page (deposits and balances).
+addColumn('quotes', 'deposit_percent', 'REAL');                        // blank = the shop's default deposit
+addColumn('quotes', 'deposit_amount', 'REAL');                         // a set $ deposit (used instead of the percent)
+addColumn('quotes', 'deposit_skipped_by', 'TEXT');                     // who started the job without the deposit
+// Charge accounts (customers who pay on invoice, like BYU): a credit limit the app won't let them go over.
+addColumn('customers', 'charge_account', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('customers', 'credit_limit', 'REAL');
+db.exec(`CREATE TABLE IF NOT EXISTS online_payments (
+  id INTEGER PRIMARY KEY,
+  quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,                          -- deposit or balance
+  amount REAL NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',      -- pending (at Stripe), paid, failed, expired
+  session TEXT, payment_ref TEXT, payment_id INTEGER REFERENCES payments(id) ON DELETE SET NULL,
+  test_mode INTEGER NOT NULL DEFAULT 0, ip TEXT, note TEXT, created_by INTEGER,   -- created_by: staff member, for in-shop card payments
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), paid_at TEXT
+)`);
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS online_payments_session ON online_payments(session) WHERE session IS NOT NULL');
 addColumn('quotes', 'discount_label', 'TEXT');                         // reason shown to the customer
 addColumn('quotes', 'inv_tax', 'REAL');
 addColumn('quotes', 'inv_tax_rate', 'REAL');
