@@ -159,13 +159,17 @@
       <% } %>
     </div>
     <div>
+<% const skipBox = deposit.due > 0.004 && can('skip_deposit') ? '<label class="check small"><input type="checkbox" name="skip_deposit" value="1"> Start without the deposit (' + money(deposit.due) + ' still due)</label>' : ''; %>
+      <% if (creditOver) { %><p class="overdue small" style="margin:0 0 8px">Over the credit limit: this <%= money(creditOver.add) %> job would put the account <%= money(creditOver.over) %> over its <%= money(creditOver.limit) %> limit. It can't be started until the limit is raised or payments come in.</p><% } %>
+      <% if (deposit.due > 0.004) { %><p class="small" style="margin:0 0 8px"><strong>Deposit required:</strong> <%= money(deposit.due) %> still due. <a href="#payments">Take or record it</a></p><% } else if (deposit.required > 0) { %><p class="small ok-text" style="margin:0 0 8px">Deposit paid ✓</p><% } %>
       <% if (q.status === 'approved') { %>
-        <form method="post" action="/quotes/<%= q.id %>/convert"><button class="btn primary big">Convert to job →</button></form>
+        <form method="post" action="/quotes/<%= q.id %>/convert" class="stack"><%- skipBox %><button class="btn primary big">Convert to job →</button></form>
       <% } else if (q.status !== 'draft') { %>
         <details>
           <summary class="small">Customer approved by phone or email? Convert it anyway</summary>
           <form method="post" action="/quotes/<%= q.id %>/convert" class="stack" style="margin-top:8px">
             <label>Who approved, and how? <input name="approved_name" placeholder="Jordan Miller, by phone" required></label>
+            <%- skipBox %>
             <button class="btn">Mark approved and convert to job</button>
           </form>
         </details>
@@ -511,12 +515,29 @@
       <tr><td>Sales tax (<%= totals.taxRate %>%)</td><td class="num"><%= money(totals.tax) %></td></tr>
       <tr class="grand"><td>Total</td><td class="num"><%= money(totals.total) %></td></tr>
     </table>
-    <p class="muted small">Card payments online will be added later. For now, record payments on the job.</p>
+    <% if (q.stage !== 'invoice') { %>
+    <div id="deposit" class="depositbox">
+      <div><strong>Deposit required:</strong> <%= deposit.text %><%= deposit.source === 'default' ? ' · shop default' : deposit.source === 'account' ? ' · charge account' : '' %>
+        <% if (deposit.required > 0) { %><span class="small muted"> · paid <%= money(Math.min(deposit.paid, deposit.required)) %><%= deposit.due > 0.004 ? ', ' + money(deposit.due) + ' due' : ' ✓' %></span><% } %>
+        <% if (deposit.skippedBy) { %><div class="small muted">Job started without the deposit by <%= deposit.skippedBy %>.</div><% } %></div>
+      <% if (can('edit_quotes', 'edit_invoices', 'take_payments')) { %>
+      <form method="post" action="/quotes/<%= q.id %>/deposit" class="row small" style="align-items:center;margin-top:6px">
+        <input name="deposit" inputmode="decimal" value="<%= q.deposit_amount ?? q.deposit_percent ?? '' %>" placeholder="<%= cardInfo.depositPercent %>" style="width:80px" aria-label="Deposit">
+        <select name="deposit_type" aria-label="Percent or dollars"><option value="percent" <%= q.deposit_amount == null ? 'selected' : '' %>>%</option><option value="amount" <%= q.deposit_amount != null ? 'selected' : '' %>>$</option></select>
+        <button class="btn">Set deposit</button>
+        <span class="muted">Blank = default (<%= cardInfo.depositPercent %>%<%= credit ? '; 0 for charge accounts' : '' %>). 0 = none.</span>
+      </form>
+      <% } %>
+    </div>
+    <% } %>
+    <% if (credit) { %><p class="small" style="margin:8px 0 0"><strong>Charge account</strong> · limit <%= money(credit.limit) %> · owing or in progress <%= money(credit.used) %> · available <strong class="<%= credit.available < 0 ? 'overdue' : '' %>"><%= money(credit.available) %></strong></p><% } %>
+    <% if (!cardInfo.ready) { %><p class="muted small">Online card payments are off until Stripe is set up. <% if (user.position === 'owner') { %><a href="/settings/payments">Card payments</a><% } %></p>
+    <% } else if (q.stage === 'quote' && cardInfo.quotes && deposit.required > 0) { %><p class="muted small">After approving, the customer can pay the deposit by card from their link<%= cardInfo.test ? ' (Stripe test mode)' : '' %>.</p><% } %>
   </div>
 </section>
 
 
-<% if ((q.stage !== 'quote' || q.status === 'approved') && can('view_invoices', 'edit_invoices')) { %>
+<% if ((q.stage !== 'quote' || !['draft', 'request'].includes(q.status)) && can('view_invoices', 'edit_invoices', 'take_payments')) { %>
 <section class="card" id="payments">
   <div class="pagehead"><h2>Payments</h2>
     <span class="muted">Paid <strong><%= money(paid) %></strong> of <%= money(amountDue) %> · Balance <strong><%= money(balance) %></strong></span></div>
@@ -541,15 +562,25 @@
     <% }) %>
   </table>
   <% } %>
-  <% if (can('edit_invoices')) { %>
+  <% if (can('edit_invoices', 'take_payments')) { %>
   <form method="post" action="/quotes/<%= q.id %>/payments" class="row" style="margin-top:10px">
-    <input type="number" step="0.01" min="0.01" name="amount" placeholder="Amount" value="<%= balance > 0 ? balance.toFixed(2) : '' %>" style="width:120px" required>
+    <input type="number" step="0.01" min="0.01" name="amount" placeholder="Amount" value="<%= q.stage !== 'invoice' && deposit.due > 0.004 ? deposit.due.toFixed(2) : balance > 0 ? balance.toFixed(2) : '' %>" style="width:120px" required>
     <select name="method"><option>Card</option><option>Check</option><option>Cash</option><option>ACH / bank transfer</option><option>Venmo / Zelle</option><option>Other</option></select>
     <input type="date" name="paid_on" value="<%= today %>">
     <input name="note" placeholder="Note (check #, deposit…)" style="flex:1">
     <button class="btn"><%= q.stage === 'invoice' ? 'Record payment' : 'Record deposit' %></button>
   </form>
+  <% const suggest = q.stage === 'invoice' ? balance : (deposit.due > 0.004 ? deposit.due : balance); %>
+  <% if (cardInfo.ready && balance > 0.004) { %>
+  <form method="post" action="/quotes/<%= q.id %>/charge" class="row instore" style="margin-top:10px;align-items:center">
+    <strong>Take a card payment in the shop:</strong>
+    <span>$ <input type="number" step="0.01" min="0.50" max="<%= balance.toFixed(2) %>" name="amount" value="<%= suggest > 0 ? suggest.toFixed(2) : '' %>" style="width:110px" required></span>
+    <button class="btn primary">Charge card<%= cardInfo.test ? ' (test)' : '' %></button>
+    <span class="small muted">Opens Stripe's secure card page on this screen for the customer to type or tap their card. It records here automatically.</span>
+  </form>
+  <% } else if (!cardInfo.ready) { %><p class="small muted" style="margin-top:8px">Card payments in the shop turn on once Stripe is set up (Admin → Payments &amp; deposits).</p><% } %>
   <% } %>
+  <% if (cardPay) { %><p class="small muted" style="margin-top:8px">The customer's link now shows: <strong><%= cardPay.label %></strong><%= cardInfo.test ? ' · test mode' : '' %></p><% } %>
 </section>
 <% } %>
 

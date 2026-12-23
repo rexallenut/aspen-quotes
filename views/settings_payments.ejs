@@ -1,0 +1,51 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Payments &amp; deposits</h1></div>
+<p class="muted" style="max-width:760px">Every quote has a required deposit (the default below, or what your staff set on the quote). A quote can't become a job until its deposit is paid, unless someone with the "Start a job before its required deposit is paid" permission skips it. Customers can pay a deposit after approving a quote, and pay an invoice balance, by card from the link you send them. Cards are taken on Stripe's secure page, so the shop never sees or stores card numbers. Each payment is recorded in the job's Payments automatically. Webstores use the same Stripe account.</p>
+
+<div class="twocol">
+<section class="card">
+  <h2>Stripe connection</h2>
+  <% if (!ready) { %>
+    <p class="overdue">Not set up. In Render → your app → Environment, add <code>STRIPE_SECRET_KEY</code> (use a <code>sk_test_…</code> key to try it out), then save and let it restart.</p>
+  <% } else { %>
+    <p><span class="status <%= test ? 's-sent' : 's-approved' %>"><%= test ? 'Test mode' : 'Live' %></span>
+      <%= test ? 'No real money moves. Pay with card 4242 4242 4242 4242, any future date, any CVC.' : 'Real cards are charged.' %></p>
+    <p class="small">Payment confirmations from Stripe (webhook): <strong><%= hook ? 'on' : 'off' %></strong>.
+      <%= hook ? '' : 'Payments still record when the customer returns to their link, but turning this on catches anyone who closes the window early.' %></p>
+    <% if (!hook) { %><p class="small muted">In Stripe → Developers → Webhooks, add the endpoint <code><%= base %>/stripe/webhook</code> with the event <code>checkout.session.completed</code>, then put its signing secret in Render as <code>STRIPE_WEBHOOK_SECRET</code>.</p><% } %>
+  <% } %>
+</section>
+
+<section class="card">
+  <h2>Deposits and card payments</h2>
+  <form method="post" action="/settings/payments" class="stack">
+    <label>Default required deposit <span class="row" style="align-items:center"><input type="number" name="depositPercent" min="0" max="100" step="1" value="<%= s.depositPercent %>" style="width:90px"> % of the total</span></label>
+    <p class="small muted" style="margin:0">Staff can change it on any quote (% or $) in the Totals box. Charge accounts default to no deposit. 0% turns required deposits off.</p>
+    <label class="check"><input type="checkbox" name="quotes" value="1" <%= s.quotes ? 'checked' : '' %>> <span><strong>Let customers pay the deposit by card</strong> from their quote link after approving</span></label>
+    <label class="check"><input type="checkbox" name="invoices" value="1" <%= s.invoices ? 'checked' : '' %>> <span><strong>Invoice balances</strong> ("Pay now" on invoices)</span></label>
+    <button class="btn primary">Save</button>
+  </form>
+</section>
+</div>
+
+<section class="card">
+  <h2>Charge accounts</h2>
+  <p class="small muted">Set these on the customer's page (Owners and Managers). An approval that would put the account over its limit is refused, both on the customer's link and when staff start the job.</p>
+  <% if (!accounts.length) { %><p class="muted">None yet.</p><% } else { %>
+  <table class="list">
+    <thead><tr><th>Customer</th><th class="num">Limit</th><th class="num">Owing or in progress</th><th class="num">Available</th></tr></thead>
+    <% accounts.forEach(a => { %><tr><td><a href="/customers/<%= a.id %>#credit"><%= a.company || a.name %></a></td><td class="num"><%= money(a.limit) %></td><td class="num"><%= money(a.used) %></td><td class="num <%= a.available < 0 ? 'overdue' : '' %>"><%= money(a.available) %></td></tr><% }) %>
+  </table>
+  <% } %>
+</section>
+
+<section class="card">
+  <h2>Recent card payments</h2>
+  <% if (!recent.length) { %><p class="muted">None yet.</p><% } else { %>
+  <table class="list">
+    <thead><tr><th>Paid</th><th>#</th><th>Type</th><th>Mode</th><th class="num">Amount</th></tr></thead>
+    <% recent.forEach(r => { %><tr><td><%= fmtDate(r.paid_at) %></td><td><a href="/quotes/<%= r.quote_id %>#payments"><%= r.number %></a></td><td><%= r.kind === 'instore' ? 'In the shop' : r.kind === 'deposit' ? 'Deposit (online)' : 'Invoice (online)' %></td><td><%= r.test_mode ? 'Test' : 'Live' %></td><td class="num"><%= money(r.amount) %></td></tr><% }) %>
+  </table>
+  <% } %>
+</section>
+<%- include('partials/footer') %>

@@ -43,6 +43,22 @@
   </div>
   <% if (c.notes) { %><div style="margin-top:12px"><div class="label">Internal notes</div><span class="pre"><%= c.notes %></span></div><% } %>
 </div>
+<% if (locals.credit || can('set_credit')) { %>
+<section class="card" id="credit">
+  <div class="pagehead"><h2>Charge account</h2></div>
+  <% if (credit) { %>
+    <p>Pays on invoice. Limit <strong><%= money(credit.limit) %></strong> · owing or in progress <%= money(credit.used) %> · available <strong class="<%= credit.available < 0 ? 'overdue' : '' %>"><%= money(credit.available) %></strong></p>
+    <p class="small muted">Quotes that would go over the limit can't be approved or started. No deposit is required unless one is set on the quote.</p>
+  <% } else { %><p class="muted small">Not a charge account. Turn this on for customers who pay on invoice (like BYU) to give them a credit limit.</p><% } %>
+  <% if (can('set_credit')) { %>
+  <form method="post" action="/customers/<%= c.id %>/credit" class="row" style="align-items:center">
+    <label class="check"><input type="checkbox" name="charge_account" value="1" <%= c.charge_account ? 'checked' : '' %>> Charge account</label>
+    <span>Credit limit $ <input name="credit_limit" inputmode="decimal" value="<%= c.credit_limit ?? '' %>" placeholder="10000" style="width:120px"></span>
+    <button class="btn">Save</button>
+  </form>
+  <% } %>
+</section>
+<% } %>
 <% if (bal) { %>
 <section class="card">
   <div class="pagehead"><h2>Account balance: <%= money(bal.total) %></h2>

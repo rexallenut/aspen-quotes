@@ -32,9 +32,9 @@
     </div>
   </header>
 
-  <% const msgs = { approved: 'Thank you! Your approval has been recorded.', changes: 'Thanks. We got your change request and will follow up.', mockup: 'Thanks. Your response on the mockup was recorded.', mockup_locked: 'That mockup is already approved. Call or email us if something needs to change.', need_name: 'Type your name and check the box to approve.', need_comment: 'Type your name and describe the changes you need.' };
+  <% const msgs = { approved: 'Thank you! Your approval has been recorded.', changes: 'Thanks. We got your change request and will follow up.', mockup: 'Thanks. Your response on the mockup was recorded.', mockup_locked: 'That mockup is already approved. Call or email us if something needs to change.', need_name: 'Type your name and check the box to approve.', need_comment: 'Type your name and describe the changes you need.', credit_limit: 'We couldn\'t approve this online because it would go over your account\'s credit limit. We\'ve let the shop know and they\'ll be in touch.', pay_ok: 'Thank you! Your card payment went through and has been recorded.', pay_pending: 'Thanks! Your payment is being confirmed. It will show here in a minute or two.', pay_cancelled: 'Payment cancelled. Nothing was charged.', pay_error: 'We couldn\'t start the card payment. Please try again in a moment, or contact us.', pay_busy: 'Too many payment attempts. Please wait a little while and try again.', pay_changed: 'The amount due changed. Please check the new amount below and try again.' };
      const m = done && (msgs[done] || (done.startsWith('need_mockup') ? 'Type your name, and describe the changes if you are asking for any.' : null)); %>
-  <% if (m) { %><div class="flash <%= done.startsWith('need') ? 'err' : 'ok' %>"><%= m %></div><% } %>
+  <% if (m) { %><div class="flash <%= done.startsWith('need') || ['credit_limit', 'pay_error', 'pay_busy', 'pay_changed'].includes(done) ? 'err' : 'ok' %>"><%= m %></div><% } %>
 
   <div class="billto">
     <div class="label">Prepared for</div>
@@ -135,6 +135,7 @@
     <form method="post" action="/q/<%= token %>/approve" class="stack">
       <label>Your name <input name="name" required <%= preview ? 'disabled' : '' %>></label>
       <label class="check"><input type="checkbox" name="agree" value="1" required <%= preview ? 'disabled' : '' %>> I approve this quote for <%= money(totals.total) %><%= shop.terms ? ' and agree to the terms below' : '' %>.</label>
+      <% if (deposit.required > 0) { %><p class="small" style="margin:0"><strong>Deposit required: <%= money(deposit.required) %>.</strong> We start your order once the deposit is paid<%= cardInfo.ready && cardInfo.quotes ? '; you can pay it by card right after approving' : '' %>.</p><% } %>
       <button class="btn primary big" <%= preview ? 'disabled' : '' %>>Approve quote</button>
     </form>
     <details id="changes" <%= done === 'need_comment' ? 'open' : '' %>>
@@ -145,6 +146,18 @@
         <button class="btn" <%= preview ? 'disabled' : '' %>>Send change request</button>
       </form>
     </details>
+  </div>
+  <% } %>
+
+  <% if (cardPay) { %>
+  <div class="paybox" id="pay">
+    <h2><%= cardPay.kind === 'deposit' ? 'Deposit' : 'Pay this invoice' %></h2>
+    <p><%= cardPay.kind === 'deposit' ? `A ${money(cardPay.required)} deposit gets your order started${cardPay.amount < cardPay.required - 0.004 ? ` (${money(cardPay.amount)} left to pay)` : ''}.` : `Balance due: ${money(cardPay.amount)}.` %> You'll pay on Stripe's secure page; we never see your card number.</p>
+    <% if (cardInfo.test) { %><p class="small testnote">Test mode: no real charge. Use card 4242 4242 4242 4242, any future date, any CVC.</p><% } %>
+    <form method="post" action="/q/<%= token %>/pay">
+      <input type="hidden" name="kind" value="<%= cardPay.kind %>"><input type="hidden" name="amount" value="<%= cardPay.amount.toFixed(2) %>">
+      <button class="btn primary big" <%= preview ? 'disabled title="Staff preview: customers see this button"' : '' %>><%= cardPay.label %></button>
+    </form>
   </div>
   <% } %>
 
