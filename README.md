@@ -271,6 +271,7 @@ Turn a quote into an online store where parents or members choose sizes and pay 
 - **Uploading to GitHub (important):** the app is now over 100 files, and GitHub's web upload takes at most 100 at a time. Upload in two rounds: (1) the `views` folder, (2) everything else. Commit each round.
 - The app now checks on startup that every file matches the packaged version (`files-manifest.json`). If an upload went through only partly, Owners and Managers see a warning listing the files, and error pages say so.
 - If even the error page can't be shown, a plain page with the error code appears instead of a bare "Internal Server Error".
+- 15.1.2: the check ignores `package-lock.json` (Render rewrites it) and hidden files starting with a dot (Macs hide them, so they're often not uploaded).
 
 ## Coming next
 
