@@ -263,6 +263,15 @@ Turn a quote into an online store where parents or members choose sizes and pay 
 - **Render settings:** `STRIPE_SECRET_KEY` (test key `sk_test_…` first), `STRIPE_WEBHOOK_SECRET` (recommended), `SHOP_HOST=shop.aspenbrandworks.com` once that domain is added.
 - New permission **"Create and run team webstores"**: on for Sales, Department managers, Managers and Owners.
 
+## Version 15.1: Webstores drop-down
+- The **Webstores** menu item is now a drop-down listing every store (open ones first, with a green dot and the close date), plus **All webstores →** for the full list with sales.
+- Each customer's page also has a **🛍 Webstores** button listing that customer's stores.
+
+## Version 15.1.1: Upload check
+- **Uploading to GitHub (important):** the app is now over 100 files, and GitHub's web upload takes at most 100 at a time. Upload in two rounds: (1) the `views` folder, (2) everything else. Commit each round.
+- The app now checks on startup that every file matches the packaged version (`files-manifest.json`). If an upload went through only partly, Owners and Managers see a warning listing the files, and error pages say so.
+- If even the error page can't be shown, a plain page with the error code appears instead of a bare "Internal Server Error".
+
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.

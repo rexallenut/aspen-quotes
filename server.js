@@ -107,6 +107,9 @@ app.use((req, res, next) => {
 // Public AI connection (lib/ai.js). Registered here, before sessions and the same-site check, so it never
 // reads or sets a sign-in cookie; the handler is filled in once the modules load.
 const lateHandlers = {};
+// Did the last upload go through completely? (see lib/selfcheck.js)
+const UPLOAD_CHECK = require('./lib/selfcheck')(__dirname);
+app.locals.uploadCheck = UPLOAD_CHECK;
 app.all('/mcp', (req, res, next) => (lateHandlers.mcp ? lateHandlers.mcp(req, res, next) : next()));
 // Stripe's payment notifications for webstores (lib/stores.js): needs the raw, unparsed body to check Stripe's signature.
 app.post('/stripe/webhook', (req, res, next) => (lateHandlers.stripeWebhook ? lateHandlers.stripeWebhook(req, res, next) : res.sendStatus(503)));
@@ -202,6 +205,9 @@ function afterUser(req, res, next) {
   if (req.user) {
     res.locals.unread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(req.user.id).n;
     res.locals.clockedIn = db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1').get(req.user.id) || null;
+    // For the Webstores drop-down in the menu (shown only to people who can run stores): open ones first.
+    res.locals.menuStores = () => db.prepare(`SELECT s.id, s.title, s.status, s.closes_on, s.job_id, c.company, c.name AS cname FROM stores s JOIN customers c ON c.id = s.customer_id
+      ORDER BY CASE WHEN s.status = 'open' AND (s.closes_on IS NULL OR s.closes_on >= ?) THEN 0 WHEN s.status = 'draft' THEN 1 ELSE 2 END, s.updated_at DESC LIMIT 15`).all(res.locals.today);
   }
   res.locals.flash = req.session.flash || null;
   res.locals.path = req.path;
@@ -516,7 +522,11 @@ app.get('/customers/:id(\\d+)', requireLogin, (req, res) => {
   if (!c) return res.status(404).render('error', { title: 'Not found', message: 'That customer doesn\'t exist.' });
   const quotes = db.prepare('SELECT * FROM quotes WHERE customer_id = ? ORDER BY number DESC').all(c.id);
   const money2 = req.can('view_invoices') || req.can('statements');
-  res.render('customer', { title: c.name, c, quotes, bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
+  const stores = req.can('manage_stores') ? db.prepare(`SELECT s.id, s.title, s.slug, s.status, s.closes_on, s.job_id,
+      (SELECT COUNT(*) FROM store_orders o WHERE o.store_id = s.id AND o.status = 'paid') AS orders,
+      (SELECT COALESCE(SUM(total), 0) FROM store_orders o WHERE o.store_id = s.id AND o.status = 'paid') AS sales
+    FROM stores s WHERE s.customer_id = ? ORDER BY s.id DESC`).all(c.id) : null;
+  res.render('customer', { title: c.name, c, quotes, stores, today: ctx.localDate(), bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
     stmts: req.can('statements') && ctx.statementsFor ? ctx.statementsFor(c.id) : [], rate: ctx.interestRateFor ? ctx.interestRateFor(c) : null,
     BUCKETS: ctx.AGING_BUCKETS || [] });
 });
@@ -1099,8 +1109,17 @@ app.use((err, req, res, next) => {
   // A short code to match what the person saw with the details in the log (Render → Logs).
   const ref = Date.now().toString(36).slice(-6).toUpperCase();
   console.error(`[error ${ref}] ${req.method} ${req.path} (app version ${APP_VERSION})\n`, err);
-  res.status(500).render('error', { title: 'Something went wrong',
-    message: `The app hit an error (code ${ref}, version ${APP_VERSION}). The details are in the app's log: in Render, open the service and click Logs, then search for ${ref}.` });
+  const upload = UPLOAD_CHECK.checked && !UPLOAD_CHECK.ok ? ' The last upload looks incomplete (some files are missing or from an older version), which is the likely cause: upload the whole app again.' : '';
+  const message = `The app hit an error (code ${ref}, version ${APP_VERSION}).${upload} The details are in the app's log: in Render, open the service and click Logs, then search for ${ref}.`;
+  if (res.headersSent) return;
+  res.status(500).render('error', { title: 'Something went wrong', message }, (renderErr, html) => {
+    if (!renderErr) return res.send(html);
+    // Even the error page failed (e.g. mismatched files): fall back to a bare page that can't fail.
+    console.error(`[error ${ref}] the error page also failed:`, renderErr.message);
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    res.type('html').send(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Something went wrong</title>
+      <body style="font-family:system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 16px;line-height:1.5"><h1>Something went wrong</h1><p>${esc(message)}</p><p><a href="/">Go back</a></p></body>`);
+  });
 });
 
 const server = app.listen(PORT, () => {
