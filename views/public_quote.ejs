@@ -32,7 +32,7 @@
     </div>
   </header>
 
-  <% const msgs = { approved: 'Thank you! Your approval has been recorded.', changes: 'Thanks. We got your change request and will follow up.', mockup: 'Thanks. Your response on the mockup was recorded.', mockup_locked: 'That mockup is already approved. Call or email us if something needs to change.', need_name: 'Type your name and check the box to approve.', need_comment: 'Type your name and describe the changes you need.', credit_limit: 'We couldn\'t approve this online because it would go over your account\'s credit limit. We\'ve let the shop know and they\'ll be in touch.', pay_ok: 'Thank you! Your card payment went through and has been recorded.', pay_pending: 'Thanks! Your payment is being confirmed. It will show here in a minute or two.', pay_cancelled: 'Payment cancelled. Nothing was charged.', pay_error: 'We couldn\'t start the card payment. Please try again in a moment, or contact us.', pay_busy: 'Too many payment attempts. Please wait a little while and try again.', pay_changed: 'The amount due changed. Please check the new amount below and try again.' };
+  <% const msgs = { approved: 'Thank you! Your approval has been recorded.', changes: 'Thanks. We got your change request and will follow up.', mockup: 'Thanks. Your response on the mockup was recorded.', mockup_locked: 'That mockup is already approved. Call or email us if something needs to change.', need_name: 'Type your name and check the box to approve.', need_comment: 'Type your name and describe the changes you need.', options: 'Your choices are saved, and the total below is updated.', options_locked: 'This quote is already approved, so the choices are set. Contact us to change them.', credit_limit: 'We couldn\'t approve this online because it would go over your account\'s credit limit. We\'ve let the shop know and they\'ll be in touch.', pay_ok: 'Thank you! Your card payment went through and has been recorded.', pay_pending: 'Thanks! Your payment is being confirmed. It will show here in a minute or two.', pay_cancelled: 'Payment cancelled. Nothing was charged.', pay_error: 'We couldn\'t start the card payment. Please try again in a moment, or contact us.', pay_busy: 'Too many payment attempts. Please wait a little while and try again.', pay_changed: 'The amount due changed. Please check the new amount below and try again.' };
      const m = done && (msgs[done] || (done.startsWith('need_mockup') ? 'Type your name, and describe the changes if you are asking for any.' : null)); %>
   <% if (m) { %><div class="flash <%= done.startsWith('need') || ['credit_limit', 'pay_error', 'pay_busy', 'pay_changed'].includes(done) ? 'err' : 'ok' %>"><%= m %></div><% } %>
 
@@ -43,32 +43,40 @@
     <% if (q.due_date) { %><div class="muted small">In-hands date: <%= fmtDay(q.due_date) %></div><% } %>
   </div>
 
+  <% const groups = locals.optionGroups || [], picking = groups.length && q.stage === 'quote' && q.status !== 'approved'; %>
+  <% if (picking) { %><div class="optintro" id="items"><strong>This quote has options.</strong> Pick the ones you want and the total updates. Items marked ★ are our recommendation.</div><% } %>
+  <form method="post" action="/q/<%= token %>/options" id="optform">
   <table class="doclines">
     <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
     <tbody>
-    <% items.forEach(it => { const p = priced.items[it.id]; %>
+    <% items.forEach(it => { const p = priced.items[it.id];
+         const og = it.option_group ? groups.find(g => g.name === it.option_group) : null;
+         const pick = og ? (picking
+           ? (og.single ? `<input type="checkbox" name="addon_${it.id}" value="1" ${it.option_selected ? 'checked' : ''} ${preview ? 'disabled' : ''} onchange="this.form.submit()" aria-label="Add this item">`
+                        : `<input type="radio" name="group_${og.ids[0]}" value="${it.id}" ${it.option_selected ? 'checked' : ''} ${preview ? 'disabled' : ''} onchange="this.form.submit()" aria-label="Choose this item">`) : '') : '';
+         const optNote = og ? `<div class="optnote">${og.single ? 'Optional add-on' : 'Option (choose one)'}${it.option_recommended ? ' · <strong>★ Recommended</strong>' : ''}${p.excluded ? (picking ? ` · not in the total; choosing it makes the total <strong>${money(p.totalIfChosen)}</strong>` : ' · not chosen') : ''}</div>` : ''; %>
       <% if (it.kind === 'product') { %>
-      <tr>
-        <td>
-          <strong><%= it.description %></strong>
+      <tr class="<%= og ? 'optrow' : '' %> <%= p.excluded ? 'out' : '' %>">
+        <td><label class="<%= pick ? 'optpick' : '' %>"><%- pick %><span>
+          <strong><%= it.description %></strong><%- optNote %>
           <div class="muted small"><%= [it.item_number && 'Item #' + it.item_number, it.color].filter(Boolean).join(' · ') %></div>
           <% if (it.imprint) { %><div class="small"><%= it.imprint %></div><% } %>
           <% if (it.est_delivery) { %><div class="small estdeliv">Estimated delivery: <strong><%= fmtDay(it.est_delivery) %></strong></div><% } %>
           <div class="small sizesline"><%= p.totalQty %> @ <%= money(p.unitPrice) %><%= p.setupFee ? ' + setup ' + money(p.setupFee) : '' %></div>
-        </td>
+        </span></label></td>
         <td class="num"><%= p.totalQty %></td>
-        <td class="num"><%= money(p.total) %></td>
+        <td class="num"><% if (p.excluded) { %><span class="muted">(<%= money(p.total) %>)</span><% } else { %><%= money(p.total) %><% } %></td>
       </tr>
       <% return; } %>
-      <tr>
-        <td>
-          <strong><%= it.description %></strong>
+      <tr class="<%= og ? 'optrow' : '' %> <%= p.excluded ? 'out' : '' %>">
+        <td><label class="<%= pick ? 'optpick' : '' %>"><%- pick %><span>
+          <strong><%= it.description %></strong><%- optNote %>
           <div class="muted small"><%= [it.style, it.color].filter(Boolean).join(' · ') %></div>
           <% if (p.designs.length) { %><div class="small"><%= p.designs.map(id => { const d = designs.find(x => x.id === id), r = priced.designs[id]; return `${d.name} (${r.method}${r.level ? ', ' + r.levelLabel.toLowerCase() + ': ' + r.level : ''})`; }).join('; ') %></div><% } %>
           <div class="small sizesline"><%= p.sizeLines.map(s => `${s.size}: ${s.qty} @ ${money(s.unit)}`).join('  ·  ') %></div>
-        </td>
+        </span></label></td>
         <td class="num"><%= p.totalQty %></td>
-        <td class="num"><%= money(p.total) %></td>
+        <td class="num"><% if (p.excluded) { %><span class="muted">(<%= money(p.total) %>)</span><% } else { %><%= money(p.total) %><% } %></td>
       </tr>
     <% }) %>
     <% designs.forEach(d => { const r = priced.designs[d.id]; if (!r.setupFull) return; %>
@@ -84,6 +92,9 @@
     <% }) %>
     </tbody>
   </table>
+  <% if (picking && !preview) { %><noscript><button class="btn">Update my choices</button></noscript><% } %>
+  </form>
+  <% if (groups.some(g => g.ids.some(id => priced.items[id] && priced.items[id].excluded))) { %><p class="small muted">Amounts in (parentheses) are options not included in the total.</p><% } %>
 
   <table class="doctotals">
     <tr><td>Subtotal</td><td class="num"><%= money(totals.subtotal) %></td></tr>

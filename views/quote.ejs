@@ -317,7 +317,7 @@
   <h2>2. Items <span class="muted small" style="font-weight:400">garments and promo products</span></h2>
   <% items.forEach(it => { const p = priced.items[it.id]; %>
   <% if (it.kind === 'product') { %>
-  <div class="item card promo <%= editItem && editItem.id === it.id ? 'editing' : '' %>">
+  <div class="item card promo <%= editItem && editItem.id === it.id ? 'editing' : '' %> <%= p.excluded ? 'optout' : '' %>" id="item-<%= it.id %>">
     <div class="item-head">
       <div>
         <span class="tag promotag">Promo product</span> <strong><%= it.description %></strong>
@@ -327,8 +327,9 @@
         <div class="small"><strong><%= p.totalQty %></strong> × <%= money(p.unitPrice) %><% if (p.setupFee) { %> + setup <%= money(p.setupFee) %><% } %>
           <% if (p.unitCost !== null) { %><span class="muted"> · your cost <%= money(p.unitCost) %>/ea · margin <strong class="<%= p.margin < 25 ? 'overdue' : '' %>"><%= p.margin %>%</strong></span><% } %></div>
       </div>
-      <div class="item-total"><%= money(p.total) %></div>
+      <div class="item-total"><% if (p.excluded) { %><span class="muted" title="Not in the total"><%= money(p.total) %></span><% } else { %><%= money(p.total) %><% } %></div>
     </div>
+    <%- include('partials/item_option', { it, p }) %>
     <% p.warnings.forEach(w => { %><div class="warnline">⚠ <%= w %></div><% }) %>
     <% if (!locked) { %>
     <div class="row item-actions">
@@ -338,7 +339,7 @@
     <% } %>
   </div>
   <% return; } %>
-  <div class="item card <%= editItem && editItem.id === it.id ? 'editing' : '' %>">
+  <div class="item card <%= editItem && editItem.id === it.id ? 'editing' : '' %> <%= p.excluded ? 'optout' : '' %>" id="item-<%= it.id %>">
     <div class="item-head">
       <div>
         <strong><%= it.description %></strong>
@@ -347,13 +348,14 @@
           · decoration <%= money(p.decoEach) %>/pc</div>
         <% if (p.designs.length) { %><div class="small">Designs: <%= p.designs.map(id => (designs.find(d => d.id === id) || {}).name).join(', ') %></div><% } %>
       </div>
-      <div class="item-total"><%= money(p.total) %></div>
+      <div class="item-total"><% if (p.excluded) { %><span class="muted" title="Not in the total"><%= money(p.total) %></span><% } else { %><%= money(p.total) %><% } %></div>
     </div>
     <table class="sizes">
       <tr><th>Size</th><% p.sizeLines.forEach(s => { %><td><%= s.size %></td><% }) %><th>Total</th></tr>
       <tr><th>Qty</th><% p.sizeLines.forEach(s => { %><td><%= s.qty %></td><% }) %><td><strong><%= p.totalQty %></strong></td></tr>
       <tr><th>Each</th><% p.sizeLines.forEach(s => { %><td><%= money(s.unit) %></td><% }) %><td></td></tr>
     </table>
+    <%- include('partials/item_option', { it, p }) %>
     <% p.warnings.forEach(w => { %><div class="warnline">⚠ <%= w %></div><% }) %>
     <% if (!locked) { %>
     <div class="row item-actions">

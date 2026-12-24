@@ -1,0 +1,17 @@
+<%# Optional / Recommended on a staff quote item. Needs: it, p, q, locked, optionGroups. %>
+<% const og = it.option_group ? optionGroups.find(g => g.name === it.option_group) : null; %>
+<% if (og) { %>
+  <div class="optline small">
+    <span class="tag opttag"><%= og.single ? 'Optional add-on' : 'Optional: customer picks one' %></span>
+    <% if (it.option_recommended) { %><span class="tag rectag">★ Recommended</span><% } %>
+    <% if (p.excluded) { %><span class="muted">Not in the total · if chosen, the total would be <strong><%= money(p.totalIfChosen) %></strong> (<%= p.difference >= 0 ? '+' : '−' %><%= money(Math.abs(p.difference)) %>)</span>
+    <% } else { %><span class="ok-text"><%= og.single ? 'Included' : 'Chosen' %> · in the total</span><% } %>
+  </div>
+<% } %>
+<% if (!locked && q.stage === 'quote') { %>
+<form method="post" action="/quotes/<%= q.id %>/items/<%= it.id %>/option" class="row small optform">
+  <label class="check"><input type="checkbox" name="optional" value="1" <%= it.option_group ? 'checked' : '' %> onchange="this.form.submit()"> Optional</label>
+  <label class="check <%= it.option_group ? '' : 'muted' %>" title="<%= it.option_group ? '' : 'Check Optional first' %>"><input type="checkbox" name="recommended" value="1" <%= it.option_recommended ? 'checked' : '' %> <%= it.option_group ? '' : 'disabled' %> onchange="this.form.submit()"> Recommended</label>
+  <noscript><button class="btn small">Save</button></noscript>
+</form>
+<% } %>
