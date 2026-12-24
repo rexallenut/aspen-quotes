@@ -31,7 +31,7 @@
   <section class="shopgrid">
     <% items.forEach(it => { const sizes = it.kind === 'apparel' ? it.sizes : ['One size']; %>
     <article class="shopitem" data-item="<%= it.id %>">
-      <div class="shopimg"><% if (it.image) { %><img src="<%= base %>/img/<%= it.id %>" alt="<%= it.name %>" loading="lazy"><% } else { %><span><%= it.color || it.name %></span><% } %></div>
+      <div class="shopimg"><% if (it.image) { %><img src="<%= base %>/img/<%= it.id %>?v=<%= encodeURIComponent(it.image) %>" alt="<%= it.name %>" loading="lazy"><% } else { %><span><%= it.color || it.name %></span><% } %></div>
       <div class="shopinfo">
         <h3><%= it.name %></h3>
         <div class="muted small"><%= [it.color, it.style].filter(Boolean).join(' · ') %></div>

@@ -22,7 +22,11 @@ function browser() {
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar.set(kv.slice(0, i), kv.slice(i + 1)); }
     return r;
   }
-  return { get: (u, h) => go('GET', u, null, h), post: (u, b, h) => go('POST', u, b || {}, h) };
+  async function upload(url, fd) {
+    const r = await fetch(B + url, { method: 'POST', headers: { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), origin: B }, body: fd, redirect: 'manual' });
+    return r;
+  }
+  return { get: (u, h) => go('GET', u, null, h), post: (u, b, h) => go('POST', u, b || {}, h), upload };
 }
 const checkout = (slug, body, headers = {}) => fetch(`${B}/shop/${slug}/checkout`, { method: 'POST', headers: { 'content-type': 'application/json', origin: B, 'x-forwarded-for': headers.ip || '198.51.100.10', ...headers }, body: JSON.stringify(body) })
   .then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }));
@@ -265,4 +269,53 @@ test('a store past its close date stops taking orders', async () => {
   const c = await checkout('mapleton-soccer', { name: 'Late Parent', email: 'late@example.com', lines: [{ item: item.id, size: 'OSFA', qty: 1 }] }, { ip: '198.51.100.13' });
   assert.strictEqual(c.status, 409);
   assert.match(await (await fetch(`${B}/shop/mapleton-soccer`)).text(), /This store is closed/);
+});
+
+test('item pictures: each item gets its own mockup, replacing shows right away, and staff can pick a quote mockup', async () => {
+  const up = path.join(tmp, 'up');
+  fs.mkdirSync(up, { recursive: true });
+  const png = n => { const f = `mock-${n}.png`; fs.writeFileSync(path.join(up, f), Buffer.from(`fake-png-${n}`)); return f; };
+  const cid = Number(sql("INSERT INTO customers (name, company) VALUES ('Coach Lee', 'Spanish Fork Lacrosse') RETURNING id")[0].id);
+  const retail = JSON.stringify(require('../price_sheets').retail);
+  const qid = Number(sql(`INSERT INTO quotes (number, customer_id, title, public_token, tax_rate, price_type, pricing, created_by) VALUES (2200, ?, 'Lacrosse gear', 'tokl', 0, 'retail', ?, 1) RETURNING id`, cid, retail)[0].id);
+  sql(`INSERT INTO quote_items (quote_id, position, description, style, color, blank_cost, sizes, design_ids) VALUES (?, 0, 'Team hoodie', 'PC78H', 'Black', 12, '{"M":10}', '[]')`, qid);
+  sql(`INSERT INTO quote_items (quote_id, position, description, style, color, blank_cost, sizes, design_ids) VALUES (?, 1, 'Practice tee', 'PC54', 'White', 3, '{"M":10}', '[]')`, qid);
+  // Uploaded "in the wrong order": the tee mockup first. Names decide, not the order.
+  const mTee = Number(sql("INSERT INTO mockups (quote_id, file_name, original_name, mime, label) VALUES (?, ?, 'practice tee front.png', 'image/png', 'Tee') RETURNING id", qid, png('tee'))[0].id);
+  const mHood = Number(sql("INSERT INTO mockups (quote_id, file_name, original_name, mime, label) VALUES (?, ?, 'hoodie.png', 'image/png', 'Hoodie') RETURNING id", qid, png('hood'))[0].id);
+  const r = await owner.post(`/quotes/${qid}/webstore`);
+  const sid = Number(r.headers.get('location').split('/').pop());
+  const [hood, tee] = sql('SELECT * FROM store_items WHERE store_id = ? ORDER BY position', sid);
+  const body = it => fs.readFileSync(path.join(up, sql('SELECT image FROM store_items WHERE id = ?', it.id)[0].image), 'utf8');
+  assert.strictEqual(body(hood), 'fake-png-hood');
+  assert.strictEqual(body(tee), 'fake-png-tee');
+  // Swap with the picker: the page links the new file, so the browser can't show the old one.
+  const slug = sql('SELECT slug FROM stores WHERE id = ?', sid)[0].slug;
+  const before = (await (await owner.get(`/stores/${sid}`)).text()).match(new RegExp(`/shop/${slug}/img/${hood.id}\\?v=([^"]+)`))[1];
+  await owner.post(`/stores/${sid}/items/${hood.id}/mockup`, { mockup_id: String(mTee) });
+  assert.strictEqual(body(hood), 'fake-png-tee');
+  const html = await (await owner.get(`/stores/${sid}`)).text();
+  const after = html.match(new RegExp(`/shop/${slug}/img/${hood.id}\\?v=([^"]+)`))[1];
+  assert.notStrictEqual(after, before);
+  assert.match(html, /Or use a quote mockup/);
+  // Another quote's mockup can't be used; removing works.
+  const other = Number(sql("INSERT INTO mockups (quote_id, file_name, mime) VALUES (?, ?, 'image/png') RETURNING id", S.qid, png('other'))[0].id);
+  await owner.post(`/stores/${sid}/items/${hood.id}/mockup`, { mockup_id: String(other) });
+  assert.strictEqual(body(hood), 'fake-png-tee');
+  await owner.post(`/stores/${sid}/items/${tee.id}/mockup`, { mockup_id: 'none' });
+  assert.strictEqual(sql('SELECT image FROM store_items WHERE id = ?', tee.id)[0].image, null);
+  void mHood;
+});
+
+test('uploading a new item picture replaces the old one and gets a new address', async () => {
+  const it = sql('SELECT * FROM store_items WHERE store_id = ? ORDER BY id LIMIT 1', S.sid)[0];
+  const fd = new FormData();
+  fd.append('image', new Blob([Buffer.from('89504e470d0a1a0a-new-picture', 'utf8')], { type: 'image/png' }), 'new.png');
+  const before = sql('SELECT image FROM store_items WHERE id = ?', it.id)[0].image;
+  const res = await owner.upload(`/stores/${S.sid}/items/${it.id}/image`, fd);
+  assert.strictEqual(res.status, 302);
+  const now = sql('SELECT image FROM store_items WHERE id = ?', it.id)[0].image;
+  assert.ok(now && now !== before);
+  assert.strictEqual(fs.readFileSync(path.join(tmp, 'up', now), 'utf8'), '89504e470d0a1a0a-new-picture');
+  assert.match(await (await owner.get(`/stores/${S.sid}`)).text(), new RegExp(`img/${it.id}\\?v=${now}`));
 });

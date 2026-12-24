@@ -100,10 +100,20 @@
   <% items.forEach(it => { const ex = unitFor(store, it, it.sizes[0], false); %>
   <div class="storeitem <%= it.active ? '' : 'inactive' %>" id="item-<%= it.id %>">
     <div class="storeitemimg">
-      <% if (it.image) { %><img src="/shop/<%= store.slug %>/img/<%= it.id %>" alt=""><% } else { %><span class="muted small">No picture</span><% } %>
+      <% if (it.image) { %><img src="/shop/<%= store.slug %>/img/<%= it.id %>?v=<%= encodeURIComponent(it.image) %>" alt=""><% } else { %><span class="muted small">No picture</span><% } %>
       <form method="post" action="/stores/<%= store.id %>/items/<%= it.id %>/image" enctype="multipart/form-data" class="small">
-        <input type="file" name="image" accept="image/png,image/jpeg,image/webp" onchange="this.form.submit()" aria-label="Upload a picture">
+        <label class="small">Upload a picture <input type="file" name="image" accept="image/png,image/jpeg,image/webp" onchange="this.form.submit()"></label>
       </form>
+      <% if (quoteMockups.length) { %>
+      <form method="post" action="/stores/<%= store.id %>/items/<%= it.id %>/mockup" class="small">
+        <select name="mockup_id" onchange="this.form.submit()" aria-label="Use a mockup from the quote">
+          <option value="">Or use a quote mockup…</option>
+          <% quoteMockups.forEach((m, i) => { %><option value="<%= m.id %>"><%= m.label || m.original_name || 'Mockup ' + (i + 1) %></option><% }) %>
+          <% if (it.image) { %><option value="none">Remove the picture</option><% } %>
+        </select>
+        <noscript><button class="btn">Use</button></noscript>
+      </form>
+      <% } %>
     </div>
     <form method="post" action="/stores/<%= store.id %>/items/<%= it.id %>" class="storeitemform">
       <div class="grid3">
