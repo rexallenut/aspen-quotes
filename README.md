@@ -283,3 +283,9 @@ Turn a quote into an online store where parents or members choose sizes and pay 
 ## Coming next
 
 Sending quotes by email and text, Stripe payment links with paid notifications, unpaid invoice follow-up, sales and sales tax reports, SanMar and S&S live pricing, and hosting it online.
+
+## Version 15.2.1: Webstore picture fix
+
+- Replacing an item's picture in a webstore now shows the new picture right away. Before, the browser kept showing the old one for up to an hour.
+- New stores give each item its own mockup: one whose name or label mentions the item (for example "hoodie"), otherwise the quote's mockups in order.
+- Each store item has "Or use a quote mockup…" to pick any picture from the quote, or remove it.
