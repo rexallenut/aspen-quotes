@@ -563,13 +563,47 @@ function loadQuote(id) {
   const mockups = db.prepare('SELECT * FROM mockups WHERE quote_id = ? ORDER BY id').all(id);
   const events = db.prepare('SELECT * FROM events WHERE quote_id = ? ORDER BY id DESC').all(id);
   const config = quoteConfig(q);
-  const priced = Pricing.priceQuote(config, {
-    items, designs, charges, discount: q.discount, discountPercent: q.discount_percent, discountLabel: q.discount_label,
-    taxRate: customer && customer.tax_exempt ? 0 : q.tax_rate
-  });
+  const base = { designs, charges, discount: q.discount, discountPercent: q.discount_percent, discountLabel: q.discount_label,
+    taxRate: customer && customer.tax_exempt ? 0 : q.tax_rate };
+  // Optional items that aren't chosen stay on the quote but out of the total. Each one is priced as if it were
+  // chosen instead of the others in its group, so its price and "total if chosen" are right (quantity breaks, setups).
+  const isOut = i => Boolean(i.option_group) && !i.option_selected;
+  const inItems = items.filter(i => !isOut(i));
+  const priced = Pricing.priceQuote(config, { ...base, items: inItems });
+  const optionGroups = optionGroupsOf(items);
+  for (const x of items.filter(isOut)) {
+    const alt = Pricing.priceQuote(config, { ...base, items: inItems.filter(i => i.option_group !== x.option_group).concat(x) });
+    priced.items[x.id] = { ...alt.items[x.id], excluded: true, totalIfChosen: alt.totals.total, difference: Pricing.r2(alt.totals.total - priced.totals.total) };
+  }
+  for (const i of items) if (i.option_group && priced.items[i.id]) priced.items[i.id].optional = true;
   const current = pricingConfig(q.price_type);
   const pricingOutdated = JSON.stringify(current) !== JSON.stringify(config);
-  return { q, customer, items, designs, charges, mockups, events, config, priced, totals: priced.totals, pricingOutdated };
+  return { q, customer, items, designs, charges, mockups, events, config, priced, totals: priced.totals, pricingOutdated, optionGroups };
+}
+const OPTION_GROUP = 'Options';
+// Option groups on a quote, in item order: { name, ids, single (an add-on with a checkbox), selected (id or null) }.
+function optionGroupsOf(items) {
+  const groups = [];
+  for (const i of items) {
+    if (!i.option_group) continue;
+    let g = groups.find(x => x.name === i.option_group);
+    if (!g) groups.push(g = { name: i.option_group, ids: [], selected: null, recommended: null });
+    g.ids.push(i.id);
+    if (i.option_selected) g.selected = i.id;
+    if (i.option_recommended) g.recommended = i.id;
+  }
+  for (const g of groups) g.single = g.ids.length === 1;
+  return groups;
+}
+// Keeps every choice group valid: exactly one item chosen (the recommended one, else the first).
+function normalizeOptions(quoteId) {
+  const items = db.prepare('SELECT id, option_group, option_selected, option_recommended FROM quote_items WHERE quote_id = ? ORDER BY position, id').all(quoteId);
+  db.prepare('UPDATE quote_items SET option_selected = 1, option_recommended = 0 WHERE quote_id = ? AND option_group IS NULL').run(quoteId);
+  for (const g of optionGroupsOf(items)) {
+    if (g.single) continue;
+    const pick = g.selected || g.recommended || g.ids[0];
+    for (const id of g.ids) db.prepare('UPDATE quote_items SET option_selected = ? WHERE id = ?').run(id === pick ? 1 : 0, id);
+  }
 }
 // Recalculate and store the total (used by lists and reports) after any change.
 function saveTotal(id, req) {
@@ -849,11 +883,48 @@ app.post('/quotes/:id/products/:itemId', requireLogin, (req, res) => {
 });
 app.post('/quotes/:id/items/:itemId/delete', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
-  const it = db.prepare('SELECT description FROM quote_items WHERE id = ? AND quote_id = ?').get(Number(req.params.itemId), q.id);
+  const it = db.prepare('SELECT description, option_group, option_selected FROM quote_items WHERE id = ? AND quote_id = ?').get(Number(req.params.itemId), q.id);
   db.prepare('DELETE FROM quote_items WHERE id = ? AND quote_id = ?').run(Number(req.params.itemId), q.id);
+  // Removing the chosen option: the next one in its set takes its place in the total.
+  if (it && it.option_group && it.option_selected) {
+    const next = db.prepare('SELECT id FROM quote_items WHERE quote_id = ? AND option_group = ? ORDER BY option_recommended DESC, position, id LIMIT 1').get(q.id, it.option_group);
+    if (next) db.prepare('UPDATE quote_items SET option_selected = 1 WHERE id = ?').run(next.id);
+  }
   if (it) logEvent(q.id, req.user.name, 'Removed garment', it.description, clientIp(req));
+  normalizeOptions(q.id);
   saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
+});
+
+// Staff: make an item optional (put it in an option group), and mark the shop's recommended choice.
+app.post('/quotes/:id/items/:itemId/option', requireLogin, (req, res) => {
+  const q = editableQuote(req, res); if (!q) return;
+  const it = db.prepare('SELECT * FROM quote_items WHERE id = ? AND quote_id = ?').get(Number(req.params.itemId), q.id);
+  if (!it) return res.redirect(`/quotes/${q.id}#items`);
+  if (q.stage !== 'quote') { flash(req, 'err', 'Options can only be set on a quote, before it becomes a job.'); return res.redirect(`/quotes/${q.id}#items`); }
+  // Two checkboxes: Optional, and Recommended (only counts on an optional item). All optional items on a
+  // quote are one "choose one" set; a single optional item is an add-on.
+  const group = req.body.optional ? OPTION_GROUP : null;
+  const rec = Boolean(group && req.body.recommended);
+  db.prepare('UPDATE quote_items SET option_group = ?, option_recommended = ? WHERE id = ?').run(group, group && rec ? 1 : 0, it.id);
+  if (group && rec) {
+    // The recommended item is the one chosen to start with; only one recommendation per group.
+    db.prepare('UPDATE quote_items SET option_selected = 0, option_recommended = 0 WHERE quote_id = ? AND option_group = ? AND id != ?').run(q.id, group, it.id);
+    db.prepare('UPDATE quote_items SET option_selected = 1 WHERE id = ?').run(it.id);
+  } else if (group) {
+    // A new optional item starts unchosen. If that leaves a choose-one set with nothing chosen,
+    // normalizeOptions picks the recommended item, or else the first one.
+    if (it.option_group !== group) db.prepare('UPDATE quote_items SET option_selected = 0 WHERE id = ?').run(it.id);
+    if (!db.prepare('SELECT 1 FROM quote_items WHERE quote_id = ? AND option_group = ? AND option_recommended = 1').get(q.id, group)) {
+      const multi = db.prepare('SELECT COUNT(*) n FROM quote_items WHERE quote_id = ? AND option_group = ?').get(q.id, group).n > 1;
+      const sel = db.prepare('SELECT COUNT(*) n FROM quote_items WHERE quote_id = ? AND option_group = ? AND option_selected = 1').get(q.id, group).n;
+      if (multi && sel !== 1) db.prepare('UPDATE quote_items SET option_selected = 0 WHERE quote_id = ? AND option_group = ?').run(q.id, group);
+    }
+  }
+  normalizeOptions(q.id);
+  logEvent(q.id, req.user.name, group ? 'Made item optional' : 'Made item required', `${it.description}${rec ? ' (recommended)' : ''}`, clientIp(req));
+  saveTotal(q.id, req);
+  res.redirect(`/quotes/${q.id}#item-${it.id}`);
 });
 
 // ----- other charges -----
@@ -1054,6 +1125,33 @@ app.post('/q/:token/approve', (req, res) => {
     notify(watchersOf(q), `Quote #${q.number} approved by ${name} (${money(t.total)}). Ready to convert to a job.`, `/quotes/${q.id}`);
   }
   res.redirect(`/q/${req.params.token}?done=approved`);
+});
+// Customer picks between optional items (radio buttons) or adds/removes an add-on (checkbox), before approving.
+app.post('/q/:token/options', (req, res) => {
+  const q = publicGuard(req, res); if (!q) return;
+  const back = `/q/${req.params.token}`;
+  if (req.user) return res.redirect(`${back}#items`);
+  if (q.stage !== 'quote' || q.status === 'approved') return res.redirect(`${back}?done=options_locked#items`);
+  const items = db.prepare('SELECT id, description, option_group, option_selected, option_recommended FROM quote_items WHERE quote_id = ? ORDER BY position, id').all(q.id);
+  const chosen = [];
+  for (const g of optionGroupsOf(items)) {
+    if (g.single) {
+      const on = Boolean(req.body[`addon_${g.ids[0]}`]);
+      db.prepare('UPDATE quote_items SET option_selected = ? WHERE id = ?').run(on ? 1 : 0, g.ids[0]);
+      if (on) chosen.push(items.find(i => i.id === g.ids[0]).description);
+    } else {
+      const pick = Number(req.body[`group_${g.ids[0]}`]);
+      if (!g.ids.includes(pick)) continue;
+      for (const id of g.ids) db.prepare('UPDATE quote_items SET option_selected = ? WHERE id = ?').run(id === pick ? 1 : 0, id);
+      chosen.push(items.find(i => i.id === pick).description);
+    }
+  }
+  normalizeOptions(q.id);
+  const before = q.total;
+  saveTotal(q.id);
+  const after = db.prepare('SELECT total FROM quotes WHERE id = ?').get(q.id).total;
+  if (Math.abs((before || 0) - after) >= 0.005 || chosen.length) logEvent(q.id, 'Customer', 'Chose options', `${chosen.join(', ') || 'No add-ons'} · total ${money(after)}`, clientIp(req));
+  res.redirect(`${back}?done=options#items`);
 });
 app.post('/q/:token/changes', (req, res) => {
   const q = publicGuard(req, res); if (!q) return;

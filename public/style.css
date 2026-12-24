@@ -643,3 +643,19 @@ th.sorted-desc::after { content: ' ▼'; opacity: .9; }
 .depositbox { border-top: 1px solid var(--line, #e5e5e5); margin-top: 10px; padding-top: 10px; }
 .ok-text { color: var(--ok); }
 .instore { background: var(--ok-bg); padding: 10px 12px; border-radius: 8px; flex-wrap: wrap; gap: 8px; }
+
+.optout { opacity: .78; border-style: dashed; }
+.optline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.opttag { background: #eef2ff; color: #3730a3; }
+.rectag { background: #fff4d6; color: #7a5200; }
+.optedit summary { cursor: pointer; color: var(--accent); }
+.optedit { margin: 6px 0; }
+.optrow td:first-child { padding-left: 4px; }
+.optrow.out { color: #6b7280; }
+.optpick { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.optpick input { margin-top: 4px; width: 18px; height: 18px; }
+.optnote { font-size: 13px; color: #4b5563; }
+.optintro { background: #eef2ff; color: #1e1b4b; padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
+.optform { gap: 14px; margin: 6px 0; }
+.doclines td label.optpick { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; font-size: inherit; font-weight: inherit; color: inherit; margin: 0; cursor: pointer; }
+.doclines td label.optpick > input { flex: none; margin-top: 3px; }
