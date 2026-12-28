@@ -526,13 +526,22 @@ app.post('/customers', requireLogin, (req, res) => {
 app.get('/customers/:id(\\d+)', requireLogin, (req, res) => {
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(req.params.id));
   if (!c) return res.status(404).render('error', { title: 'Not found', message: 'That customer doesn\'t exist.' });
-  const quotes = db.prepare('SELECT * FROM quotes WHERE customer_id = ? ORDER BY number DESC').all(c.id);
+  // Everything for this customer, with tabs: All, Quotes, Jobs, Invoices (invoices only for people who can see them).
+  const seeInv = req.can('view_invoices', 'edit_invoices');
+  const everything = db.prepare(`SELECT q.*, (SELECT COALESCE(SUM(amount), 0) FROM payments p WHERE p.quote_id = q.id) AS paid
+    FROM quotes q WHERE q.customer_id = ? ${seeInv ? '' : "AND q.stage != 'invoice'"} ORDER BY q.number DESC`).all(c.id)
+    .map(q => ({ ...q, amount: q.stage === 'invoice' && q.inv_total != null ? Pricing.r2(q.inv_total + (q.fin_total || 0)) : q.total }))
+    .map(q => ({ ...q, balance: q.paid_at ? 0 : Pricing.r2(Math.max(0, q.amount - q.paid)) }));
+  const counts = { all: everything.length };
+  for (const st of ['quote', 'job', 'invoice']) counts[st] = everything.filter(q => q.stage === st).length;
+  const show = ['quote', 'job', 'invoice'].includes(req.query.show) && (req.query.show !== 'invoice' || seeInv) ? req.query.show : 'all';
+  const quotes = show === 'all' ? everything : everything.filter(q => q.stage === show);
   const money2 = req.can('view_invoices') || req.can('statements');
   const stores = req.can('manage_stores') ? db.prepare(`SELECT s.id, s.title, s.slug, s.status, s.closes_on, s.job_id,
       (SELECT COUNT(*) FROM store_orders o WHERE o.store_id = s.id AND o.status = 'paid') AS orders,
       (SELECT COALESCE(SUM(total), 0) FROM store_orders o WHERE o.store_id = s.id AND o.status = 'paid') AS sales
     FROM stores s WHERE s.customer_id = ? ORDER BY s.id DESC`).all(c.id) : null;
-  res.render('customer', { title: c.name, c, quotes, stores, credit: ctx.creditFor(c.id), today: ctx.localDate(), bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
+  res.render('customer', { title: c.name, c, quotes, show, counts, seeInv, stores, credit: ctx.creditFor(c.id), today: ctx.localDate(), bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
     stmts: req.can('statements') && ctx.statementsFor ? ctx.statementsFor(c.id) : [], rate: ctx.interestRateFor ? ctx.interestRateFor(c) : null,
     BUCKETS: ctx.AGING_BUCKETS || [] });
 });
@@ -1245,6 +1254,7 @@ require('./lib/search')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/stores')(app, ctx);
 require('./lib/quotepay')(app, ctx);
+require('./lib/copyquote')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);
 require('./lib/reports')(app, ctx);

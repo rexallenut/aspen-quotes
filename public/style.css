@@ -675,3 +675,9 @@ th.sorted-desc::after { content: ' ▼'; opacity: .9; }
 .paystamp.ps-partial { color: #92400e; border-color: #d97706; background: #fff8e6; }
 .paystamp.ps-unpaid { color: #b91c1c; border-color: #b91c1c; background: #fff1f1; }
 .printbar { display: flex; justify-content: flex-end; margin: -8px 0 12px; }
+
+.tabs .count { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 9px; background: #e8ecf2; color: #475569; font-size: 12px; font-weight: 600; text-align: center; }
+.tabs a.on .count { background: rgba(255,255,255,.25); color: inherit; }
+.tag.stage-quote { background: #eef2ff; color: #3730a3; }
+.tag.stage-job { background: #e6f6ee; color: #166534; }
+.tag.stage-invoice { background: #fff4d6; color: #7a5200; }

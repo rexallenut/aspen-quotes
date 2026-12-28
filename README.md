@@ -320,3 +320,16 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 
 - Team → Add an employee has an optional "Mobile number for sign-in codes". Each person in the Team list has a 📱 button to add, change or remove their number. So you can set someone up who's never in the shop: they sign in from home and choose "Text me a code".
 - The employee gets a text saying who added the number, and the change is logged. Managers can't change an Owner's number.
+
+## Version 15.6: Customer page shows quotes, jobs and invoices
+
+- The customer page list is now "Quotes, jobs & invoices", with tabs: All, Quotes, Jobs, Invoices (each with a count). Click any row to open it in its current stage.
+- Columns: Order # (the same number follows an order from quote to job to invoice), Type (on the All tab), Title, Status (quote status, job progress, or Not paid / Partially paid / Paid with Past due), Date, Total, and Balance for invoices. Every column sorts.
+- People who can't see invoices don't get the Invoices tab or invoice rows.
+
+## Version 15.7: Create similar quote
+
+- "⧉ Similar" on each row of a customer's Quotes, jobs & invoices list, and "⧉ Create similar quote" at the top of any quote, job or invoice.
+- It makes a new draft quote with the same items and sizes, designs (with their screen counts and placements), other charges, notes, discount and deposit, priced with today's price list. A year in the title is bumped to this year.
+- Options: keep last time's quantities or clear them; copy the mockups and customer artwork (the customer approves the mockups again); waive setup fees for repeat artwork; or make it for a different customer.
+- Payments, approvals, production dates and invoice details are never copied. The original is left unchanged, and both show the link in their history.
