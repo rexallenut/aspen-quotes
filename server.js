@@ -1062,7 +1062,7 @@ app.get('/q/:token', (req, res) => {
   const preview = Boolean(req.user);
   if ((data.q.status === 'draft' || data.q.status === 'request') && !preview) return res.render('public_missing', { title: 'Quote not ready', notReady: true });
   const x = ctx.jobExtras(data.q);
-  res.render('public_quote', { title: `${data.q.stage === 'invoice' ? 'Invoice' : 'Quote'} #${data.q.number}`, ...data,
+  res.render('public_quote', { autoPrint: req.query.print === '1', title: `${data.q.stage === 'invoice' ? 'Invoice' : 'Quote'} #${data.q.number}`, ...data,
     cardPay: ctx.cardPayable(data.q, x), cardInfo: ctx.cardPayInfo(), deposit: ctx.depositFor(data.q, x), payOnApprove: ctx.payOnApprove(data.q, x), mk: mockupState(data.q.id), payments: x.payments, paid: x.paid, balance: x.balance, amountDue: x.amountDue, finCharges: x.finCharges,
     preview, token: req.params.token, done: String(req.query.done || '') || null });
 });

@@ -302,3 +302,16 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - Customers approve the quote and its mockups together: the approval box lists the steps (review mockups, approve, pay the deposit) and has one "I've checked the mockups" checkbox. Each mockup keeps a "Request changes" link. If they asked for changes, they can approve once a new mockup is posted.
 - When a deposit is due and card payments are on, the button reads "Approve and pay $X deposit →" and goes straight to Stripe's payment page. If they close it without paying, the quote stays approved and their link shows "Almost done: pay your deposit" at the top. The job still can't start until the deposit is paid.
 - Invoices show **Not paid**, **Partially paid** or **Paid** on the customer's invoice (printed too), the staff invoice page and the Invoices list.
+
+## Version 15.4.1: Print buttons
+
+- Customer quote and invoice pages have a "Print or save as PDF" button (it doesn't show on the printout).
+- The staff quote, job and invoice pages have a "Print" button that opens the customer's version and the print dialog.
+
+## Version 15.5: Text-message sign-in codes
+
+- Two-step sign-in now offers three ways to get a code: authenticator app, **text message**, and **email**. The code page shows a tab for each one the person has.
+- Text codes: each person adds their mobile number under My account → 2-step sign-in. The app texts a code to confirm the number before turning it on. US and Canada numbers only. Texts are limited (30 seconds apart, at most 6 an hour per person) so a stolen password can't run up the bill.
+- Email codes need nothing from employees; they work once email sending is set up (Admin → Email).
+- Texting uses Twilio. In Render, add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM (your Twilio number, like +18015551234). Admin → Sign-in security shows whether it's connected and how many people use each method.
+- Team → Reset 2-step now also clears the person's text-code number.

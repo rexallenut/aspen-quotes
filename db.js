@@ -385,6 +385,7 @@ addColumn('departments', 'production', 'INTEGER NOT NULL DEFAULT 0');
 // 2-step sign-in
 addColumn('users', 'totp_secret', 'TEXT');               // authenticator app key (null = not set up)
 addColumn('users', 'totp_last_step', 'INTEGER');          // stops the same app code being used twice
+addColumn('users', 'sms_phone', 'TEXT');                  // verified mobile number for text-message sign-in codes
 db.exec(`CREATE TABLE IF NOT EXISTS trusted_devices (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, label TEXT, ip TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used TEXT, expires_at TEXT NOT NULL)`);

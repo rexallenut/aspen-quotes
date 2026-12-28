@@ -674,3 +674,4 @@ th.sorted-desc::after { content: ' ▼'; opacity: .9; }
 .paystamp.ps-paid { color: #15803d; border-color: #15803d; background: #effaf2; }
 .paystamp.ps-partial { color: #92400e; border-color: #d97706; background: #fff8e6; }
 .paystamp.ps-unpaid { color: #b91c1c; border-color: #b91c1c; background: #fff1f1; }
+.printbar { display: flex; justify-content: flex-end; margin: -8px 0 12px; }
