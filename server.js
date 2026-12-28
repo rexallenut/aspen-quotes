@@ -739,6 +739,13 @@ const mockupTitle = (label, i) => {
   return codeLike ? `Mockup ${i + 1}` : t;
 };
 app.locals.mockupTitle = mockupTitle;
+// An invoice's payment status from what's been paid: Not paid, Partially paid or Paid.
+function payStatus(paid, balance, paidAt) {
+  if (paidAt || Number(balance) <= 0.004) return { key: 'paid', label: 'Paid', cls: 's-approved' };
+  if (Number(paid) > 0.004) return { key: 'partial', label: 'Partially paid', cls: 's-partial' };
+  return { key: 'unpaid', label: 'Not paid', cls: 's-unpaid' };
+}
+app.locals.payStatus = payStatus;
 // ----- designs -----
 // Screen printing: extra screens added to the color count for an underbase (e.g. 2 colors = 3 screens).
 // Set on the Pricing page; any design's screen count can still be changed by hand.
@@ -1056,7 +1063,7 @@ app.get('/q/:token', (req, res) => {
   if ((data.q.status === 'draft' || data.q.status === 'request') && !preview) return res.render('public_missing', { title: 'Quote not ready', notReady: true });
   const x = ctx.jobExtras(data.q);
   res.render('public_quote', { title: `${data.q.stage === 'invoice' ? 'Invoice' : 'Quote'} #${data.q.number}`, ...data,
-    cardPay: ctx.cardPayable(data.q, x), cardInfo: ctx.cardPayInfo(), deposit: ctx.depositFor(data.q, x), payments: x.payments, paid: x.paid, balance: x.balance, amountDue: x.amountDue, finCharges: x.finCharges,
+    cardPay: ctx.cardPayable(data.q, x), cardInfo: ctx.cardPayInfo(), deposit: ctx.depositFor(data.q, x), payOnApprove: ctx.payOnApprove(data.q, x), mk: mockupState(data.q.id), payments: x.payments, paid: x.paid, balance: x.balance, amountDue: x.amountDue, finCharges: x.finCharges,
     preview, token: req.params.token, done: String(req.query.done || '') || null });
 });
 app.get('/q/:token/mockups/:mid', (req, res) => {
@@ -1105,10 +1112,24 @@ app.post('/q/:token/*', (req, res, next) => {
   next();
 });
 
-app.post('/q/:token/approve', (req, res) => {
+// Mockups the customer still has to approve before (or by) approving the quote, and whether any is waiting on a
+// revision: a mockup they asked to change, with no newer mockup uploaded since.
+function mockupState(quoteId) {
+  const all = db.prepare('SELECT id, label, original_name, status, responded_at, created_at, changes_seen_id FROM mockups WHERE quote_id = ? ORDER BY id').all(quoteId);
+  const pending = all.filter(m => m.status === 'pending');
+  // Waiting on a revision: changes asked for, and nothing uploaded since (older rows: nothing newer at all).
+  const waiting = all.filter(m => m.status === 'changes' && !all.some(n => n.id > (m.changes_seen_id || m.id)));
+  return { all, pending, waiting };
+}
+app.post('/q/:token/approve', async (req, res) => {
   const q = publicGuard(req, res); if (!q) return;
   const name = signer(req.body);
   if (!name || !req.body.agree) return res.redirect(`/q/${req.params.token}?done=need_name#approve`);
+  const mk = mockupState(q.id);
+  if (q.status !== 'approved') {
+    if (mk.waiting.length) return res.redirect(`/q/${req.params.token}?done=mockup_waiting#approve`);
+    if (mk.pending.length && !req.body.mockups_ok) return res.redirect(`/q/${req.params.token}?done=need_mockups#approve`);
+  }
   if (q.status !== 'approved' && q.stage === 'quote') {
     // Charge accounts can't approve past their credit limit.
     const over = ctx.creditBlock(q);
@@ -1119,10 +1140,20 @@ app.post('/q/:token/approve', (req, res) => {
     }
   }
   if (q.status !== 'approved') {
+    // Approving the quote approves the mockups shown with it.
+    for (const m of mk.pending) {
+      db.prepare('UPDATE mockups SET status = \'approved\', response_name = ?, responded_at = datetime(\'now\'), response_ip = ? WHERE id = ? AND status = \'pending\'').run(name, clientIp(req), m.id);
+      logEvent(q.id, `Customer: ${name}`, 'Approved mockup', `${m.label || m.original_name || 'Mockup'} (with the quote)`, clientIp(req));
+    }
     db.prepare('UPDATE quotes SET status = \'approved\', approved_at = datetime(\'now\'), approved_name = ?, updated_at = datetime(\'now\') WHERE id = ?').run(name, q.id);
     const t = loadQuote(q.id).totals;
-    logEvent(q.id, `Customer: ${name}`, 'Approved quote', `Total ${money(t.total)} | ${req.get('user-agent') || ''}`.slice(0, 400), clientIp(req));
-    notify(watchersOf(q), `Quote #${q.number} approved by ${name} (${money(t.total)}). Ready to convert to a job.`, `/quotes/${q.id}`);
+    logEvent(q.id, `Customer: ${name}`, 'Approved quote', `Total ${money(t.total)}${mk.pending.length ? ` and ${mk.pending.length} mockup${mk.pending.length > 1 ? 's' : ''}` : ''} | ${req.get('user-agent') || ''}`.slice(0, 400), clientIp(req));
+    const fresh = db.prepare('SELECT * FROM quotes WHERE id = ?').get(q.id);
+    const due = ctx.payOnApprove(fresh, ctx.jobExtras(fresh));
+    notify(watchersOf(q), `Quote #${q.number} approved by ${name} (${money(t.total)}).${due ? ` They're paying the ${money(due)} deposit now; you'll be told when it's paid.` : ' Ready to convert to a job.'}`, `/quotes/${q.id}`);
+    // Straight to the deposit payment.
+    if (due && !req.user && await ctx.depositCheckout(req, res, fresh)) return;
+    return res.redirect(`/q/${req.params.token}?done=${due ? 'approved_pay' : 'approved'}${due ? '#pay' : ''}`);
   }
   res.redirect(`/q/${req.params.token}?done=approved`);
 });
@@ -1174,8 +1205,8 @@ app.post('/q/:token/mockups/:mid/respond', (req, res) => {
   if (m.status === 'approved' || q.stage === 'invoice') return res.redirect(`/q/${req.params.token}?done=mockup_locked#mockup-${m.id}`);
   if (!name || (decision === 'changes' && !comment)) return res.redirect(`/q/${req.params.token}?done=need_mockup_${m.id}#mockup-${m.id}`);
   const mkName = mockupTitle(m.label, db.prepare('SELECT COUNT(*) AS n FROM mockups WHERE quote_id = ? AND id < ?').get(m.quote_id, m.id).n);
-  db.prepare('UPDATE mockups SET status = ?, response_name = ?, response_comment = ?, responded_at = datetime(\'now\'), response_ip = ? WHERE id = ?')
-    .run(decision, name, comment || null, clientIp(req), m.id);
+  db.prepare('UPDATE mockups SET status = ?, response_name = ?, response_comment = ?, responded_at = datetime(\'now\'), response_ip = ?, changes_seen_id = ? WHERE id = ?')
+    .run(decision, name, comment || null, clientIp(req), decision === 'changes' ? db.prepare('SELECT MAX(id) AS n FROM mockups WHERE quote_id = ?').get(q.id).n : null, m.id);
   logEvent(q.id, `Customer: ${name}`, decision === 'approved' ? 'Approved mockup' : 'Requested mockup changes',
     `${m.label || m.original_name}${comment ? ': ' + comment : ''}`, clientIp(req));
   db.prepare('UPDATE quotes SET updated_at = datetime(\'now\') WHERE id = ?').run(q.id);

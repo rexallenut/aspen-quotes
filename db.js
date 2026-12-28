@@ -342,6 +342,7 @@ for (const side of ['in', 'out']) {
 addColumn('quote_items', 'catalog', 'TEXT');
 // Optional items: items with the same option_group are choices (the customer picks one); a group of one is an add-on.
 // Only selected items count in the total. option_recommended marks the shop's pick.
+addColumn('mockups', 'changes_seen_id', 'INTEGER');   // newest mockup id on the quote when changes were asked for
 addColumn('quote_items', 'option_group', 'TEXT');
 addColumn('quote_items', 'option_selected', 'INTEGER NOT NULL DEFAULT 1');
 addColumn('quote_items', 'option_recommended', 'INTEGER NOT NULL DEFAULT 0');

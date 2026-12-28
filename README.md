@@ -296,3 +296,9 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - Two or more optional items become one "choose one" set. The customer picks with radio buttons on their link, and the total updates. The recommended item (or else the first one) is chosen to start with and counts in the bottom line. The others show their price in (parentheses) with "choosing it makes the total $X".
 - A single optional item is an add-on with a checkbox, left out of the total until the customer ticks it.
 - Choices lock when the quote is approved. When it becomes a job, the options not chosen are removed (and logged), so work orders, blank orders and invoices only include what the customer picked. Webstores made from the quote skip options not chosen.
+
+## Version 15.4: One-step approval with payment; invoice payment status
+
+- Customers approve the quote and its mockups together: the approval box lists the steps (review mockups, approve, pay the deposit) and has one "I've checked the mockups" checkbox. Each mockup keeps a "Request changes" link. If they asked for changes, they can approve once a new mockup is posted.
+- When a deposit is due and card payments are on, the button reads "Approve and pay $X deposit →" and goes straight to Stripe's payment page. If they close it without paying, the quote stays approved and their link shows "Almost done: pay your deposit" at the top. The job still can't start until the deposit is paid.
+- Invoices show **Not paid**, **Partially paid** or **Paid** on the customer's invoice (printed too), the staff invoice page and the Invoices list.
