@@ -217,7 +217,7 @@
   </div>
 <% } else { %>
   <div class="pagehead"><h2>Invoice</h2>
-    <% if (q.paid_at) { %><span class="status s-approved">Paid <%= fmtDate(q.paid_at).split(',').slice(0, 2).join(',') %></span><% } else if (q.invoice_due && q.invoice_due < today) { %><span class="status s-changes_requested">Past due</span><% } else { %><span class="status s-sent">Open</span><% } %></div>
+    <% const ps = payStatus(paid, balance, q.paid_at); %><span class="status <%= ps.cls %>"><%= ps.label %><%= q.paid_at ? ' ' + fmtDate(q.paid_at).split(',').slice(0, 2).join(',') : '' %></span><% if (!q.paid_at && q.invoice_due && q.invoice_due < today) { %> <span class="status s-changes_requested">Past due</span><% } %></div>
   <div class="grid4">
     <div><div class="label">Invoiced</div><%= fmtDate(q.invoiced_at) %></div>
     <div><div class="label">Due</div><%= fmtDay(q.invoice_due) %></div>

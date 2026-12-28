@@ -51,7 +51,7 @@ test('no pay button before approval; 50% deposit after', async () => {
   sql(`INSERT INTO quote_items (quote_id, position, description, style, color, blank_cost, sizes, design_ids) VALUES (?, 0, 'Polo', 'K500', 'Navy', 10, '{"M":10}', '[]')`, S.qid);
   let html = await page();
   assert.doesNotMatch(html, /id="pay"/);
-  assert.match(html, /Deposit required: \$100\.00/);
+  assert.match(html, /Deposit due today: \$100\.00/);
   assert.strictEqual((await cust.post('/q/tokpay/pay', { kind: 'deposit', amount: '1.00' })).headers.get('location'), '/q/tokpay?done=pay_changed#pay');
   await cust.post('/q/tokpay/approve', { name: 'Pat Buyer', agree: '1' });
   html = await page();
@@ -199,4 +199,58 @@ test('charge accounts: only Owners/Managers set limits; approvals over the limit
   await sales.post(`/quotes/${q4}/payments`, { amount: '50', method: 'Cash' });
   await sales.post(`/quotes/${q4}/convert`, {});
   assert.strictEqual(sql('SELECT stage FROM quotes WHERE id = ?', q4)[0].stage, 'job');
+});
+
+test('approving: mockups are approved with the quote, then straight to the deposit payment', async () => {
+  const up = path.join(tmp, 'up'); fs.mkdirSync(up, { recursive: true });
+  const cid = Number(sql("INSERT INTO customers (name, email) VALUES ('Mo', 'mo@x.com') RETURNING id")[0].id);
+  const qid = Number(sql("INSERT INTO quotes (number, customer_id, title, public_token, status, total, created_by) VALUES (7100, ?, 'Hats', 'tokmk', 'sent', 300, 1) RETURNING id", cid)[0].id);
+  const mock = n => Number(sql("INSERT INTO mockups (quote_id, file_name, original_name, mime, label) VALUES (?, ?, ?, 'image/png', ?) RETURNING id", qid, `m${n}.png`, `m${n}.png`, `Front ${n}`)[0].id);
+  const m1 = mock(1); mock(2);
+  let html = await (await cust.get('/q/tokmk')).text();
+  assert.match(html, /Approve your quote and mockups/);
+  assert.match(html, /I've checked the 2 mockups above/);
+  assert.match(html, /Approve and pay \$90\.00 deposit →/);
+  assert.doesNotMatch(html, /Approve this mockup/, 'one approval, not one per mockup');
+  // Forgot the mockup box.
+  let r = await cust.post('/q/tokmk/approve', { name: 'Mo', agree: '1' });
+  assert.match(r.headers.get('location'), /need_mockups/);
+  // Asked for changes on one: can't approve until a new mockup is posted.
+  await cust.post(`/q/tokmk/mockups/${m1}/respond`, { name: 'Mo', decision: 'changes', comment: 'Bigger logo' });
+  html = await (await cust.get('/q/tokmk')).text();
+  assert.match(html, /You asked for changes to a mockup/);
+  r = await cust.post('/q/tokmk/approve', { name: 'Mo', agree: '1', mockups_ok: '1' });
+  assert.match(r.headers.get('location'), /mockup_waiting/);
+  mock(3);
+  r = await cust.post('/q/tokmk/approve', { name: 'Mo', agree: '1', mockups_ok: '1' });
+  assert.strictEqual(r.status, 303);
+  assert.match(r.headers.get('location'), /^https:\/\/checkout\.stripe\.test\//);
+  assert.strictEqual((await sessions()).at(-1).amount_total, 9000, "30% default set by the test above");
+  assert.deepStrictEqual(sql('SELECT status FROM mockups WHERE quote_id = ? ORDER BY id', qid).map(x => x.status), ['changes', 'approved', 'approved']);
+  assert.strictEqual(sql('SELECT status FROM quotes WHERE id = ?', qid)[0].status, 'approved');
+  // They closed Stripe: the deposit box is at the top of their page.
+  html = await (await cust.get('/q/tokmk?done=pay_cancelled')).text();
+  assert.ok(html.indexOf('Almost done: pay your deposit') < html.indexOf('Prepared for'));
+});
+
+test('no deposit due: approving just approves', async () => {
+  const cid = Number(sql("INSERT INTO customers (name, charge_account, credit_limit) VALUES ('Acct', 1, 5000) RETURNING id")[0].id);
+  sql("INSERT INTO quotes (number, customer_id, title, public_token, status, total, created_by) VALUES (7101, ?, 'x', 'toknd', 'sent', 300, 1)", cid);
+  assert.match(await (await cust.get('/q/toknd')).text(), />Approve quote</);
+  const r = await cust.post('/q/toknd/approve', { name: 'Acct', agree: '1' });
+  assert.strictEqual(r.headers.get('location'), '/q/toknd?done=approved');
+});
+
+test('invoices show Not paid, Partially paid or Paid', async () => {
+  const cid = Number(sql("INSERT INTO customers (name) VALUES ('Inv') RETURNING id")[0].id);
+  const qid = Number(sql("INSERT INTO quotes (number, customer_id, title, public_token, status, stage, total, inv_total, invoiced_at, created_by) VALUES (7102, ?, 'x', 'tokinv', 'approved', 'invoice', 200, 200, datetime('now'), 1) RETURNING id", cid)[0].id);
+  const stamp = async () => (await (await cust.get('/q/tokinv')).text()).match(/class="paystamp ps-(\w+)">([^<]+)</).slice(1);
+  assert.deepStrictEqual(await stamp(), ['unpaid', 'Not paid']);
+  await owner.post(`/quotes/${qid}/payments`, { amount: '50', method: 'Check' });
+  assert.deepStrictEqual(await stamp(), ['partial', 'Partially paid']);
+  assert.match(await (await cust.get('/q/tokinv')).text(), /Paid \$50\.00 · Balance due <strong>\$150\.00/);
+  assert.match(await (await owner.get('/invoices')).text(), /Partially paid/);
+  await owner.post(`/quotes/${qid}/payments`, { amount: '150', method: 'Check' });
+  assert.deepStrictEqual(await stamp(), ['paid', 'Paid']);
+  assert.match(await (await owner.get(`/quotes/${qid}`)).text(), /class="status s-approved">Paid /);
 });

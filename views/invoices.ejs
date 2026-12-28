@@ -27,7 +27,7 @@
       <td class="num"><%= money(i.inv_total) %></td>
       <td class="num"><%= money(i.paid) %></td>
       <td class="num"><strong><%= money(bal) %></strong></td>
-      <td><% if (i.paid_at) { %><span class="status s-approved">Paid</span><% } else if (late) { %><span class="status s-changes_requested">Past due</span><% } else { %><span class="status s-sent">Open</span><% } %></td>
+      <td><% const ps = payStatus(i.paid, bal, i.paid_at); %><span class="status <%= ps.cls %>"><%= ps.label %></span><% if (late) { %> <span class="status s-changes_requested">Past due</span><% } %></td>
       <td class="viewtag <%= i.view_count ? 'seen' : '' %>" data-sort="<%= i.last_viewed_at || '' %>"><% if (i.view_count) { %>👁 <%= fmtDate(i.last_viewed_at).split(',').slice(0, 2).join(',') %><%= i.view_count > 1 ? ' (' + i.view_count + '×)' : '' %><% } else if (i.sent_at) { %><span class="muted">Not yet</span><% } %></td>
     </tr>
   <% }) %>

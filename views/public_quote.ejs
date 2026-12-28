@@ -23,7 +23,9 @@
       <div class="muted small"><%= fmtDate(q.stage === 'invoice' ? q.invoiced_at : (q.sent_at || q.created_at)) %></div>
       <% if (q.stage === 'invoice') { %>
         <div class="small">Due <%= fmtDay(q.invoice_due) %></div>
-        <span class="status <%= q.paid_at ? 's-approved' : 's-sent' %>"><%= q.paid_at ? 'Paid' : 'Balance due ' + money(balance) %></span>
+        <% const ps = payStatus(paid, balance, q.paid_at); %>
+        <div class="paystamp ps-<%= ps.key %>"><%= ps.label %></div>
+        <% if (ps.key !== 'paid') { %><div class="small"><%= ps.key === 'partial' ? `Paid ${money(paid)} · ` : '' %>Balance due <strong><%= money(balance) %></strong></div><% } %>
       <% } else if (q.stage === 'job') { %>
         <span class="status s-approved">Approved · in production</span>
       <% } else { %>
@@ -32,10 +34,21 @@
     </div>
   </header>
 
-  <% const msgs = { approved: 'Thank you! Your approval has been recorded.', changes: 'Thanks. We got your change request and will follow up.', mockup: 'Thanks. Your response on the mockup was recorded.', mockup_locked: 'That mockup is already approved. Call or email us if something needs to change.', need_name: 'Type your name and check the box to approve.', need_comment: 'Type your name and describe the changes you need.', options: 'Your choices are saved, and the total below is updated.', options_locked: 'This quote is already approved, so the choices are set. Contact us to change them.', credit_limit: 'We couldn\'t approve this online because it would go over your account\'s credit limit. We\'ve let the shop know and they\'ll be in touch.', pay_ok: 'Thank you! Your card payment went through and has been recorded.', pay_pending: 'Thanks! Your payment is being confirmed. It will show here in a minute or two.', pay_cancelled: 'Payment cancelled. Nothing was charged.', pay_error: 'We couldn\'t start the card payment. Please try again in a moment, or contact us.', pay_busy: 'Too many payment attempts. Please wait a little while and try again.', pay_changed: 'The amount due changed. Please check the new amount below and try again.' };
+  <% const msgs = { approved: 'Thank you! Your approval has been recorded.', changes: 'Thanks. We got your change request and will follow up.', mockup: 'Thanks. Your response on the mockup was recorded.', mockup_locked: 'That mockup is already approved. Call or email us if something needs to change.', need_name: 'Type your name and check the box to approve.', need_mockups: 'Please check the box to confirm you\'ve reviewed the mockups.', mockup_waiting: 'We\'re updating the mockup you asked us to change. You can approve once the new one is posted.', approved_pay: 'Thank you! Your quote is approved. Pay the deposit below to get your order started.', need_comment: 'Type your name and describe the changes you need.', options: 'Your choices are saved, and the total below is updated.', options_locked: 'This quote is already approved, so the choices are set. Contact us to change them.', credit_limit: 'We couldn\'t approve this online because it would go over your account\'s credit limit. We\'ve let the shop know and they\'ll be in touch.', pay_ok: 'Thank you! Your card payment went through and has been recorded.', pay_pending: 'Thanks! Your payment is being confirmed. It will show here in a minute or two.', pay_cancelled: 'Payment cancelled. Nothing was charged.', pay_error: 'We couldn\'t start the card payment. Please try again in a moment, or contact us.', pay_busy: 'Too many payment attempts. Please wait a little while and try again.', pay_changed: 'The amount due changed. Please check the new amount below and try again.' };
      const m = done && (msgs[done] || (done.startsWith('need_mockup') ? 'Type your name, and describe the changes if you are asking for any.' : null)); %>
-  <% if (m) { %><div class="flash <%= done.startsWith('need') || ['credit_limit', 'pay_error', 'pay_busy', 'pay_changed'].includes(done) ? 'err' : 'ok' %>"><%= m %></div><% } %>
+  <% if (m) { %><div class="flash <%= done.startsWith('need') || ['mockup_waiting', 'credit_limit', 'pay_error', 'pay_busy', 'pay_changed'].includes(done) ? 'err' : 'ok' %>"><%= m %></div><% } %>
 
+  <% if (cardPay && cardPay.kind === 'deposit') { %>
+  <div class="paybox top" id="pay">
+    <h2>Almost done: pay your deposit</h2>
+    <p>Your quote is approved. A <%= money(cardPay.required) %> deposit gets your order started<%= cardPay.amount < cardPay.required - 0.004 ? ` (${money(cardPay.amount)} left to pay)` : '' %>. You'll pay on Stripe's secure page; we never see your card number.</p>
+    <% if (cardInfo.test) { %><p class="small testnote">Test mode: no real charge. Use card 4242 4242 4242 4242, any future date, any CVC.</p><% } %>
+    <form method="post" action="/q/<%= token %>/pay">
+      <input type="hidden" name="kind" value="deposit"><input type="hidden" name="amount" value="<%= cardPay.amount.toFixed(2) %>">
+      <button class="btn primary big" <%= preview ? 'disabled title="Staff preview: customers see this button"' : '' %>><%= cardPay.label %></button>
+    </form>
+  </div>
+  <% } %>
   <div class="billto">
     <div class="label">Prepared for</div>
     <div><strong><%= customer.name %></strong><%= customer.company ? ', ' + customer.company : '' %></div>
@@ -110,7 +123,7 @@
 
   <% if (mockups.length) { %>
   <h2>Mockups</h2>
-  <p class="muted small">Please review each mockup. Check spelling, colors, sizes, and placement carefully. We print exactly what you approve.</p>
+  <p class="muted small">Please review each mockup. Check spelling, colors, sizes, and placement carefully. We print exactly what you approve.<%= q.status !== 'approved' && q.stage === 'quote' ? ' You approve them together with the quote at the bottom of this page.' : '' %></p>
   <% mockups.forEach((mk, mi) => { const mkTitle = mockupTitle(mk.label, mi); %>
     <div class="pubmock" id="mockup-<%= mk.id %>">
       <% if (mk.mime === 'application/pdf') { %>
@@ -122,6 +135,17 @@
         <strong class="mktitle"><%= mkTitle %></strong>
         <% if (mk.status === 'approved') { %>
           <div class="status m-approved">Approved by <%= mk.response_name %> · <%= fmtDate(mk.responded_at) %></div>
+        <% } else if (q.status !== 'approved' && q.stage === 'quote') { %>
+          <% if (mk.status === 'changes') { %><div class="status m-changes">Changes requested by <%= mk.response_name %>: “<%= mk.response_comment %>”</div>
+          <% } else { %><div class="status m-pending">Approve it with the quote below</div><% } %>
+          <details class="mkchanges">
+            <summary>Request changes to this mockup</summary>
+            <form method="post" action="/q/<%= token %>/mockups/<%= mk.id %>/respond" class="stack">
+              <label>Your name <input name="name" required <%= preview ? 'disabled' : '' %>></label>
+              <label>What should we change? <textarea name="comment" rows="2" required <%= preview ? 'disabled' : '' %>></textarea></label>
+              <button class="btn" name="decision" value="changes" <%= preview ? 'disabled' : '' %>>Send change request</button>
+            </form>
+          </details>
         <% } else { %>
           <% if (mk.status === 'changes') { %><div class="status m-changes">Changes requested by <%= mk.response_name %>: “<%= mk.response_comment %>”</div><% } %>
           <form method="post" action="/q/<%= token %>/mockups/<%= mk.id %>/respond" class="stack">
@@ -139,16 +163,24 @@
   <% } %>
 
   <% if (q.status === 'approved') { %>
-    <div class="approvedbox">Quote approved by <strong><%= q.approved_name %></strong> on <%= fmtDate(q.approved_at) %>.</div>
+    <% if (q.approved_name) { %><div class="approvedbox <%= q.stage === 'invoice' ? 'noprint' : '' %>">Quote approved by <strong><%= q.approved_name %></strong> on <%= fmtDate(q.approved_at) %>.</div><% } %>
   <% } else { %>
   <div class="approvebox" id="approve">
-    <h2>Approve this quote</h2>
+    <h2><%= mk.all.length ? 'Approve your quote and mockups' : 'Approve this quote' %></h2>
+    <% const steps = [mk.all.length && 'Review the mockups', 'Approve', payOnApprove && 'Pay the deposit'].filter(Boolean); %>
+    <% if (steps.length > 1) { %><ol class="steps"><% steps.forEach(st => { %><li><%= st %></li><% }) %></ol><% } %>
+    <% if (mk.waiting.length) { %>
+      <p class="flash err" style="margin:0">You asked for changes to <%= mk.waiting.length === 1 ? 'a mockup' : mk.waiting.length + ' mockups' %>. We'll post the updated version here, and you can approve once it's ready.</p>
+    <% } else { %>
     <form method="post" action="/q/<%= token %>/approve" class="stack">
       <label>Your name <input name="name" required <%= preview ? 'disabled' : '' %>></label>
+      <% if (mk.pending.length) { %><label class="check"><input type="checkbox" name="mockups_ok" value="1" required <%= preview ? 'disabled' : '' %>> I've checked the <%= mk.pending.length === 1 ? 'mockup' : mk.pending.length + ' mockups' %> above (spelling, colors, sizes and placement) and approve <%= mk.pending.length === 1 ? 'it' : 'them' %> as shown.</label><% } %>
       <label class="check"><input type="checkbox" name="agree" value="1" required <%= preview ? 'disabled' : '' %>> I approve this quote for <%= money(totals.total) %><%= shop.terms ? ' and agree to the terms below' : '' %>.</label>
-      <% if (deposit.required > 0) { %><p class="small" style="margin:0"><strong>Deposit required: <%= money(deposit.required) %>.</strong> We start your order once the deposit is paid<%= cardInfo.ready && cardInfo.quotes ? '; you can pay it by card right after approving' : '' %>.</p><% } %>
-      <button class="btn primary big" <%= preview ? 'disabled' : '' %>>Approve quote</button>
+      <% if (payOnApprove) { %><p class="small" style="margin:0"><strong>Deposit due today: <%= money(payOnApprove) %>.</strong> Next you'll go to Stripe's secure page to pay it by card. We start your order once it's paid.</p>
+      <% } else if (deposit.required > 0) { %><p class="small" style="margin:0"><strong>Deposit required: <%= money(deposit.required) %>.</strong> We start your order once the deposit is paid.</p><% } %>
+      <button class="btn primary big" <%= preview ? 'disabled' : '' %>><%= payOnApprove ? `Approve and pay ${money(payOnApprove)} deposit →` : mk.pending.length ? 'Approve quote and mockups' : 'Approve quote' %></button>
     </form>
+    <% } %>
     <details id="changes" <%= done === 'need_comment' ? 'open' : '' %>>
       <summary>Need something changed?</summary>
       <form method="post" action="/q/<%= token %>/changes" class="stack">
@@ -160,7 +192,7 @@
   </div>
   <% } %>
 
-  <% if (cardPay) { %>
+  <% if (cardPay && cardPay.kind !== 'deposit') { %>
   <div class="paybox" id="pay">
     <h2><%= cardPay.kind === 'deposit' ? 'Deposit' : 'Pay this invoice' %></h2>
     <p><%= cardPay.kind === 'deposit' ? `A ${money(cardPay.required)} deposit gets your order started${cardPay.amount < cardPay.required - 0.004 ? ` (${money(cardPay.amount)} left to pay)` : ''}.` : `Balance due: ${money(cardPay.amount)}.` %> You'll pay on Stripe's secure page; we never see your card number.</p>
