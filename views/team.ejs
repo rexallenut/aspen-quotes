@@ -6,7 +6,7 @@
   <thead><tr><th>Name</th><th>Email</th><th>Position · Department · Hourly rate</th><th>Status</th><th></th></tr></thead>
   <tbody>
   <% users.forEach(u => { %>
-    <tr class="<%= u.active ? '' : 'dim' %>">
+    <tr class="<%= u.active ? '' : 'dim' %>" id="user-<%= u.id %>">
       <td><%= u.name %></td><td><%= u.email %></td>
       <td>
         <form method="post" action="/team/<%= u.id %>/details" class="row nowrap">
@@ -30,6 +30,13 @@
             <button class="btn small primary">Save</button>
           </form>
         </details>
+        <details class="inline"><summary class="btn small" title="Mobile number for text-message sign-in codes">📱 <%= u.sms_phone ? maskPhone(u.sms_phone) : 'Text codes' %></summary>
+          <form method="post" action="/team/<%= u.id %>/sms-phone" class="row">
+            <input type="tel" name="phone" inputmode="tel" value="<%= u.sms_phone ? u.sms_phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3') : '' %>" placeholder="801-555-1234" style="width:150px">
+            <button class="btn small primary">Save</button>
+          </form>
+          <p class="small muted" style="margin:4px 0 0">Their sign-in codes go to this number. Leave blank to turn off.</p>
+        </details>
         <form method="post" action="/team/<%= u.id %>/reset-2fa" class="inline" onsubmit="return confirm('Clear <%= u.name %>\'s authenticator app and remembered devices, and sign them out?')"><button class="btn small" title="For a lost or new phone">Reset 2-step</button></form><% } %>
       </td>
     </tr>
@@ -46,6 +53,8 @@
         <label>Email <input type="email" name="email" required></label>
       </div>
       <label>Temporary password (10+ characters) <input type="text" name="password" minlength="10" required></label>
+      <label>Mobile number for sign-in codes (optional) <input type="tel" name="sms_phone" inputmode="tel" placeholder="801-555-1234">
+        <span class="small muted" style="font-weight:400">So they can sign in away from the shop with a texted code.<%= smsReady ? '' : ' Texting isn\'t connected yet (Admin → Sign-in security).' %></span></label>
       <div class="grid2">
         <label>Department
           <select name="department_id"><option value="">None</option><% departments.filter(d => d.active).forEach(d => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></label>

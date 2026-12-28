@@ -108,3 +108,41 @@ test('turning off needs the password; a team reset clears the number', async () 
   await owner.post(`/team/${id}/reset-2fa`);
   assert.strictEqual(sql('SELECT sms_phone FROM users WHERE id = ?', id)[0].sms_phone, null);
 });
+
+test('the owner types a new employee\'s mobile number; they can sign in from home by text right away', async () => {
+  let html = await (await owner.post('/team', { name: 'Remote Rita', email: 'rita@example.com', password: 'password-12345', position: 'production', sms_phone: '12' })).text();
+  assert.match(html, /10-digit US or Canada number/);
+  const before = (await texts()).length;
+  await owner.post('/team', { name: 'Remote Rita', email: 'rita@example.com', password: 'password-12345', position: 'production', sms_phone: '(385) 555-0142' });
+  assert.strictEqual(sql("SELECT sms_phone FROM users WHERE email = 'rita@example.com'")[0].sms_phone, '+13855550142');
+  await new Promise(r => setTimeout(r, 200));
+  const heads = (await texts()).slice(before);
+  assert.strictEqual(heads.length, 1);
+  assert.match(heads[0].body, /added this number for Remote Rita's sign-in codes/);
+  // Rita, at home, never at the shop:
+  const rita = client(HOME);
+  assert.strictEqual(loc(await login(rita, 'rita@example.com', 'password-12345')), '/login/verify');
+  assert.match(await (await rita.get('/login/verify')).text(), /•••-0142/);
+  await rita.post('/login/verify/sms');
+  assert.strictEqual(loc(await rita.post('/login/verify', { method: 'sms', code: await lastCode() })), '/dashboard');
+});
+
+test('changing or removing someone\'s number from Team; managers can\'t change an owner\'s', async () => {
+  const id = sql("SELECT id FROM users WHERE email = 'rita@example.com'")[0].id;
+  await owner.post(`/team/${id}/sms-phone`, { phone: '801 555 7777' });
+  assert.strictEqual(sql('SELECT sms_phone FROM users WHERE id = ?', id)[0].sms_phone, '+18015557777');
+  assert.match(await (await owner.get('/team')).text(), /📱 \(•••\) •••-7777/);
+  await owner.post(`/team/${id}/sms-phone`, { phone: '' });
+  assert.strictEqual(sql('SELECT sms_phone FROM users WHERE id = ?', id)[0].sms_phone, null);
+  await owner.post('/team', { name: 'Max Manager', email: 'max@example.com', password: 'password-12345', position: 'manager' });
+  const max = client(SHOP);
+  await login(max, 'max@example.com', 'password-12345');
+  const ownerId = sql("SELECT id FROM users WHERE email = 'owner@example.com'")[0].id;
+  const was = sql('SELECT sms_phone FROM users WHERE id = ?', ownerId)[0].sms_phone;
+  await max.post(`/team/${ownerId}/sms-phone`, { phone: '8015550001' });
+  assert.strictEqual(sql('SELECT sms_phone FROM users WHERE id = ?', ownerId)[0].sms_phone, was);
+  const sam2 = client(SHOP);
+  await login(sam2, 'sam@example.com', 'password-12345');
+  assert.strictEqual((await sam2.post(`/team/${id}/sms-phone`, { phone: '8015550002' })).status, 403, 'sales can\'t');
+  assert.strictEqual(sql('SELECT sms_phone FROM users WHERE id = ?', id)[0].sms_phone, null);
+});
