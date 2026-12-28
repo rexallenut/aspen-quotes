@@ -5,31 +5,34 @@
   <p class="muted small">You're signing in from outside the shop, so we need a code too.</p>
   <% if (error) { %><div class="flash err"><%= error %></div><% } %>
 
-  <% if (!methods.app && !methods.email) { %>
-    <div class="flash err">There's no way to send you a code yet. Sign in from the shop and set up an authenticator app under My account, or ask the owner to turn on email.</div>
+  <% const avail = ['app', 'sms', 'email'].filter(k => methods[k]);
+     const names = { app: 'Authenticator app', sms: 'Text me a code', email: 'Email me a code' };
+     const sent = method === 'sms' ? smsSent : method === 'email' ? emailSent : true; %>
+  <% if (!avail.length) { %>
+    <div class="flash err">There's no way to send you a code yet. Sign in from the shop and set up an authenticator app or text codes under My account, or ask the owner to set up email.</div>
   <% } else { %>
-    <% if (methods.app && methods.email) { %>
+    <% if (avail.length > 1) { %>
       <div class="tabs small" style="margin-bottom:12px">
-        <a href="/login/verify?method=app" class="<%= method === 'app' ? 'on' : '' %>">Authenticator app</a>
-        <a href="/login/verify?method=email" class="<%= method === 'email' ? 'on' : '' %>">Email me a code</a>
+        <% avail.forEach(k => { %><a href="/login/verify?method=<%= k %>" class="<%= method === k ? 'on' : '' %>"><%= names[k] %></a><% }) %>
       </div>
     <% } %>
 
-    <% if (method === 'email' && methods.email && !emailSent) { %>
-      <form method="post" action="/login/verify/email" class="stack">
-        <p class="small">We'll send a 6-digit code to <strong><%= maskedEmail %></strong>.</p>
-        <button class="btn primary">Email me a code</button>
+    <% if (method !== 'app' && !sent) { %>
+      <form method="post" action="/login/verify/<%= method %>" class="stack">
+        <p class="small">We'll send a 6-digit code to <strong><%= method === 'sms' ? maskedPhone : maskedEmail %></strong>.</p>
+        <button class="btn primary"><%= names[method] %></button>
       </form>
     <% } else { %>
       <form method="post" action="/login/verify" class="stack">
-        <input type="hidden" name="method" value="<%= method === 'email' && methods.email ? 'email' : 'app' %>">
-        <% if (method === 'email' && methods.email) { %><p class="small">We sent a code to <strong><%= maskedEmail %></strong>. It works for 10 minutes.</p>
+        <input type="hidden" name="method" value="<%= method %>">
+        <% if (method === 'sms') { %><p class="small">We texted a code to <strong><%= maskedPhone %></strong>. It works for 10 minutes.</p>
+        <% } else if (method === 'email') { %><p class="small">We sent a code to <strong><%= maskedEmail %></strong>. It works for 10 minutes.</p>
         <% } else { %><p class="small">Open your authenticator app and type the 6-digit code for <%= shop.name %>.</p><% } %>
         <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" autofocus required style="font-size:1.4rem;letter-spacing:.2em"></label>
         <% if (canRemember) { %><label class="check small"><input type="checkbox" name="remember" value="1"> Remember this device for <%= days %> days</label><% } %>
         <button class="btn primary">Sign in</button>
       </form>
-      <% if (method === 'email' && methods.email) { %><form method="post" action="/login/verify/email" style="margin-top:8px"><button class="btn small">Send a new code</button></form><% } %>
+      <% if (method !== 'app') { %><form method="post" action="/login/verify/<%= method %>" style="margin-top:8px"><button class="btn small">Send a new code</button></form><% } %>
     <% } %>
   <% } %>
   <form method="post" action="/login/verify/cancel" style="margin-top:14px"><button class="linkbtn small muted">Cancel and go back</button></form>

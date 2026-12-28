@@ -11,6 +11,7 @@
   </div>
   <div class="row">
     <a class="btn" href="/q/<%= q.public_token %>" target="_blank">Preview customer view</a>
+    <a class="btn" href="/q/<%= q.public_token %>?print=1" target="_blank">🖨 Print <%= q.stage === 'invoice' ? 'invoice' : q.stage === 'job' ? 'job' : 'quote' %></a>
     <% if (!locked) { %>
       <form method="post" action="/quotes/<%= q.id %>/send"><button class="btn primary"><%= q.sent_at ? 'Mark as re-sent' : 'Mark as sent' %></button></form>
     <% } else if (q.stage !== 'invoice') { %>

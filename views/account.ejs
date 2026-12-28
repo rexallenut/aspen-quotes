@@ -11,7 +11,7 @@
     <button class="btn primary">Change password</button>
   </form>
 </div>
-<div class="card">
+<div class="card" id="twostep">
   <h2>2-step sign-in</h2>
   <p class="small muted"><%= sec.enforce ? 'Away from the shop, you need a code after your password.' : 'The owner hasn\'t turned this on yet, but you can set it up now.' %></p>
   <h3>Authenticator app</h3>
@@ -22,9 +22,37 @@
         <input type="password" name="password" placeholder="Your password" required><button class="btn small">Remove</button></form>
     </details>
   <% } else { %>
-    <p class="small">Recommended. A free app on your phone shows a new code every 30 seconds<%= emailReady ? '. Without it, you\'ll get codes by email.' : '.' %></p>
+    <p class="small">Most secure. A free app on your phone (Google Authenticator, Microsoft Authenticator) shows a new code every 30 seconds, even without cell signal.</p>
     <form method="post" action="/account/2fa/app/start"><button class="btn primary">Set up authenticator app</button></form>
   <% } %>
+  <h3 style="margin-top:16px">Text message</h3>
+  <% if (!smsReady) { %>
+    <p class="small muted">Not available yet: the owner needs to connect texting (Admin → Sign-in security).</p>
+  <% } else if (smsPhone) { %>
+    <p class="small">✓ Codes are texted to <strong><%= smsPhone %></strong>.</p>
+    <details><summary class="btn small">Turn off or change the number</summary>
+      <form method="post" action="/account/2fa/sms/remove" class="row" style="margin-top:8px">
+        <input type="password" name="password" placeholder="Your password" required><button class="btn small">Turn off</button></form>
+      <p class="small muted">To use a new number, turn it off, then add the new one.</p>
+    </details>
+  <% } else if (smsSetup) { %>
+    <form method="post" action="/account/2fa/sms/confirm" class="row" style="align-items:flex-end">
+      <label>Code texted to <%= smsSetup %> <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required style="width:130px;letter-spacing:.15em"></label>
+      <button class="btn primary">Turn on text codes</button>
+    </form>
+    <form method="post" action="/account/2fa/sms/cancel" style="margin-top:6px"><button class="linkbtn small muted">Use a different number</button></form>
+  <% } else { %>
+    <p class="small">Get your code by text. We'll text a code now to check the number.</p>
+    <form method="post" action="/account/2fa/sms/start" class="row" style="align-items:flex-end">
+      <label>Mobile number <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="801-555-1234" required style="width:170px"></label>
+      <button class="btn">Text me a code</button>
+    </form>
+  <% } %>
+
+  <h3 style="margin-top:16px">Email</h3>
+  <% if (emailReady) { %><p class="small">✓ Codes can always be emailed to <strong><%= myEmail %></strong>. Nothing to set up.</p>
+  <% } else { %><p class="small muted">Not available yet: the owner needs to set up email sending (Admin → Email).</p><% } %>
+
   <h3 style="margin-top:16px">Remembered devices</h3>
   <% if (devices.length) { %>
     <table class="list"><tbody>

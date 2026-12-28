@@ -254,3 +254,12 @@ test('invoices show Not paid, Partially paid or Paid', async () => {
   assert.deepStrictEqual(await stamp(), ['paid', 'Paid']);
   assert.match(await (await owner.get(`/quotes/${qid}`)).text(), /class="status s-approved">Paid /);
 });
+
+test('invoices have a print button; the staff Print link opens the print dialog', async () => {
+  const html = await (await cust.get('/q/tokinv')).text();
+  assert.match(html, /onclick="window.print\(\)">🖨 Print or save as PDF/);
+  assert.doesNotMatch(html, /setTimeout\(\(\) => window.print\(\)/);
+  const qid = sql("SELECT id FROM quotes WHERE public_token = 'tokinv'")[0].id;
+  assert.match(await (await owner.get(`/quotes/${qid}`)).text(), /href="\/q\/tokinv\?print=1" target="_blank">🖨 Print invoice/);
+  assert.match(await (await owner.get('/q/tokinv?print=1')).text(), /setTimeout\(\(\) => window.print\(\), 300\)/);
+});

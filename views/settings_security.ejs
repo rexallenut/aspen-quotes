@@ -42,10 +42,18 @@
     </form>
     <h3 style="margin-top:18px">How people get codes</h3>
     <ul class="small">
-      <li><strong>Authenticator app</strong>: each person sets it up under <a href="/account">My account</a>. Free, works without cell signal, and it's the most secure option. <%= ownerHasApp ? '✓ You have it set up.' : '' %></li>
-      <li><strong>Email</strong>: a code sent to their sign-in email. <%= emailReady ? '✓ Email is set up.' : '✗ Set up email first (Admin → Email).' %></li>
-      <li><strong>Text message</strong>: available once Podium or Twilio texting is connected.</li>
+      <li><strong>Authenticator app</strong>: each person sets it up under <a href="/account">My account</a>. Free, works without cell signal, and it's the most secure option. <%= ownerHasApp ? '✓ You have it set up.' : '' %> <span class="muted">(<%= counts.app || 0 %> of <%= counts.people || 0 %> people)</span></li>
+      <li><strong>Text message</strong>: each person adds and checks their mobile number under My account.
+        <% if (smsReady) { %>✓ Texting is connected. <span class="muted">(<%= counts.sms || 0 %> of <%= counts.people || 0 %> people)</span>
+        <% } else { %>✗ Not connected yet. <details style="display:inline"><summary class="linkbtn">How to connect</summary>
+          <ol class="small" style="margin:6px 0">
+            <li>Make a Twilio account at twilio.com and buy a phone number (about $1.15 a month, plus about 1¢ per text).</li>
+            <li>US texting needs Twilio's business registration ("A2P 10DLC"); Twilio walks you through it and approval can take a few days.</li>
+            <li>In Render → your app → Environment, add <code>TWILIO_ACCOUNT_SID</code>, <code>TWILIO_AUTH_TOKEN</code> (both on Twilio's console home page) and <code>TWILIO_FROM</code> (your Twilio number, like +18015551234). Save, and let it restart.</li>
+          </ol></details><% } %></li>
+      <li><strong>Email</strong>: a code sent to their sign-in email; nothing for them to set up. <%= emailReady ? '✓ Email is set up.' : '✗ Set up email first (Admin → Email).' %></li>
     </ul>
+    <p class="small muted">Everyone can use whichever of these they have; the code page lets them pick. Text and email codes are less secure than the app (a phone number can be hijacked), so the app is best for Owners and Managers.</p>
     <p class="small muted">Someone with a lost or new phone: go to Team and click <em>Reset 2-step</em> next to their name.</p>
   </section>
 </div>
