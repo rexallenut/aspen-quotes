@@ -75,18 +75,35 @@
   <% } %>
 </section>
 <% } %>
-<h2>Quotes</h2>
-<table class="list">
-  <thead><tr><th>#</th><th>Title</th><th>Status</th><th>Updated</th><th class="num">Total</th></tr></thead>
+<div class="pagehead" id="history" style="margin-top:18px"><h2 style="margin:0">Quotes, jobs &amp; invoices</h2></div>
+<div class="tabs" style="margin:8px 0 10px">
+  <% [['all', 'All'], ['quote', 'Quotes'], ['job', 'Jobs'], ['invoice', 'Invoices']].filter(([k]) => k !== 'invoice' || seeInv).forEach(([k, label]) => { %>
+    <a href="/customers/<%= c.id %><%= k === 'all' ? '' : '?show=' + k %>#history" class="<%= show === k ? 'on' : '' %>"><%= label %> <span class="count"><%= counts[k] %></span></a>
+  <% }) %>
+</div>
+<table class="list sortable">
+  <thead><tr><th title="The same number follows an order from quote to job to invoice">Order #</th><% if (show === 'all') { %><th>Type</th><% } %><th>Title</th><th>Status</th><th>Date</th><th class="num">Total</th><% if (seeInv && show !== 'quote') { %><th class="num">Balance</th><% } %><% if (can('edit_quotes')) { %><th class="nosort"></th><% } %></tr></thead>
   <tbody>
-  <% quotes.forEach(q => { %>
-    <tr class="clickable" onclick="location='/quotes/<%= q.id %>'">
-      <td><a href="/quotes/<%= q.id %>"><%= q.number %></a></td><td><%= q.title || '' %></td>
-      <td><span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span></td>
-      <td><%= fmtDate(q.updated_at) %></td><td class="num"><%= money(q.total) %></td>
+  <% quotes.forEach(q => {
+       const date = q.stage === 'invoice' ? q.invoiced_at : q.stage === 'job' ? (q.job_at || q.updated_at) : q.updated_at;
+       const ps = q.stage === 'invoice' ? payStatus(q.paid, q.balance, q.paid_at) : null;
+       const late = ps && ps.key !== 'paid' && q.invoice_due && q.invoice_due < today; %>
+    <tr class="clickable <%= q.archived_at ? 'dim' : '' %>" onclick="location='/quotes/<%= q.id %>'">
+      <td data-sort="<%= q.number %>"><a href="/quotes/<%= q.id %>"><%= q.number %></a></td>
+      <% if (show === 'all') { %><td><span class="tag stage-<%= q.stage %>"><%= STAGE_LABELS[q.stage] %></span></td><% } %>
+      <td><%= q.title || '' %><%= q.archived_at ? ' (archived)' : '' %></td>
+      <td>
+        <% if (ps) { %><span class="status <%= ps.cls %>"><%= ps.label %></span><% if (late) { %> <span class="status s-changes_requested">Past due</span><% } %>
+        <% } else if (q.stage === 'job') { %><span class="status s-approved"><%= JOB_STATUSES[q.job_status] || 'In progress' %></span>
+        <% } else { %><span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span><% } %>
+      </td>
+      <td data-sort="<%= date || '' %>"><%= fmtDate(date) %></td>
+      <td class="num" data-sort="<%= q.amount || 0 %>"><%= money(q.amount) %></td>
+      <% if (seeInv && show !== 'quote') { %><td class="num" data-sort="<%= q.stage === 'invoice' ? q.balance : '' %>"><%= q.stage === 'invoice' ? money(q.balance) : '' %></td><% } %>
+      <% if (can('edit_quotes')) { %><td class="actions"><a class="btn small" href="/quotes/<%= q.id %>/copy" onclick="event.stopPropagation()" title="Create a similar quote">⧉ Similar</a></td><% } %>
     </tr>
   <% }) %>
-  <% if (!quotes.length) { %><tr><td colspan="5" class="empty">No quotes yet.</td></tr><% } %>
+  <% if (!quotes.length) { %><tr><td colspan="7" class="empty">No <%= show === 'all' ? 'quotes, jobs or invoices' : { quote: 'quotes', job: 'jobs', invoice: 'invoices' }[show] %> yet.</td></tr><% } %>
   </tbody>
 </table>
 <%- include('partials/footer') %>

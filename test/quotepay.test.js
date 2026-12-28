@@ -263,3 +263,31 @@ test('invoices have a print button; the staff Print link opens the print dialog'
   assert.match(await (await owner.get(`/quotes/${qid}`)).text(), /href="\/q\/tokinv\?print=1" target="_blank">🖨 Print invoice/);
   assert.match(await (await owner.get('/q/tokinv?print=1')).text(), /setTimeout\(\(\) => window.print\(\), 300\)/);
 });
+
+test('customer page: All, Quotes, Jobs and Invoices tabs', async () => {
+  const cid = Number(sql("INSERT INTO customers (name) VALUES ('Rex Allen') RETURNING id")[0].id);
+  sql("INSERT INTO quotes (number, customer_id, title, public_token, status, total, created_by) VALUES (8001, ?, 'Hoodies quote', 'tq1', 'sent', 100, 1)", cid);
+  sql("INSERT INTO quotes (number, customer_id, title, public_token, status, stage, job_status, total, created_by) VALUES (8002, ?, 'Tees job', 'tq2', 'approved', 'job', 'in_production', 200, 1)", cid);
+  const inv = Number(sql("INSERT INTO quotes (number, customer_id, title, public_token, status, stage, total, inv_total, invoiced_at, created_by) VALUES (8003, ?, 'Hats invoice', 'tq3', 'approved', 'invoice', 300, 300, datetime('now'), 1) RETURNING id", cid)[0].id);
+  sql("INSERT INTO payments (quote_id, amount, method, paid_on) VALUES (?, 100, 'Check', date('now'))", inv);
+  const page = async show => (await owner.get(`/customers/${cid}${show ? '?show=' + show : ''}`)).text();
+  let html = await page();
+  assert.match(html, /All <span class="count">3<\/span>/);
+  assert.match(html, /Quotes <span class="count">1<\/span>[\s\S]*Jobs <span class="count">1<\/span>[\s\S]*Invoices <span class="count">1<\/span>/);
+  for (const t of ['Hoodies quote', 'Tees job', 'Hats invoice']) assert.ok(html.includes(t), t);
+  assert.match(html, /In production/);
+  assert.match(html, /Partially paid/);
+  assert.match(html, /class="num" data-sort="200">\$200\.00<\/td>/, "invoice balance column");
+  html = await page('invoice');
+  assert.ok(html.includes('Hats invoice') && !html.includes('Hoodies quote') && !html.includes('Tees job'));
+  html = await page('job');
+  assert.ok(html.includes('Tees job') && !html.includes('Hats invoice'));
+  html = await page('quote');
+  assert.ok(html.includes('Hoodies quote') && !html.includes('Tees job'));
+  // Someone who can't see invoices doesn't get the tab or the rows.
+  await owner.post('/team', { name: 'Dee Design', email: 'pat@x.com', password: 'password-12345', position: 'design' });
+  const pat = browser('198.51.100.33');
+  await pat.post('/login', { email: 'pat@x.com', password: 'password-12345' });
+  html = await (await pat.get(`/customers/${cid}?show=invoice`)).text();
+  assert.ok(!html.includes('Hats invoice') && !/Invoices <span class="count">/.test(html) && html.includes('Tees job'));
+});

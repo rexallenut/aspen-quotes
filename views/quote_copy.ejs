@@ -1,0 +1,21 @@
+<%- include('partials/header') %>
+<div class="card" style="max-width:640px">
+  <h1 style="font-size:1.35rem">Create a similar quote</h1>
+  <p class="muted">From <%= stage %> <a href="/quotes/<%= q.id %>">#<%= q.number %></a><%= q.title ? ' · ' + q.title : '' %> for <%= q.customer_company || q.customer_name %>.</p>
+  <p class="small">The new quote copies <strong><%= counts.items %></strong> item<%= counts.items === 1 ? '' : 's' %> with their sizes, <strong><%= counts.designs %></strong> design<%= counts.designs === 1 ? '' : 's' %><%= counts.charges ? `, ${counts.charges} other charge${counts.charges === 1 ? '' : 's'}` : '' %>, the notes, discount and deposit. It's priced with <strong>today's</strong> price list. Payments, approvals and production dates aren't copied.</p>
+  <form method="post" action="/quotes/<%= q.id %>/copy" class="stack">
+    <label>Title <input name="title" value="<%= newTitle %>" maxlength="200" placeholder="e.g. Spring hoodies <%= new Date().getFullYear() %>"></label>
+    <label>Customer
+      <select name="customer_id">
+        <% customers.forEach(cu => { %><option value="<%= cu.id %>" <%= cu.id === q.customer_id ? 'selected' : '' %>><%= cu.company ? cu.company + ' · ' + cu.name : cu.name %></option><% }) %>
+      </select></label>
+    <fieldset class="stack plain">
+      <label class="check"><input type="radio" name="sizes" value="keep" checked> Keep last time's sizes and quantities</label>
+      <label class="check"><input type="radio" name="sizes" value="clear"> Same items, but clear the quantities (fill in new ones)</label>
+    </fieldset>
+    <% if (counts.mockups || counts.files) { %><label class="check"><input type="checkbox" name="mockups" value="1" checked> Copy the <%= [counts.mockups && `${counts.mockups} mockup${counts.mockups === 1 ? '' : 's'}`, counts.files && `${counts.files} artwork file${counts.files === 1 ? '' : 's'}`].filter(Boolean).join(' and ') %> (the customer approves mockups again)</label><% } %>
+    <% if (counts.designs) { %><label class="check"><input type="checkbox" name="waive_setup" value="1"> Waive setup fees: repeat artwork (screens and digitizing already done)</label><% } %>
+    <div class="row"><button class="btn primary">Create quote</button><a class="btn" href="/quotes/<%= q.id %>">Cancel</a></div>
+  </form>
+</div>
+<%- include('partials/footer') %>

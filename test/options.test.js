@@ -110,3 +110,52 @@ test('clearing the group makes an item regular again; deleting the chosen item p
   await owner.post(`/quotes/${q2}/items/${ids[1]}/option`, {});
   assert.deepStrictEqual({ ...sql('SELECT option_group g, option_selected s FROM quote_items WHERE id = ?', ids[1])[0] }, { g: null, s: 1 });
 });
+
+test('Create similar quote: last year\'s invoice becomes a new draft at today\'s prices', async () => {
+  const up = path.join(tmp, 'up'); fs.mkdirSync(up, { recursive: true });
+  fs.writeFileSync(path.join(up, 'old-mock.png'), 'png-bytes');
+  const cid = Number(sql("INSERT INTO customers (name, company) VALUES ('Rex Allen', 'Allen Ranch') RETURNING id")[0].id);
+  const old = JSON.parse(sql('SELECT pricing FROM quotes WHERE id = ?', S.qid)[0].pricing);
+  const src = Number(sql(`INSERT INTO quotes (number, customer_id, title, public_token, status, stage, tax_rate, price_type, pricing, notes, discount, discount_label, deposit_percent, total, inv_total, invoiced_at, paid_at, approved_name, approved_at, created_by)
+    VALUES (6500, ?, 'Ranch tees 2025', 'tokold', 'approved', 'invoice', 0, 'retail', ?, 'Ship to the barn', 25, 'Loyal customer', 30, 500, 500, datetime('now','-1 year'), datetime('now','-1 year'), 'Rex', datetime('now','-1 year'), 1) RETURNING id`, cid, JSON.stringify(old))[0].id);
+  const d = Number(sql("INSERT INTO designs (quote_id, position, name, location, method_id, level_index, screens) VALUES (?, 0, 'Brand', 'Back', 'screen', 1, 3) RETURNING id", src)[0].id);
+  sql(`INSERT INTO quote_items (quote_id, position, description, style, color, blank_cost, sizes, design_ids) VALUES (?, 0, 'Ranch tee', 'PC54', 'Brown', 3.5, '{"M":20,"L":30}', ?)`, src, JSON.stringify([d]));
+  sql("INSERT INTO charges (quote_id, description, qty, unit_price) VALUES (?, 'Folding & bagging', 50, 0.5)", src);
+  sql("INSERT INTO mockups (quote_id, file_name, original_name, mime, label, status, response_name) VALUES (?, 'old-mock.png', 'back.png', 'image/png', 'Back', 'approved', 'Rex')", src);
+  sql("INSERT INTO payments (quote_id, amount, method, paid_on) VALUES (?, 500, 'Check', date('now','-1 year'))", src);
+
+  const html = await (await owner.get(`/quotes/${src}/copy`)).text();
+  assert.match(html, new RegExp(`value="Ranch tees ${new Date().getFullYear()}"`), 'year in the title is bumped');
+  assert.match(html, /copies <strong>1<\/strong> item/);
+  assert.match(await (await owner.get(`/customers/${cid}`)).text(), new RegExp(`href="/quotes/${src}/copy"[^>]*>⧉ Similar`));
+
+  const r = await owner.post(`/quotes/${src}/copy`, { title: 'Ranch tees 2026', customer_id: String(cid), sizes: 'keep', mockups: '1', waive_setup: '1' });
+  const nid = Number(r.headers.get('location').split('/').pop());
+  const n = sql('SELECT * FROM quotes WHERE id = ?', nid)[0];
+  assert.strictEqual(n.stage, 'quote'); assert.strictEqual(n.status, 'draft');
+  assert.strictEqual(n.title, 'Ranch tees 2026'); assert.strictEqual(n.notes, 'Ship to the barn');
+  assert.strictEqual(n.discount, 25); assert.strictEqual(n.deposit_percent, 30);
+  assert.ok(n.number > 6500 && n.public_token !== 'tokold');
+  assert.strictEqual(n.paid_at, null); assert.strictEqual(n.approved_name, null);
+  assert.strictEqual(sql('SELECT COUNT(*) n FROM payments WHERE quote_id = ?', nid)[0].n, 0);
+  assert.ok(n.total > 0);
+  const nd = sql('SELECT * FROM designs WHERE quote_id = ?', nid);
+  assert.strictEqual(nd.length, 1); assert.strictEqual(nd[0].waive_setup, 1); assert.strictEqual(nd[0].screens, 3);
+  const ni = sql('SELECT * FROM quote_items WHERE quote_id = ?', nid)[0];
+  assert.deepStrictEqual(JSON.parse(ni.design_ids), [nd[0].id], 'points at the new design, not last year\'s');
+  assert.deepStrictEqual(JSON.parse(ni.sizes), { M: 20, L: 30 });
+  assert.strictEqual(sql('SELECT COUNT(*) n FROM charges WHERE quote_id = ?', nid)[0].n, 1);
+  const nm = sql('SELECT * FROM mockups WHERE quote_id = ?', nid)[0];
+  assert.strictEqual(nm.status, 'pending'); assert.strictEqual(nm.response_name, null);
+  assert.notStrictEqual(nm.file_name, 'old-mock.png');
+  assert.strictEqual(fs.readFileSync(path.join(up, nm.file_name), 'utf8'), 'png-bytes');
+  // The original is untouched.
+  assert.strictEqual(sql('SELECT stage FROM quotes WHERE id = ?', src)[0].stage, 'invoice');
+  assert.strictEqual(sql('SELECT COUNT(*) n FROM quote_items WHERE quote_id = ?', src)[0].n, 1);
+
+  // "Clear quantities" keeps the sizes but zeroes them.
+  const r2 = await owner.post(`/quotes/${src}/copy`, { customer_id: String(cid), sizes: 'clear' });
+  const n2 = Number(r2.headers.get('location').split('/').pop());
+  assert.deepStrictEqual(JSON.parse(sql('SELECT sizes FROM quote_items WHERE quote_id = ?', n2)[0].sizes), { M: 0, L: 0 });
+  assert.strictEqual(sql('SELECT COUNT(*) n FROM mockups WHERE quote_id = ?', n2)[0].n, 0, 'mockups only when ticked');
+});
