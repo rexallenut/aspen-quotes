@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const { db, getSetting, setSetting, logEvent, fixFileName, DATA_DIR } = require('./db');
 const twoFactor = require('./lib/twofactor')({ db, getSetting, setSetting });
+const Sms = require('./lib/sms');
 const Pricing = require('./pricing');
 const PRICE_SHEETS = require('./price_sheets');
 
@@ -322,7 +323,7 @@ app.post('/account/password', requireLogin, (req, res) => {
 });
 
 app.get('/team', requireLogin, requirePerm('manage_team'), (req, res) => {
-  const users = db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate FROM users ORDER BY active DESC, name').all();
+  const users = db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate, sms_phone FROM users ORDER BY active DESC, name').all();
   const departments = db.prepare('SELECT * FROM departments ORDER BY active DESC, name').all();
   res.render('team', { title: 'Team', users, departments, error: null, ...teamExtras() });
 });
@@ -330,25 +331,30 @@ function teamExtras() {
   const methods = new Map();
   for (const t of TYPE_IDS) for (const m of pricingConfig(t).methods) if (!methods.has(m.id)) methods.set(m.id, m.name);
   methods.set('promo-product', 'Promo products (flat-price items)');
-  return { methods: [...methods].map(([id, name]) => ({ id, name })), methodMap: ctx.methodCalendarMap() };
+  return { methods: [...methods].map(([id, name]) => ({ id, name })), methodMap: ctx.methodCalendarMap(), smsReady: Sms.ready(), maskPhone: Sms.mask };
 }
 app.post('/team', requireLogin, requirePerm('manage_team'), (req, res) => {
   const { name, email, password } = req.body;
-  const users = () => db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate FROM users ORDER BY active DESC, name').all();
+  const users = () => db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate, sms_phone FROM users ORDER BY active DESC, name').all();
   const departments = db.prepare('SELECT * FROM departments ORDER BY active DESC, name').all();
   if (!name || !email) return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'Name and email are required.' });
   if (!password || password.length < 10) return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'Temporary password must be at least 10 characters.' });
+  // Optional mobile number for text-message sign-in codes, typed in by the owner or manager.
+  const rawPhone = String(req.body.sms_phone || '').trim(), phone = rawPhone ? Sms.normalize(rawPhone) : null;
+  if (rawPhone && !phone) return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'The mobile number needs to be a 10-digit US or Canada number.' });
+  let newId;
   try {
     const rate = Number(req.body.hourly_rate);
     let position = Perm.validPosition(req.body.position);
     if (position === 'owner' && req.user.position !== 'owner') position = 'manager';   // only owners can create owners
-    db.prepare('INSERT INTO users (name, email, password_hash, role, position, department_id, hourly_rate) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    newId = Number(db.prepare('INSERT INTO users (name, email, password_hash, role, position, department_id, hourly_rate, sms_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(name.trim(), email.trim(), bcrypt.hashSync(password, 12), position === 'owner' ? 'owner' : 'staff', position,
-        Number(req.body.department_id) || null, Number.isFinite(rate) && rate > 0 ? rate : null);
+        Number(req.body.department_id) || null, Number.isFinite(rate) && rate > 0 ? rate : null, phone).lastInsertRowid);
   } catch {
     return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'An account with that email already exists.' });
   }
-  flash(req, 'ok', `Added ${name}. Give them their temporary password and ask them to change it under My account.`);
+  if (phone) ctx.smsPhoneSet(req, { id: newId, name: name.trim() }, phone);
+  flash(req, 'ok', `Added ${name}. Give them their temporary password and ask them to change it under My account.${phone ? ` Their sign-in codes will be texted to ${Sms.mask(phone)}.` : ''}`);
   res.redirect('/team');
 });
 app.post('/team/:id/toggle', requireLogin, requirePerm('manage_team'), (req, res) => {

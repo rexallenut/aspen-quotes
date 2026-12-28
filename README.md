@@ -315,3 +315,8 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - Email codes need nothing from employees; they work once email sending is set up (Admin → Email).
 - Texting uses Twilio. In Render, add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM (your Twilio number, like +18015551234). Admin → Sign-in security shows whether it's connected and how many people use each method.
 - Team → Reset 2-step now also clears the person's text-code number.
+
+## Version 15.5.1: Owners and Managers can enter an employee's texting number
+
+- Team → Add an employee has an optional "Mobile number for sign-in codes". Each person in the Team list has a 📱 button to add, change or remove their number. So you can set someone up who's never in the shop: they sign in from home and choose "Text me a code".
+- The employee gets a text saying who added the number, and the change is logged. Managers can't change an Owner's number.
