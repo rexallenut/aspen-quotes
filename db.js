@@ -405,6 +405,16 @@ db.exec(`CREATE TABLE IF NOT EXISTS site_products (
   supplier TEXT NOT NULL DEFAULT 'ss', description TEXT, featured INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
   position INTEGER NOT NULL DEFAULT 0, data TEXT, load_state TEXT, load_error TEXT, loaded_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+// Website ordering (16.1): print areas per product, logo/mockup uploads, carts and orders.
+addColumn('site_products', 'areas', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS site_art (
+  id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, kind TEXT NOT NULL DEFAULT 'art', file_name TEXT NOT NULL, original_name TEXT,
+  mime TEXT, size INTEGER, ip TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+db.exec(`CREATE TABLE IF NOT EXISTS site_carts (token TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+db.exec(`CREATE TABLE IF NOT EXISTS site_orders (
+  id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, cart TEXT NOT NULL, customer TEXT NOT NULL, amount REAL NOT NULL, totals TEXT,
+  status TEXT NOT NULL DEFAULT 'pending', session TEXT, quote_id INTEGER REFERENCES quotes(id) ON DELETE SET NULL, payment_ref TEXT,
+  paid_at TEXT, note TEXT, ip TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
 db.exec(`CREATE TABLE IF NOT EXISTS quote_departments (
   quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
   department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,

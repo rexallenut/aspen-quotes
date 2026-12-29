@@ -362,3 +362,12 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 ## Version 16.0.1: S&S photos on the website
 
 - S&S product photos now show. S&S forwards its photo addresses from www.ssactivewear.com to cdn.ssactivewear.com, and the website refused to follow forwards. It now uses the cdn address and follows a forward only to another supplier photo address. Photos already loaded work without reloading.
+
+## Version 16.1: Online designer, cart and checkout
+- **Product pages are now a designer.** Customers pick a color, upload their logo, choose up to 3 spots (full front, left chest, back, hat front and so on, set by the garment's template), pick screen print or embroidery and ink colors, size the logo with a slider, and enter sizes. The price updates as they go, from your Retail price list, setup included.
+- **Embroidery is priced by stitches from the logo's real size and shape:** a 3.5″ × 1.5″ logo is about 7,000 stitches (about 1,333 per square inch). Embroidery bigger than the price list's top stitch level asks for a quote instead.
+- **Cart and checkout.** Pickup is free; set a shipping fee under Website → Online ordering to offer shipping. Payment goes through Stripe (test mode until you switch keys). Without Stripe set up, orders come in as quote requests.
+- **Each paid order becomes an approved quote:** customer (matched by email or created), items, designs with the customer's size and stitch estimate, the customer's mockup (marked approved), the logo files, the card payment, and a notice to staff. The customer gets a confirmation email if email is set up. The quote is then turned into a job as usual, after your proof.
+- **Print areas:** Website → product → Edit → Print areas. Drag boxes to move them and drag the corner to resize them, for that product only.
+- Website → Online ordering: minimum pieces (default 12), shipping fee, and the latest website orders.
+- Uploaded logos that never become part of an order are removed after 30 days; carts after 60 days.
