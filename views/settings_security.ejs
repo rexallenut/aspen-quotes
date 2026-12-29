@@ -30,6 +30,21 @@
       </form>
     </details>
     <p class="small muted">If your internet company changes the shop's address, everyone at the shop will be asked for codes until you add the new one here.</p>
+    <h3 style="margin-top:16px">Recent sign-ins asked for a code</h3>
+    <p class="small">If someone was at the shop but still got asked for a code, their address shows here. Add it, and next time they'll only need their password.</p>
+    <table class="list nosort">
+      <thead><tr><th>When</th><th>Who</th><th>Device</th><th>Address</th><th></th></tr></thead>
+      <tbody>
+      <% recent.forEach(x => { %>
+        <tr><td class="small"><%= fmtDate(x.created_at) %></td><td><%= x.name || '' %></td><td class="small"><%= x.device %></td><td><code class="small"><%= x.ip %></code></td>
+          <td><% if (x.known) { %><span class="small ok-text">Shop ✓</span><% } else if (x.net) { %>
+            <form method="post" action="/settings/security/networks" onsubmit="return confirm('Only add this if <%= (x.name || 'they').replace(/['\\]/g, '') %> was at the shop. Add <%= x.net %> as a shop address?')">
+              <input type="hidden" name="net" value="<%= x.net %>"><input type="hidden" name="label" value="Shop (from <%= (x.name || 'a sign-in').slice(0, 30) %>)">
+              <button class="btn small">This is the shop: add it</button></form><% } %></td></tr>
+      <% }) %>
+      <% if (!recent.length) { %><tr><td colspan="5" class="empty">None yet.</td></tr><% } %>
+      </tbody>
+    </table>
   </section>
 
   <section class="card">
@@ -38,6 +53,7 @@
       <label class="check"><input type="checkbox" name="enforce" value="1" <%= sec.enforce ? 'checked' : '' %>> <strong>Require a code when signing in away from the shop</strong></label>
       <label class="check"><input type="radio" name="mode" value="remember" <%= sec.mode !== 'every' ? 'checked' : '' %>> Ask on new devices, then remember that device for 30 days</label>
       <label class="check"><input type="radio" name="mode" value="every" <%= sec.mode === 'every' ? 'checked' : '' %>> Ask every time someone signs in away from the shop</label>
+      <label class="check" style="margin-top:8px"><input type="checkbox" name="firstSignin" value="1" <%= sec.firstSignin ? 'checked' : '' %>> <span><strong>New employees: skip the code on their very first sign-in</strong>, then they must set up an authenticator app or text codes before they can use anything. Only for new accounts (made in the last 14 days, never signed in) with no way to get a code yet.</span></label>
       <div><button class="btn primary">Save</button></div>
     </form>
     <h3 style="margin-top:18px">How people get codes</h3>

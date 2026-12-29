@@ -11,8 +11,9 @@
     <button class="btn primary">Change password</button>
   </form>
 </div>
-<div class="card" id="twostep">
+<div class="card <%= locals.mustSetup2fa ? 'mustsetup' : '' %>" id="twostep">
   <h2>2-step sign-in</h2>
+  <% if (locals.mustSetup2fa) { %><div class="flash err"><strong>One more step before you start.</strong> Set up a way to get sign-in codes: the authenticator app<%= smsReady ? ' or text messages' : '' %> below. The rest of the app opens once it's done.</div><% } %>
   <p class="small muted"><%= sec.enforce ? 'Away from the shop, you need a code after your password.' : 'The owner hasn\'t turned this on yet, but you can set it up now.' %></p>
   <h3>Authenticator app</h3>
   <% if (hasApp) { %>

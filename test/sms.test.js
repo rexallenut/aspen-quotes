@@ -146,3 +146,77 @@ test('changing or removing someone\'s number from Team; managers can\'t change a
   assert.strictEqual((await sam2.post(`/team/${id}/sms-phone`, { phone: '8015550002' })).status, 403, 'sales can\'t');
   assert.strictEqual(sql('SELECT sms_phone FROM users WHERE id = ?', id)[0].sms_phone, null);
 });
+
+test('a new employee with no app or phone signs in the first time with a one-time code from the owner', async () => {
+  await owner.post('/team', { name: 'New Nora', email: 'nora@example.com', password: 'password-12345', position: 'production' });
+  const id = sql("SELECT id FROM users WHERE email = 'nora@example.com'")[0].id;
+  // Her desktop shows up from an address the app doesn't know.
+  const nora = client('192.0.2.55');
+  assert.strictEqual(loc(await login(nora, 'nora@example.com', 'password-12345')), '/login/verify');
+  let html = await (await nora.get('/login/verify')).text();
+  assert.match(html, /You haven(&#39;|')t set up a way to get codes yet[\s\S]*one-time sign-in code/);
+  assert.match(html, /name="method" value="pass"/);
+  assert.match(html, /Your internet address is <code>192\.0\.2\.55<\/code>/);
+  // The owner sees that sign-in and the address.
+  assert.match(await (await owner.get('/settings/security')).text(), /New Nora[\s\S]*192\.0\.2\.55[\s\S]*This is the shop: add it/);
+  // The owner makes a code; it's shown once.
+  await owner.post(`/team/${id}/signin-code`);
+  const team = await (await owner.get('/team')).text();
+  const code = team.match(/class="code">(\d{4} \d{4})</)[1];
+  assert.doesNotMatch(await (await owner.get('/team')).text(), /class="code">/, 'shown only once');
+  assert.match(await (await nora.post('/login/verify', { method: 'pass', code: '00000000' })).text(), /isn(&#39;|')t right/);
+  const r = await nora.post('/login/verify', { method: 'pass', code });
+  assert.strictEqual(loc(r), '/account#twostep', 'sent to set up her own way');
+  assert.match(await (await nora.get('/account')).text(), /Welcome! Set up your own way/);
+  // It works once.
+  const again = client('192.0.2.55');
+  await login(again, 'nora@example.com', 'password-12345');
+  assert.match(await (await again.post('/login/verify', { method: 'pass', code })).text(), /isn(&#39;|')t right/);
+  // Managers can't make one for the owner; sales can't make any.
+  const ownerId = sql("SELECT id FROM users WHERE email = 'owner@example.com'")[0].id;
+  const max = client(SHOP); await login(max, 'max@example.com', 'password-12345');
+  await max.post(`/team/${ownerId}/signin-code`);
+  assert.strictEqual(sql('SELECT COUNT(*) n FROM signin_passes WHERE user_id = ?', ownerId)[0].n, 0);
+});
+
+test('"This is the shop": adding the address from the recent list lets them in with just a password', async () => {
+  await owner.post('/settings/security/networks', { net: '192.0.2.55', label: 'Shop (from New Nora)' });
+  const nora = client('192.0.2.55');
+  assert.strictEqual(loc(await login(nora, 'nora@example.com', 'password-12345')), '/dashboard');
+  assert.match(await (await owner.get('/settings/security')).text(), /Shop ✓/);
+});
+
+test('first sign-in: a new employee gets in without a code once, but must set one up before anything else', async () => {
+  await owner.post('/settings/security', { enforce: '1', mode: 'remember', firstSignin: '1' });
+  await owner.post('/team', { name: 'Fresh Fred', email: 'fred@example.com', password: 'password-12345', position: 'production' });
+  const fred = client('192.0.2.77');                          // a shop desktop the app doesn't recognize
+  assert.strictEqual(loc(await login(fred, 'fred@example.com', 'password-12345')), '/account#twostep');
+  assert.match(await (await fred.get('/account')).text(), /One more step before you start/);
+  assert.strictEqual(loc(await fred.get('/dashboard')), '/account#twostep', 'nothing else opens yet');
+  assert.strictEqual(loc(await fred.get('/quotes')), '/account#twostep');
+  assert.strictEqual((await fred.post('/clock/in', {})).status, 403);
+  // He sets up text codes; now the app opens.
+  await fred.post('/account/2fa/sms/start', { phone: '801-555-3030' });
+  await fred.post('/account/2fa/sms/confirm', { code: await lastCode() });
+  assert.strictEqual((await fred.get('/dashboard')).status, 200);
+  // Next sign-in from outside the shop needs a code.
+  const later = client('192.0.2.77');
+  assert.strictEqual(loc(await login(later, 'fred@example.com', 'password-12345')), '/login/verify');
+});
+
+test('first-sign-in skip: only once, only new accounts, and the owner can turn it off', async () => {
+  // Signed out before setting anything up: the second sign-in doesn't skip again.
+  await owner.post('/team', { name: 'Gone Gina', email: 'gina@example.com', password: 'password-12345', position: 'production' });
+  const g1 = client('192.0.2.88');
+  assert.strictEqual(loc(await login(g1, 'gina@example.com', 'password-12345')), '/account#twostep');
+  const g2 = client('192.0.2.88');
+  assert.strictEqual(loc(await login(g2, 'gina@example.com', 'password-12345')), '/login/verify');
+  // An old account that never signed in doesn't get it.
+  await owner.post('/team', { name: 'Old Olaf', email: 'olaf@example.com', password: 'password-12345', position: 'production' });
+  sql("UPDATE users SET created_at = datetime('now', '-30 days') WHERE email = 'olaf@example.com'");
+  assert.strictEqual(loc(await login(client('192.0.2.89'), 'olaf@example.com', 'password-12345')), '/login/verify');
+  // Turned off by the owner.
+  await owner.post('/settings/security', { enforce: '1', mode: 'remember' });
+  await owner.post('/team', { name: 'Hal', email: 'hal@example.com', password: 'password-12345', position: 'production' });
+  assert.strictEqual(loc(await login(client('192.0.2.90'), 'hal@example.com', 'password-12345')), '/login/verify');
+});

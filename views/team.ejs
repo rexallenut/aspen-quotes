@@ -2,6 +2,13 @@
 <h1>Team &amp; departments</h1>
 <p class="muted">Each employee signs in with their own email and password. Their <strong>position</strong> decides what they can see and change<% if (user.position === 'owner') { %> (set under <a href="/positions">Positions &amp; permissions</a>)<% } %>. Their department is used for the time clock, Dept Manager reports, and labor reports. The hourly rate is optional; it's used to estimate labor cost.</p>
 <% if (error) { %><div class="flash err"><%= error %></div><% } %>
+<% if (locals.passShown) { %>
+  <div class="flash ok passcode" id="passcode">
+    <div>One-time sign-in code for <strong><%= passShown.name %></strong>:</div>
+    <div class="code"><%= passShown.code %></div>
+    <div class="small">Tell them this code in person or by phone (don't email it). On the code page they choose <strong>"Code from the owner"</strong>. It works once, within 24 hours. You won't see it again; make a new one if needed.</div>
+  </div>
+<% } %>
 <table class="list">
   <thead><tr><th>Name</th><th>Email</th><th>Position · Department · Hourly rate</th><th>Status</th><th></th></tr></thead>
   <tbody>
@@ -30,6 +37,7 @@
             <button class="btn small primary">Save</button>
           </form>
         </details>
+        <% if (u.active && u.id !== user.id) { %><form method="post" action="/team/<%= u.id %>/signin-code" class="inline" onsubmit="return confirm('Make a one-time sign-in code for <%= u.name.replace(/['\\]/g, '') %>? Give it to them in person or by phone. It works once, within 24 hours.')"><button class="btn small" title="For a first sign-in before they've set up an app or text codes">🔑 One-time code</button></form><% } %>
         <details class="inline"><summary class="btn small" title="Mobile number for text-message sign-in codes">📱 <%= u.sms_phone ? maskPhone(u.sms_phone) : 'Text codes' %></summary>
           <form method="post" action="/team/<%= u.id %>/sms-phone" class="row">
             <input type="tel" name="phone" inputmode="tel" value="<%= u.sms_phone ? u.sms_phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3') : '' %>" placeholder="801-555-1234" style="width:150px">

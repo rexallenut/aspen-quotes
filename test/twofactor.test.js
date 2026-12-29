@@ -125,11 +125,13 @@ test('remember this device skips the code next time; "every time" mode ignores i
   await owner.post('/settings/security', { enforce: '1', mode: 'remember' });
 });
 
-test('employee without an app and no email set up is told to sign in at the shop', async () => {
+test('employee without an app, phone or email is offered a one-time code from the owner', async () => {
   await owner.post('/team', { name: 'Sam Sales', email: 'sam@example.com', password: 'password-12345', position: 'sales' });
   const s = client(HOME);
   assert.strictEqual(loc(await login(s, 'sam@example.com', 'password-12345')), '/login/verify');
-  assert.match(await (await s.get('/login/verify')).text(), /no way to send you a code/);
+  const html = await (await s.get('/login/verify')).text();
+  assert.match(html, /one-time sign-in code/);
+  assert.doesNotMatch(html, /no way to send you a code/);
   const atShop = client(SHOP);
   assert.strictEqual(loc(await login(atShop, 'sam@example.com', 'password-12345')), '/dashboard');
 });
