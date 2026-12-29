@@ -8,6 +8,7 @@
       · <span class="type type-<%= q.price_type %>"><%= typeName(q.price_type) %> pricing</span>
       · <span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span>
     </p>
+    <% if (q.special && q.stage !== 'quote') { %><div class="special on topspecial">⚑ <strong>Special instructions:</strong> <%= q.special %> <a class="small" href="#production">Edit</a></div><% } %>
   </div>
   <div class="row">
     <a class="btn" href="/q/<%= q.public_token %>" target="_blank">Preview customer view</a>
@@ -203,12 +204,15 @@
       <% if (creditOver) { %><p class="overdue small" style="margin:0 0 8px">Over the credit limit: this <%= money(creditOver.add) %> job would put the account <%= money(creditOver.over) %> over its <%= money(creditOver.limit) %> limit. It can't be started until the limit is raised or payments come in.</p><% } %>
       <% if (deposit.due > 0.004) { %><p class="small" style="margin:0 0 8px"><strong>Deposit required:</strong> <%= money(deposit.due) %> still due. <a href="#payments">Take or record it</a></p><% } else if (deposit.required > 0) { %><p class="small ok-text" style="margin:0 0 8px">Deposit paid ✓</p><% } %>
       <% if (q.status === 'approved') { %>
-        <form method="post" action="/quotes/<%= q.id %>/convert" class="stack"><%- skipBox %><button class="btn primary big">Convert to job →</button></form>
+        <form method="post" action="/quotes/<%= q.id %>/convert" class="stack">
+          <label>Due to customer (in-hands) <input type="date" name="due_date" value="<%= q.due_date || '' %>" required></label>
+          <%- skipBox %><button class="btn primary big">Convert to job →</button></form>
       <% } else if (q.status !== 'draft') { %>
         <details>
           <summary class="small">Customer approved by phone or email? Convert it anyway</summary>
           <form method="post" action="/quotes/<%= q.id %>/convert" class="stack" style="margin-top:8px">
             <label>Who approved, and how? <input name="approved_name" placeholder="Jordan Miller, by phone" required></label>
+            <label>Due to customer (in-hands) <input type="date" name="due_date" value="<%= q.due_date || '' %>" required></label>
             <%- skipBox %>
             <button class="btn">Mark approved and convert to job</button>
           </form>
@@ -223,10 +227,19 @@
     <fieldset class="plainfs" <%= can('edit_jobs') ? '' : 'disabled' %>>
     <div class="grid4">
       <label>Order blanks by <input type="date" name="order_date" value="<%= q.order_date || '' %>"></label>
-      <label>Production date <input type="date" name="production_date" value="<%= q.production_date || '' %>"></label>
-      <label>Due to customer (in-hands) <input type="date" name="due_date" value="<%= q.due_date || '' %>"></label>
+      <% if (prod && prod.depts.length) { %>
+        <div><div class="label">Production date</div><%= q.production_date ? fmtDay(q.production_date) : 'Not scheduled' %><div class="small muted">Set for each department under Production</div></div>
+      <% } else { %>
+        <label>Production date <input type="date" name="production_date" value="<%= q.production_date || '' %>"></label>
+      <% } %>
+      <label>Due to customer (in-hands) <input type="date" name="due_date" value="<%= q.due_date || '' %>" required></label>
+      <% if (prod && prod.depts.length) { %>
+      <label>Blanks
+        <select name="job_status"><% BLANK_LABELS.forEach(([k, v]) => { %><option value="<%= k %>" <%= (q.blank_status || 'new') === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
+      <% } else { %>
       <label>Status
-        <select name="job_status"><% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>" <%= q.job_status === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
+        <select name="job_status"><% Object.entries(JOB_STATUSES).filter(([k]) => k !== 'dept_done').forEach(([k, v]) => { %><option value="<%= k %>" <%= q.job_status === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
+      <% } %>
     </div>
     <div class="grid4">
       <div class="calpick <%= calendars.length ? '' : 'missing' %>">
@@ -239,7 +252,7 @@
       <label>Assigned to
         <select name="assigned_to"><option value="">Unassigned</option><% users.forEach(u => { %><option value="<%= u.id %>" <%= q.assigned_to === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select>
         <small class="muted">They'll get a notification.</small></label>
-      <div></div>
+      <div><% if (prod && prod.holds.length && !(prod.depts.length) && can('override_holds')) { %><label class="check small"><input type="checkbox" name="override" value="1"> Schedule anyway (on hold: <%= prod.holds.join(', ').toLowerCase() %>)</label><% } %></div>
       <div class="row" style="align-items:flex-end"><% if (can('edit_jobs')) { %><button class="btn primary">Save job</button><% } %></div>
     </div>
     </fieldset>
@@ -270,6 +283,7 @@
   <% } %>
 <% } %>
 </section>
+<% if (prod) { %><%- include('partials/production', { prod }) %><% } %>
 <% if (can('manage_stores') && q.stage !== 'invoice') { %>
 <section class="card" id="webstore">
   <div class="row between">
@@ -299,7 +313,8 @@
       <tr class="<%= editDesign && editDesign.id === d.id ? 'editing-row' : '' %>">
         <td><strong><%= d.name %></strong><% if (d.notes) { %><div class="muted small"><%= d.notes %></div><% } %>
           <% const onItems = items.filter(i => i.kind !== 'product' && (i.designIds || []).includes(d.id)); %>
-          <div class="small <%= onItems.length ? 'muted' : 'overdue' %>">On: <%= onItems.length ? onItems.map(i => [i.description, i.color].filter(Boolean).join(' – ')).join(', ') : 'no garments yet' %></div></td>
+          <div class="small <%= onItems.length ? 'muted' : 'overdue' %>">On: <%= onItems.length ? onItems.map(i => [i.description, i.color].filter(Boolean).join(' – ')).join(', ') : 'no garments yet' %></div>
+          <%- include('partials/inks', { d }) %></td>
         <td><%= r.method %><%= r.level ? ' · ' + r.levelLabel + ': ' + r.level : '' %>
           <div class="muted small"><%= r.qtyBreak ? r.qtyBreak + '+ rate ' + money(r.base) : '' %><% r.addersUsed.forEach(a => { %> · <%= a.name %> +<%= money(a.amount) %><% }) %><% if (r.extra) { %> · extra +<%= money(r.extra) %><% } %></div>
           <% r.warnings.forEach(w => { %><div class="warnline">⚠ <%= w %></div><% }) %></td>
@@ -426,6 +441,11 @@
         <label>Blank cost (each) <input type="number" step="0.01" min="0" name="blank_cost" value="<%= e ? e.blank_cost : '' %>" placeholder="0 if customer supplied"></label>
       </div>
       <datalist id="suppliers"><option>SanMar</option><option>S&amp;S Activewear</option><option>alphabroder</option><option>Customer supplied</option></datalist>
+      <label class="check"><input type="checkbox" name="customer_supplied" value="1" <%= e && e.customer_supplied ? 'checked' : '' %> onchange="document.getElementById('suppliedBox').hidden = !this.checked"> <span><strong>The customer is bringing these garments</strong> (no garment charge; they accept our customer-goods terms when approving)</span></label>
+      <div class="grid2" id="suppliedBox" <%= e && e.customer_supplied ? '' : 'hidden' %>>
+        <label>Brand and style <input name="supplied_brand" value="<%= e ? e.supplied_brand || '' : '' %>" placeholder="e.g. Nike Dri-FIT polo"></label>
+        <label>Fabric <input name="supplied_fabric" value="<%= e ? e.supplied_fabric || '' : '' %>" placeholder="e.g. 100% polyester, 50/50 blend"></label>
+      </div>
       <label>Description shown to the customer <input name="description" value="<%= e ? e.description : '' %>" placeholder="Port & Company Core Cotton Tee"></label>
       <div>
         <div class="label">Quantities by size</div>
@@ -651,7 +671,7 @@
     <% mockups.forEach((m, mi) => { const mkTitle = mockupTitle(m.label, mi); %>
       <div class="mock">
         <% if (m.mime === 'application/pdf') { %>
-          <a class="pdf" href="/files/mockups/<%= m.id %>" target="_blank">PDF · <%= m.original_name %></a>
+          <a class="pdf pdfprev" href="/files/mockups/<%= m.id %>" target="_blank"><canvas data-pdf="/files/mockups/<%= m.id %>"></canvas><span>PDF · <%= m.original_name %></span></a>
         <% } else { %>
           <a href="/files/mockups/<%= m.id %>" target="_blank"><img src="/files/mockups/<%= m.id %>" alt="<%= mkTitle %>"></a>
         <% } %>
@@ -781,4 +801,5 @@ if (form) {
 }
 </script>
 <% } %>
+<%- include('partials/pdfpreview') %>
 <%- include('partials/footer') %>

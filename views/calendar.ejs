@@ -5,15 +5,17 @@
    const current = departments.find(d => d.id === f.dept);
    const hrs = m => (m >= 60 ? (Math.round(m / 6) / 10) + ' h' : Math.round(m) + ' min');
    const kindName = k => k === 'order' ? 'Order blanks' : k === 'prod' ? 'Production' : 'Due';
-   const STATUS = { new: 'New', ordered: 'Blanks ordered', received: 'Blanks received', in_production: 'In production', complete: 'Complete' };
+   const STATUS = JOB_STATUSES;
    // One calendar entry. "full" = longer label for week and day views.
    const evLink = (ev, full) => {
      const cals = calMap[ev.j.id] || [];
-     const dots = (!f.dept && ev.kind === 'prod') ? cals.map(c => `<span class="dot dc${deptIndex[c.id]}"></span>`).join('') : '';
+     const dots = (!f.dept && ev.kind === 'prod') ? (ev.dept ? `<span class="dot dc${deptIndex[ev.dept.department_id]}"></span>` : cals.map(c => `<span class="dot dc${deptIndex[c.id]}"></span>`).join('')) : '';
+     // Markers: ⏸ on hold, ⚑ special instructions (hover for the text).
+     const marks = ev.kind === 'prod' ? `${(ev.j.holds || []).length ? `<span class="evmark hold" title="On hold: ${ev.j.holds.join(', ').replace(/"/g, '')}">⏸</span>` : ''}${ev.j.special ? `<span class="evmark special" title="${String(ev.j.special).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])}">⚑</span>` : ''}` : '';
      const pre = ev.kind === 'order' ? 'Order ' : ev.kind === 'due' ? 'Due ' : '';
      const who = ev.kind === 'prod' && ev.j.assignee_name ? ' · ' + ev.j.assignee_name.split(' ')[0] : '';
      const h = ev.kind === 'prod' && ev.hrs ? `<span class="esth ${ev.hrs.manual ? 'manual' : ''}" title="${ev.hrs.manual ? 'Typed-in estimate' : 'Calculated estimate'}">${hrs(ev.hrs.min)}</span>` : '';
-     return { cals, dots, pre, who, h };
+     return { cals, dots: marks + dots, pre, who, h };
    }; %>
 <div class="pagehead">
   <h1><%= current ? current.name + ' calendar' : 'Production calendar: all jobs' %></h1>
@@ -71,7 +73,8 @@
         <% evs.forEach(ev => { const x = evLink(ev, true); %>
           <a class="ev full <%= ev.kind %> <%= ev.j.stage === 'invoice' || ev.j.job_status === 'complete' ? 'done' : '' %>" href="/quotes/<%= ev.j.id %>">
             <span class="evtop"><%- x.dots %><%= x.pre %><%= ev.label %><%- x.h %></span>
-            <% if (ev.kind === 'prod') { %><span class="evsub"><%= ev.j.title ? ev.j.title + ' · ' : '' %><%= ev.j.assignee_name || 'Unassigned' %> · <%= STATUS[ev.j.job_status] || '' %></span><% } %>
+            <% if (ev.kind === 'prod') { %><span class="evsub"><%= ev.j.title ? ev.j.title + ' · ' : '' %><%= ev.j.assignee_name || 'Unassigned' %> · <%= ev.dept ? (DEPT_STATUSES[ev.dept.status] || '') : (STATUS[ev.j.job_status] || '') %></span>
+              <% if (ev.j.special) { %><span class="evsub evspecial">⚑ <%= ev.j.special %></span><% } %><% if ((ev.j.holds || []).length) { %><span class="evsub evhold">⏸ On hold: <%= ev.j.holds.join(', ') %></span><% } %><% } %>
           </a>
         <% }) %>
         <% if (!evs.length) { %><div class="muted small empty-day">—</div><% } %>

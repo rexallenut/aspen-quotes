@@ -6,18 +6,14 @@
     <p class="muted"><%= q.title || '' %></p>
   </div>
   <div class="row noprint">
-    <% if (q.stage === 'job' && can('edit_jobs', 'job_status') && !can('edit_jobs')) { %>
-      <form method="post" action="/jobs/<%= q.id %>/status" class="row">
-        <select name="job_status"><% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>" <%= q.job_status === k ? 'selected' : '' %>><%= v %></option><% }) %></select>
-        <button class="btn">Update status</button>
-      </form>
-    <% } %>
     <a class="btn" href="/quotes/<%= q.id %>/label" target="_blank">🏷 Box label</a>
     <button class="btn" onclick="window.print()">Print</button>
     <% if (can('see_prices')) { %><a class="btn" href="/quotes/<%= q.id %>">Full job page</a><% } %>
   </div>
 </div>
 
+<% if (q.special) { %><div class="special on topspecial">⚑ <strong>Special instructions:</strong> <%= q.special %></div><% } %>
+<% if (prod && prod.holds.length && q.stage === 'job') { %><div class="flash err">⏸ <strong>On hold:</strong> <%= prod.holds.join(' · ') %></div><% } %>
 <div class="card">
   <div class="grid4">
     <div><div class="label">Status</div><span class="status j-<%= q.job_status %>"><%= q.stage === 'invoice' ? 'Invoiced' : (q.stage === 'quote' ? 'Quote' : JOB_STATUSES[q.job_status]) %></span></div>
@@ -32,7 +28,7 @@
   </div>
 </div>
 
-<section class="card">
+<section class="card" id="designs">
   <h2>Designs</h2>
   <table class="list">
     <thead><tr><th>Design</th><th>Location</th><th>Decoration</th><th class="num">Pieces</th><th>Notes</th></tr></thead>
@@ -41,6 +37,14 @@
         <td><%= r.method %><%= r.level ? ' · ' + r.levelLabel + ': ' + r.level : '' %><% if (r.setupMode === 'perScreen') { %> · <%= r.screens %> screen<%= r.screens === 1 ? '' : 's' %><% } %>
           <% if (r.addersUsed.length) { %><div class="small muted"><%= r.addersUsed.map(a => a.name).join(', ') %></div><% } %></td>
         <td class="num"><%= r.qty %></td><td class="small"><%= d.notes || '' %></td></tr>
+      <% const inks = (() => { try { return JSON.parse(d.inks || '[]'); } catch { return []; } })(); if (inks.length || d.print_w || d.print_h) { %>
+      <tr class="inkrow"><td colspan="5">
+        <% if (d.print_w || d.print_h) { %><div class="small"><strong>Print size:</strong> <%= d.print_w || '?' %>″ wide × <%= d.print_h || '?' %>″ tall</div><% } %>
+        <% if (inks.length) { %><table class="inks"><tr><th>#</th><th>Ink color</th><th>PMS</th><th>Underlay</th></tr>
+          <% inks.forEach((k, i) => { %><tr><td><%= i + 1 %></td><td><%= k.color || '' %></td><td><%= k.pms || '' %></td><td><%= k.underlay ? 'Yes' : '' %></td></tr><% }) %></table><% } %>
+      </td></tr>
+      <% } %>
+      <% if (can('edit_quotes', 'edit_jobs')) { %><tr class="noprint"><td colspan="5"><%- include('partials/inks', { d, inkBack: `/quotes/${q.id}?view=workorder#designs` }) %></td></tr><% } %>
     <% }) %>
     <% if (!designs.length) { %><tr><td colspan="5" class="empty">No designs.</td></tr><% } %>
   </table>
@@ -57,7 +61,8 @@
     </div>
     <% return; } %>
     <div class="wo-item">
-      <div><strong><%= it.description %></strong> <span class="muted"><%= [it.supplier, it.style, it.color].filter(Boolean).join(' · ') %></span></div>
+      <div><strong><%= it.description %></strong> <span class="muted"><%= [it.supplier, it.style, it.color].filter(Boolean).join(' · ') %></span>
+        <% if (it.customer_supplied) { %><span class="tag warnbg">Customer's garments<%= it.supplied_brand ? ': ' + it.supplied_brand : '' %><%= it.supplied_fabric ? ', ' + it.supplied_fabric : '' %></span><% } %></div>
       <% if (p.designs.length) { %><div class="small">Designs: <%= p.designs.map(id => (designs.find(d => d.id === id) || {}).name).join(', ') %></div><% } %>
       <table class="sizes">
         <tr><th>Size</th><% p.sizeLines.forEach(s => { %><td><%= s.size %></td><% }) %><th>Total</th></tr>
@@ -73,7 +78,7 @@
   <div class="mockgrid">
     <% mockups.forEach(m => { %>
       <div class="mock">
-        <% if (m.mime === 'application/pdf') { %><a class="pdf" href="/files/mockups/<%= m.id %>" target="_blank">PDF · <%= m.original_name %></a>
+        <% if (m.mime === 'application/pdf') { %><a class="pdf pdfprev" href="/files/mockups/<%= m.id %>" target="_blank"><canvas data-pdf="/files/mockups/<%= m.id %>"></canvas><span>PDF · <%= m.original_name %></span></a>
         <% } else { %><a href="/files/mockups/<%= m.id %>" target="_blank"><img src="/files/mockups/<%= m.id %>" alt="<%= m.label %>"></a><% } %>
         <div class="mock-meta"><strong><%= m.label %></strong>
           <span class="status m-<%= m.status %>"><%= m.status === 'approved' ? 'Approved by customer' : m.status === 'changes' ? 'Changes requested' : 'Not approved yet' %></span>
@@ -84,5 +89,7 @@
 </section>
 <% } %>
 <% if (q.notes) { %><section class="card"><h2>Notes</h2><div class="pre"><%= q.notes %></div></section><% } %>
+<% if (prod && q.stage === 'job') { %><%- include('partials/production', { prod, backTo: `/quotes/${q.id}?view=workorder#production` }) %><% } %>
+<%- include('partials/pdfpreview') %>
 <p class="printonly muted small">Printed <%= new Date().toLocaleString('en-US') %></p>
 <%- include('partials/footer') %>

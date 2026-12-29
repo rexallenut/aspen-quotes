@@ -4,9 +4,10 @@
   <div class="row"><a class="btn" href="/calendar">Calendar view</a></div>
 </div>
 <div class="tabs">
-  <a href="/jobs" class="<%= !archived && !f.status && !f.who && f.sched !== 'no' ? 'on' : '' %>">All open</a>
-  <% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %>
-    <a href="/jobs?status=<%= k %>" class="<%= f.status === k ? 'on' : '' %>"><%= v %> <span class="count"><%= counts[k] || 0 %></span></a>
+  <% const keep = `dept=${f.dept}${f.who ? '&who=' + (f.who === user.id ? 'me' : f.who) : ''}${f.sched === 'no' ? '&sched=no' : ''}`; %>
+  <a href="/jobs?<%= keep %>" class="<%= !archived && !f.status ? 'on' : '' %>">All open <span class="count"><%= counts.all || 0 %></span></a>
+  <% Object.entries(JOB_STATUSES).filter(([k]) => counts[k] || f.status === k).forEach(([k, v]) => { %>
+    <a href="/jobs?status=<%= k %>&<%= keep %>" class="<%= f.status === k ? 'on' : '' %>"><%= v %> <span class="count"><%= counts[k] || 0 %></span></a>
   <% }) %>
   <% if (can('archive')) { %><a href="/jobs?archived=1" class="<%= archived ? 'on' : '' %>">🗄 Archived <span class="count"><%= counts.archived || 0 %></span></a><% } %>
 </div>
@@ -33,17 +34,18 @@
     <tr>
       <% if (can('archive')) { %><td class="pick" onclick="event.stopPropagation()"><input type="checkbox" name="ids" value="<%= j.id %>" form="bulkform"></td><% } %>
       <td class="nowrap"><a href="/quotes/<%= j.id %>">#<%= j.number %></a> <a class="labellink" href="/quotes/<%= j.id %>/label" target="_blank" title="Print box label">🏷</a></td>
-      <td><a href="/quotes/<%= j.id %>" class="plain"><%= j.customer_company || j.customer_name %></a><% if (j.title) { %><div class="muted small"><%= j.title %></div><% } %></td>
+      <td><a href="/quotes/<%= j.id %>" class="plain"><%= j.customer_company || j.customer_name %></a><% if (j.title) { %><div class="muted small"><%= j.title %></div><% } %>
+        <% j.holds.forEach(h => { %><span class="tag holdtag" title="On hold">⏸ <%= h %></span><% }) %><% if (j.special) { %><span class="tag specialtag" title="<%= j.special %>">⚑ <%= j.special.length > 40 ? j.special.slice(0, 40) + '…' : j.special %></span><% } %></td>
       <td data-sort="<%= j.order_date || '' %>" class="small nowrap <%= j.order_date && j.order_date < today && j.job_status === 'new' ? 'overdue' : '' %>"><%= j.order_date ? fmtDay(j.order_date) : '—' %></td>
       <td data-sort="<%= j.production_date || '' %>" class="small nowrap"><%= j.production_date ? fmtDay(j.production_date) : '' %><% if (!j.production_date) { %><span class="tag warnbg">Not scheduled</span><% } %></td>
-      <td data-sort="<%= j.due_date || '' %>" class="small nowrap <%= j.due_date && j.due_date < today ? 'overdue' : '' %>"><%= j.due_date ? fmtDay(j.due_date) : '—' %></td>
-      <td class="small"><% if (calMap[j.id]) { calMap[j.id].forEach(n => { %><span class="calchip"><%= n %></span><% }) } else { %><span class="tag warnbg">None</span><% } %></td>
+      <td data-sort="<%= j.due_date || '' %>" class="small nowrap <%= j.due_date && j.due_date < today ? 'overdue' : '' %>"><%= j.due_date ? fmtDay(j.due_date) : '' %><% if (!j.due_date) { %><span class="tag warnbg">No due date</span><% } %></td>
+      <td class="small"><% if (calMap[j.id]) { calMap[j.id].forEach(c => { %><span class="calchip" title="<%= c.name %>: <%= DEPT_STATUSES[c.status] %><%= c.production_date ? ', ' + c.production_date : '' %>"><%= c.name %><%= calMap[j.id].length > 1 ? ': ' + DEPT_STATUSES[c.status] : '' %></span><% }) } else { %><span class="tag warnbg">None</span><% } %></td>
       <td class="small"><%= j.assignee_name || '—' %></td>
       <td data-sort="<%= Object.keys(JOB_STATUSES).indexOf(j.job_status) %>">
         <% if (can('edit_jobs', 'job_status')) { %>
         <form method="post" action="/jobs/<%= j.id %>/status">
           <select name="job_status" class="j-<%= j.job_status %> compact" onchange="this.form.submit()">
-            <% Object.entries(JOB_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>" <%= j.job_status === k ? 'selected' : '' %>><%= v %></option><% }) %>
+            <% Object.entries(JOB_STATUSES).filter(([k]) => !['dept_done', 'issue'].includes(k) || j.job_status === k).forEach(([k, v]) => { %><option value="<%= k %>" <%= j.job_status === k ? 'selected' : '' %>><%= v %></option><% }) %>
           </select>
         </form>
         <% } else { %><span class="status j-<%= j.job_status %>"><%= JOB_STATUSES[j.job_status] %></span><% } %>

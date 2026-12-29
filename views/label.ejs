@@ -35,6 +35,7 @@
   .facts div { border: 1.5px solid #000; border-radius: 4px; padding: 3px 6px; }
   .facts b { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .05em; }
   .items { margin-top: 0.08in; font-size: 9.5pt; line-height: 1.3; flex: 1; overflow: hidden; }
+  .items .lsizes { font-size: 10pt; font-weight: 700; letter-spacing: .2px; }
   .items div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .box { border: 3px solid #000; border-radius: 6px; padding: 0.08in 0.12in 0.1in; display: flex; align-items: flex-end; justify-content: center; gap: 0.12in; font-size: 22pt; font-weight: 900; margin-top: 0.06in; }
   .box .blank { display: inline-block; min-width: 0.95in; border-bottom: 3px solid #000; text-align: center; font-size: 30pt; line-height: 1; height: 0.5in; }
@@ -80,8 +81,8 @@
       <div><b>Pieces</b><%= totalPieces %></div>
     </div>
     <div class="items">
-      <% lines.slice(0, 5).forEach(l => { %><div><strong><%= l.qty %></strong> · <%= l.what %><%= l.supplier ? ' (' + l.supplier + ')' : '' %></div><% }) %>
-      <% if (lines.length > 5) { %><div>+ <%= lines.length - 5 %> more item<%= lines.length - 5 === 1 ? '' : 's' %></div><% } %>
+      <% lines.slice(0, 4).forEach(l => { %><div><strong><%= l.qty %></strong> · <%= l.what %><%= l.supplier ? ' (' + l.supplier + ')' : '' %><% if (l.sizes) { %><div class="lsizes"><%= l.sizes %></div><% } %></div><% }) %>
+      <% if (lines.length > 4) { %><div>+ <%= lines.length - 4 %> more item<%= lines.length - 4 === 1 ? '' : 's' %> (see the work order)</div><% } %>
     </div>
     <div class="box">BOX <span class="blank"><%= numbered ? i : '' %></span> OF <span class="blank"><%= numbered ? copies : '' %></span></div>
   </div>

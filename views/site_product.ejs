@@ -14,6 +14,10 @@
       <div class="viewbtns">
         <button type="button" data-dview="front" aria-pressed="true">Front</button>
         <button type="button" data-dview="back" aria-pressed="false">Back</button>
+        <span class="zoombtns" role="group" aria-label="Zoom">
+          <button type="button" id="zoomout" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" id="zoomin" aria-label="Zoom in" title="Zoom in">+</button>
+        </span>
       </div>
       <div id="dock"></div>
       <p class="muted" style="font-size: 13px; margin: 0">Drag your logo to move it anywhere inside the dashed print area. Our art team checks every file and emails you a proof before we print or stitch.</p>
@@ -114,5 +118,5 @@
   </section>
   <% } %>
 </div>
-<% if (canDesign) { %><script src="/static/designer.js?v=6" defer></script><% } %>
+<% if (canDesign) { %><script src="/static/designer.js?v=8" defer></script><% } %>
 <%- include('partials/site_foot') %>

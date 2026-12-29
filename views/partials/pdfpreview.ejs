@@ -1,0 +1,19 @@
+<%# Draws page 1 of any <canvas data-pdf="url"> (PDF mockups), so they show as pictures on screen and when printed. %>
+<script type="module">
+  const cs = document.querySelectorAll('canvas[data-pdf]:not([data-done])');
+  if (cs.length) {
+    const pdfjs = await import('/static/vendor/pdfjs/pdf.min.js');
+    pdfjs.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/pdf.worker.min.js';
+    for (const c of cs) {
+      c.dataset.done = '1';
+      try {
+        const doc = await pdfjs.getDocument({ url: c.dataset.pdf, isEvalSupported: false }).promise;
+        const page = await doc.getPage(1), v0 = page.getViewport({ scale: 1 });
+        const v = page.getViewport({ scale: Math.min(4, 900 / Math.max(v0.width, v0.height)) });
+        c.width = v.width; c.height = v.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+        c.classList.add('ready');
+      } catch { c.remove(); }
+    }
+  }
+</script>

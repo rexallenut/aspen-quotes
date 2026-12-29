@@ -88,7 +88,7 @@ test('after approval choices are locked; the job keeps only what was chosen', as
   assert.match(r.headers.get('location'), /options_locked/);
   assert.strictEqual(total(), t);
   assert.doesNotMatch(await (await cust.get('/q/tokopt')).text(), /type="radio"/);
-  await owner.post(`/quotes/${S.qid}/convert`, {});
+  await owner.post(`/quotes/${S.qid}/convert`, { due_date: '2027-03-01' });
   assert.strictEqual(sql('SELECT stage FROM quotes WHERE id = ?', S.qid)[0].stage, 'job');
   const left = sql('SELECT id, option_group FROM quote_items WHERE quote_id = ? ORDER BY position', S.qid);
   assert.deepStrictEqual(left.map(x => x.id), [S.c, S.hat]);

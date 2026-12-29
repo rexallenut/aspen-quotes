@@ -1,0 +1,25 @@
+<%# Ink colors (with PMS and underlay) and print size for one design. Shows the saved lines; people who can edit get the form. %>
+<% const inks = (() => { try { return JSON.parse(d.inks || '[]'); } catch { return []; } })();
+   const rows = Math.max(inks.length + 2, (d.screens || 0), 3); %>
+<details class="inkbox">
+  <summary class="small">🎨 Ink colors and print size<%= inks.length ? ` (${inks.length} color${inks.length === 1 ? '' : 's'}${inks.some(k => k.underlay) ? ' + underlay' : ''})` : '' %><%= d.print_w ? ` · ${d.print_w}″ × ${d.print_h || '?'}″` : '' %>
+    <% if (d.method_id === 'screen' && d.screens && inks.length && inks.length + inks.filter(k => k.underlay).length !== d.screens) { %><span class="warnline">⚠ <%= inks.length %> ink line<%= inks.length === 1 ? '' : 's' %>, but priced for <%= d.screens %> screen<%= d.screens === 1 ? '' : 's' %></span><% } %></summary>
+  <form method="post" action="/quotes/<%= q.id %>/designs/<%= d.id %>/inks" class="stack" style="margin-top:8px">
+    <input type="hidden" name="back" value="<%= locals.inkBack || `/quotes/${q.id}#designs` %>">
+    <fieldset class="plainfs" <%= can('edit_quotes', 'edit_jobs') ? '' : 'disabled' %>>
+    <div class="row">
+      <label>Print width (in) <input type="number" step="0.25" min="0" name="print_w" value="<%= d.print_w || '' %>" style="width:90px"></label>
+      <label>Print height (in) <input type="number" step="0.25" min="0" name="print_h" value="<%= d.print_h || '' %>" style="width:90px"></label>
+    </div>
+    <table class="inks">
+      <tr><th>#</th><th>Ink color</th><th>PMS</th><th>Underlay</th></tr>
+      <% for (let i = 0; i < Math.min(12, rows); i++) { const k = inks[i] || {}; %>
+        <tr><td><%= i + 1 %></td><td><input name="ink_color_<%= i %>" value="<%= k.color || '' %>" placeholder="e.g. Athletic gold"></td>
+          <td><input name="ink_pms_<%= i %>" value="<%= k.pms || '' %>" placeholder="e.g. 123 C" style="width:100px"></td>
+          <td style="text-align:center"><input type="checkbox" name="ink_under_<%= i %>" value="1" <%= k.underlay ? 'checked' : '' %>></td></tr>
+      <% } %>
+    </table>
+    <% if (can('edit_quotes', 'edit_jobs')) { %><div><button class="btn small">Save ink colors</button></div><% } %>
+    </fieldset>
+  </form>
+</details>

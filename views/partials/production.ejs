@@ -1,0 +1,98 @@
+<%# Production panel: special instructions, holds, departments, blanks received, notes and photos. Used on the job page and the work order. %>
+<% const P = prod, back = locals.backTo || `/quotes/${q.id}#production`;
+   const floor = can('edit_jobs', 'shop_floor'), sched = can('edit_jobs'); %>
+<section class="card production" id="production">
+  <div class="pagehead"><h2 style="margin:0">Production</h2><span class="status j-<%= q.job_status %>"><%= JOB_STATUSES[q.job_status] %></span></div>
+
+  <% if (q.special || can('edit_jobs', 'edit_quotes')) { %>
+  <div class="special <%= q.special ? 'on' : '' %>">
+    <% if (can('edit_jobs', 'edit_quotes')) { %>
+      <form method="post" action="/jobs/<%= q.id %>/special" class="row" style="align-items:center">
+        <input type="hidden" name="back" value="<%= back %>">
+        <strong>⚑ Special instructions</strong>
+        <input name="special" value="<%= q.special || '' %>" maxlength="500" placeholder="e.g. Wants press checks · Fold and bag · Call before shipping" style="flex:1; min-width:220px">
+        <button class="btn small">Save</button>
+      </form>
+    <% } else { %><strong>⚑ Special instructions:</strong> <%= q.special %><% } %>
+  </div>
+  <% } %>
+
+  <% if (P.holds.length) { %>
+    <div class="flash err" style="margin:10px 0">⏸ <strong>On hold:</strong> <%= P.holds.join(' · ') %>. It can't be given a press date until this is cleared<%= can('override_holds') ? ', unless you check "Schedule anyway"' : '' %>.</div>
+  <% } else if (q.hold_override) { %><p class="small muted">Scheduled while on hold: <%= q.hold_override %>.</p><% } %>
+  <% P.mismatches.forEach(m => { %>
+    <div class="flash warn" style="margin:10px 0">⚠ Design “<%= m.design %>” says <strong><%= m.word %></strong>, but the garments are <strong><%= m.colors %></strong>. Check the design name or the garment color.</div>
+  <% }) %>
+
+  <% if (P.depts.length) { %>
+  <h3>Departments</h3>
+  <table class="list deptlist nosort">
+    <thead><tr><th>Department</th><th>Status</th><th>Production date</th><th>Person</th><% if (floor) { %><th></th><% } %></tr></thead>
+    <% P.depts.forEach(d => { const fid = `dept-${d.department_id}`; %>
+      <tr class="<%= d.status === 'issue' ? 'issue-row' : d.status === 'done' ? 'done-row' : '' %>">
+        <td><strong><%= d.name %></strong></td>
+        <td>
+          <% if (floor) { %>
+            <select name="status" form="<%= fid %>" onchange="this.closest('tr').querySelector('.issuebox').hidden = this.value !== 'issue'">
+              <% Object.entries(P.DEPT_STATUSES).forEach(([k, v]) => { %><option value="<%= k %>" <%= d.status === k ? 'selected' : '' %>><%= v %></option><% }) %>
+            </select>
+            <input class="issuebox" name="issue" form="<%= fid %>" value="<%= d.issue || '' %>" placeholder="What's the problem?" maxlength="300" <%= d.status === 'issue' ? '' : 'hidden' %>>
+          <% } else { %><span class="status d-<%= d.status %>"><%= P.DEPT_STATUSES[d.status] %></span><%= d.issue ? ': ' + d.issue : '' %><% } %>
+        </td>
+        <td><% if (sched) { %><input type="date" name="production_date" form="<%= fid %>" value="<%= d.production_date || '' %>"><% } else { %><%= d.production_date ? fmtDay(d.production_date) : 'Not scheduled' %><% } %></td>
+        <td><% if (sched) { %><select name="assigned_to" form="<%= fid %>"><option value="">Unassigned</option><% users.forEach(u => { %><option value="<%= u.id %>" <%= d.assigned_to === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select>
+            <% } else { %><%= d.assignee_name || 'Unassigned' %><% } %></td>
+        <% if (floor) { %><td class="actions">
+          <form method="post" action="/jobs/<%= q.id %>/dept/<%= d.department_id %>" id="<%= fid %>" class="row" style="gap:6px; align-items:center">
+            <input type="hidden" name="back" value="<%= back %>">
+            <% if (P.holds.length && can('override_holds')) { %><label class="check small"><input type="checkbox" name="override" value="1"> Schedule anyway</label><% } %>
+            <button class="btn small primary">Save</button>
+          </form></td><% } %>
+      </tr>
+    <% }) %>
+  </table>
+  <p class="small muted">The job is complete when every department is Done. Blanks are ordered <%= P.orderLead %> days before the first production date unless you set the order-by date yourself.</p>
+  <% } %>
+
+  <% if (P.receiving.length) { const all = P.receiving.reduce((a, r) => a + r.total, 0), got = P.receiving.reduce((a, r) => a + r.totalIn, 0); %>
+  <h3>Blanks received <span class="muted small"><%= got %> of <%= all %> pieces</span></h3>
+  <% if (P.shortages.length && got) { %><div class="flash err" style="margin:6px 0 10px">Short: <%= P.shortages.join(' · ') %></div><% } %>
+  <form method="post" action="/jobs/<%= q.id %>/receive" class="stack">
+    <input type="hidden" name="back" value="<%= back %>">
+    <% P.receiving.forEach(it => { %>
+      <div class="recv">
+        <div><strong><%= it.label %></strong><% if (it.customer) { %> <span class="tag warnbg">Customer's garments</span><% } %><% if (it.description && it.description !== it.label) { %> <span class="muted small"><%= it.description %></span><% } %></div>
+        <table class="sizes">
+          <tr><th>Size</th><% it.rows.forEach(r => { %><td><%= r.size %></td><% }) %></tr>
+          <tr><th>Ordered</th><% it.rows.forEach(r => { %><td><%= r.ordered %></td><% }) %></tr>
+          <tr><th>Received</th><% it.rows.forEach(r => { %><td class="<%= r.received < r.ordered ? (r.received ? 'shortcell' : '') : 'okcell' %>">
+            <% if (floor || can('order_blanks')) { %><input type="number" min="0" inputmode="numeric" name="r_<%= it.id %>_<%= r.size %>" value="<%= r.received || '' %>" placeholder="0" aria-label="<%= it.label %> <%= r.size %> received"><% } else { %><%= r.received %><% } %></td><% }) %></tr>
+        </table>
+      </div>
+    <% }) %>
+    <% if (floor || can('order_blanks')) { %><div class="row"><button class="btn">Save counts</button>
+      <button type="button" class="btn small" onclick="this.form.querySelectorAll('input[name^=r_]').forEach(i => { i.value = i.closest('table').rows[1].cells[i.closest('td').cellIndex].textContent.trim(); })">Everything came in</button></div><% } %>
+  </form>
+  <% } %>
+
+  <h3>Notes and photos from the shop</h3>
+  <% if (floor || can('view_jobs')) { %>
+  <form method="post" action="/jobs/<%= q.id %>/notes" enctype="multipart/form-data" class="row noprint" style="align-items:flex-end; flex-wrap:wrap">
+    <input type="hidden" name="back" value="<%= back %>">
+    <label style="flex:1; min-width:240px">Note <textarea name="text" rows="2" maxlength="2000" placeholder="e.g. Pallet 2 off-registration, reburned the gold screen"></textarea></label>
+    <label>Photo <input type="file" name="photo" accept="image/*" capture="environment"></label>
+    <% if (P.depts.length > 1) { %><label>Department <select name="department_id"><option value="">Whole job</option><% P.depts.forEach(d => { %><option value="<%= d.department_id %>"><%= d.name %></option><% }) %></select></label><% } %>
+    <button class="btn">Add</button>
+  </form>
+  <% } %>
+  <div class="jobnotes">
+    <% P.notes.forEach(n => { %>
+      <div class="jobnote">
+        <% if (n.photo_file) { %><a href="/files/jobnotes/<%= n.id %>" target="_blank"><img src="/files/jobnotes/<%= n.id %>" alt="Photo from <%= n.user_name || 'the shop' %>" loading="lazy"></a><% } %>
+        <div><% if (n.text) { %><div class="pre"><%= n.text %></div><% } %>
+          <div class="small muted"><%= n.user_name || 'Someone' %><%= n.dept_name ? ' · ' + n.dept_name : '' %> · <%= fmtDate(n.created_at) %></div></div>
+      </div>
+    <% }) %>
+    <% if (!P.notes.length) { %><p class="muted small">Nothing yet.</p><% } %>
+  </div>
+</section>
