@@ -358,3 +358,7 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - **Its own address:** the site answers at aspenbrandworks.com and www (change with the SITE_HOSTS setting in Render). There, staff pages don't exist. Until the domain points here, preview at app.aspenbrandworks.com/site.
 - Supplier photos are served through the site (cached), so customers' browsers only talk to your site.
 - New permission: "Manage the public website" (Owners and Managers).
+
+## Version 16.0.1: S&S photos on the website
+
+- S&S product photos now show. S&S forwards its photo addresses from www.ssactivewear.com to cdn.ssactivewear.com, and the website refused to follow forwards. It now uses the cdn address and follows a forward only to another supplier photo address. Photos already loaded work without reloading.
