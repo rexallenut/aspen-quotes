@@ -1,6 +1,5 @@
 <%- include('partials/site_head') %>
-<% const styleName = `${p.brand} ${p.style}`;
-   const swatchStyle = c => c.swatch ? `background-image:url('${img(c.swatch)}')` : (c.hex && /^#?[0-9a-f]{3,8}$/i.test(c.hex) ? `background:${c.hex.startsWith('#') ? c.hex : '#' + c.hex}` : 'background:#ddd'); %>
+<% const styleName = `${p.brand} ${p.style}`; %>
 <div class="wrap">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="<%= siteBase || '/' %>">Home</a> / <a href="<%= siteBase %>/c/<%= g.key %>"><%= g.name %></a> / <span style="color: var(--ink)"><%= styleName %></span></nav>
   <div class="prod">

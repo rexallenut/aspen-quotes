@@ -4,6 +4,6 @@
     <div class="brandline"><%= p.brand %> <%= p.style %></div>
     <div class="pname"><%= p.name %></div>
     <% if (p.from) { %><div class="from">From <strong><%= money(p.from.each) %></strong> each</div><% } %>
-    <% if (p.swatches.length) { %><div class="dots"><% p.swatches.forEach(c => { %><span class="dot" title="<%= c.name %>" style="<%= c.swatch ? `background-image:url('${img(c.swatch)}')` : (c.hex ? `background:${/^#?[0-9a-f]{3,8}$/i.test(c.hex) ? (c.hex.startsWith('#') ? c.hex : '#' + c.hex) : '#ccc'}` : 'background:#ddd') %>"></span><% }) %><% if (p.more) { %><span class="plus">+<%= p.more %></span><% } %></div><% } %>
+    <% if (p.swatches.length) { %><div class="dots"><% p.swatches.forEach(c => { %><span class="dot" title="<%= c.name %>" style="<%= swatchStyle(c) %>"></span><% }) %><% if (p.more) { %><span class="plus">+<%= p.more %></span><% } %></div><% } %>
   </div>
 </a>

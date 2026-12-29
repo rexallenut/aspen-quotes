@@ -65,6 +65,7 @@ test('starter list loads colors and photos from the right supplier and style', a
   const pc = get('Port & Company', 'PC54');
   assert.strictEqual(pc.d.source, 'sanmar');
   assert.match(pc.d.colors[0].front, /^https:\/\/cdnm\.sanmar\.com\/flat\//);
+  assert.match(pc.d.colors[0].swatch, /^https:\/\/cdnm\.sanmar\.com\/swatch\//, 'the color\'s own square, not the style\'s color chart');
   // Styles the stand-in suppliers don't carry say so.
   assert.strictEqual(get('Nike', 'NKDC1963').load_state, 'error');
   const page = await (await owner.get('/website')).text();
