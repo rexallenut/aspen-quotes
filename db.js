@@ -415,6 +415,32 @@ db.exec(`CREATE TABLE IF NOT EXISTS site_orders (
   id INTEGER PRIMARY KEY, token TEXT NOT NULL UNIQUE, cart TEXT NOT NULL, customer TEXT NOT NULL, amount REAL NOT NULL, totals TEXT,
   status TEXT NOT NULL DEFAULT 'pending', session TEXT, quote_id INTEGER REFERENCES quotes(id) ON DELETE SET NULL, payment_ref TEXT,
   paid_at TEXT, note TEXT, ip TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+// Card fees (16.2): a % added when chosen customer types pay by credit card; refunded for debit/prepaid cards.
+addColumn('online_payments', 'fee', 'REAL NOT NULL DEFAULT 0');
+addColumn('payments', 'fee', 'REAL NOT NULL DEFAULT 0');
+// Logo previews (16.2): a PNG made in the customer's browser for PDF/AI/SVG files, and what we learned about the logo.
+addColumn('site_art', 'preview_file', 'TEXT');
+addColumn('site_art', 'info', 'TEXT');
+addColumn('request_files', 'preview_file', 'TEXT');
+addColumn('request_files', 'info', 'TEXT');
+// Companies with several people (16.2): each customer is an account; its people are contacts. Quotes remember who ordered.
+db.exec(`CREATE TABLE IF NOT EXISTS customer_contacts (
+  id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, title TEXT, email TEXT, phone TEXT, notes TEXT, is_primary INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_contacts_customer ON customer_contacts (customer_id)');
+db.exec('CREATE INDEX IF NOT EXISTS idx_contacts_email ON customer_contacts (email COLLATE NOCASE)');
+addColumn('quotes', 'contact_id', 'INTEGER REFERENCES customer_contacts(id) ON DELETE SET NULL');
+// Every customer gets its main person as a contact (once).
+db.exec(`INSERT INTO customer_contacts (customer_id, name, email, phone, is_primary)
+  SELECT c.id, c.name, NULLIF(c.email, ''), NULLIF(c.phone, ''), 1 FROM customers c
+  WHERE TRIM(COALESCE(c.name, '')) != '' AND NOT EXISTS (SELECT 1 FROM customer_contacts k WHERE k.customer_id = c.id)`);
+// New customers get their main person as a contact; editing the customer's name, email or phone updates that person.
+db.exec(`CREATE TRIGGER IF NOT EXISTS trg_customer_contact AFTER INSERT ON customers WHEN TRIM(COALESCE(NEW.name, '')) != ''
+  BEGIN INSERT INTO customer_contacts (customer_id, name, email, phone, is_primary) VALUES (NEW.id, NEW.name, NULLIF(NEW.email, ''), NULLIF(NEW.phone, ''), 1); END`);
+db.exec(`CREATE TRIGGER IF NOT EXISTS trg_customer_primary AFTER UPDATE OF name, email, phone ON customers
+  BEGIN UPDATE customer_contacts SET name = NEW.name, email = NULLIF(NEW.email, ''), phone = NULLIF(NEW.phone, '')
+    WHERE customer_id = NEW.id AND is_primary = 1 AND TRIM(COALESCE(NEW.name, '')) != ''; END`);
 db.exec(`CREATE TABLE IF NOT EXISTS quote_departments (
   quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
   department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,

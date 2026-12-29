@@ -379,3 +379,28 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 ## Version 16.1.2: SanMar color dots
 - SanMar color dots now use each color's own square (colorSquareImage) instead of the style's whole color chart (colorSwatchImage). After uploading, press "Reload all colors & photos" on Admin → Website, or wait for the daily refresh.
 - A color with no square and no color code shows a close-up of its shirt photo instead of a gray dot.
+
+## Version 16.2: Companies with several people, logo previews, card fee, artwork downloads
+**Companies with several people**
+- Each customer can have several people (Customers → a customer → People): add, edit, make main contact, remove. The main contact is kept in step with the customer's name, email and phone.
+- Every quote, job and invoice stays under the company and remembers who ordered it ("Ordered by" on the quote; change it there). Emails and texts for a quote go to that person.
+- New quote: pick the company and the person. "+ Quote" next to a person starts one for them.
+- Customer list: sorted by company name, with each company's people; search finds a company by any of its people.
+- Customer page: filter the history by who ordered.
+- Merge a duplicate (Owners/Managers, or anyone who can archive): its people, quotes, jobs, invoices, webstores and statements move to the company you pick; the duplicate is archived.
+- Website orders and quote requests find the person at their company by email or phone. A new person who types the name of a company you already have is added as their own customer with a note on the quote, so nobody can put orders on BYU's account just by typing "BYU Bookstore".
+
+**Logos on the website**
+- PDF, Illustrator (.ai, saved with PDF compatibility, Illustrator's default) and SVG logos now show on the shirt. The customer's browser draws them with PDF.js (public/vendor/pdfjs, Apache 2.0). EPS files can't be shown in a browser; the customer is asked for a PDF or PNG if they want to see it.
+- The designer counts the logo's colors, and screen printing starts at that many ink colors (the customer can change it). Photos and shaded logos get a note that we'll confirm.
+- Logos on a solid background (like a JPG on white) get a "Remove the background" option, checked by default. The design notes tell the art team.
+- Fixed: logos looked see-through on the website because the shirt photo's blending also applied to the logo. They now show exactly as they'll print.
+
+**Artwork on quotes, jobs and invoices**
+- Every quote with customer files (website orders too, which didn't show before) has a "Customer's artwork" card: previews on a checkered background (to show see-through areas), the colors found, solid background warnings, Download for each file, and **Download all** (one zip of the originals).
+- Production staff (who see jobs) can now open and download artwork too.
+
+**Credit card fee**
+- Admin → Payments & deposits → Credit card fee: a % (at most 3%, Visa's limit) for the customer types you tick (Wholesale by default). It's off until you set it.
+- The fee shows on the pay button, on Stripe's page as its own line, and on "Take a card payment" in the shop. Payments show the fee beside the amount; the invoice balance is unaffected.
+- Fees aren't allowed on debit or prepaid cards: after each payment the app asks Stripe what kind of card it was and refunds the fee automatically if it wasn't a credit card.

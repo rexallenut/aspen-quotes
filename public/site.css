@@ -237,3 +237,12 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .okbox { background: var(--warm); border-radius: 22px; padding: 28px; }
 @media (max-width: 860px) { .pricebox { position: static; box-shadow: none; } }
 @media (max-width: 600px) { .form { grid-template-columns: 1fr; } .cline .thumb { width: 84px; } .bigprice { font-size: 28px; } }
+
+/* logo info (16.2) */
+.logoinfo { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--soft); margin-top: 8px; }
+.logoinfo:empty { display: none; }
+.logoinfo label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 600; cursor: pointer; }
+.logoinfo input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
+.sw { display: inline-block; width: 15px; height: 15px; border-radius: 4px; border: 1px solid rgba(0,0,0,.18); vertical-align: -3px; margin-left: 2px; }
+/* The shirt photo blends into the page, but the customer's logo must show exactly as it will print (16.2). */
+.stage .plogo img, .stage .pbox img, .drop img { mix-blend-mode: normal; }

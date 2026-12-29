@@ -528,11 +528,14 @@ app.get('/customers', requireLogin, (req, res) => {
   const type = TYPE_IDS.includes(req.query.type) ? req.query.type : '';
   const archived = req.query.archived === '1' && req.can('archive');
   const customers = db.prepare(`
-    SELECT c.*, (SELECT COUNT(*) FROM quotes WHERE customer_id = c.id) AS quote_count
+    SELECT c.*, (SELECT COUNT(*) FROM quotes WHERE customer_id = c.id) AS quote_count,
+      (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT name FROM customer_contacts WHERE customer_id = c.id ORDER BY is_primary DESC, name COLLATE NOCASE)) AS people,
+      (SELECT COUNT(*) FROM customer_contacts WHERE customer_id = c.id) AS people_count
     FROM customers c
-    WHERE (? = '' OR c.name LIKE ? OR c.company LIKE ? OR c.email LIKE ? OR c.phone LIKE ?)
+    WHERE (? = '' OR c.name LIKE ? OR c.company LIKE ? OR c.email LIKE ? OR c.phone LIKE ?
+        OR EXISTS (SELECT 1 FROM customer_contacts k WHERE k.customer_id = c.id AND (k.name LIKE ? OR k.email LIKE ? OR k.phone LIKE ?)))
       AND (? = '' OR c.price_type = ?) AND c.archived_at IS ${archived ? 'NOT ' : ''}NULL
-    ORDER BY c.name LIMIT 500`).all(q, like, like, like, like, type, type);
+    ORDER BY COALESCE(NULLIF(TRIM(c.company), ''), c.name) COLLATE NOCASE LIMIT 500`).all(q, like, like, like, like, like, like, like, type, type);
   const archivedCount = db.prepare('SELECT COUNT(*) AS n FROM customers WHERE archived_at IS NOT NULL').get().n;
   res.render('customers', { title: 'Customers', customers, q, type, archived, archivedCount });
 });
@@ -550,7 +553,8 @@ app.get('/customers/:id(\\d+)', requireLogin, (req, res) => {
   if (!c) return res.status(404).render('error', { title: 'Not found', message: 'That customer doesn\'t exist.' });
   // Everything for this customer, with tabs: All, Quotes, Jobs, Invoices (invoices only for people who can see them).
   const seeInv = req.can('view_invoices', 'edit_invoices');
-  const everything = db.prepare(`SELECT q.*, (SELECT COALESCE(SUM(amount), 0) FROM payments p WHERE p.quote_id = q.id) AS paid
+  const everything = db.prepare(`SELECT q.*, (SELECT COALESCE(SUM(amount), 0) FROM payments p WHERE p.quote_id = q.id) AS paid,
+      (SELECT name FROM customer_contacts k WHERE k.id = q.contact_id) AS contact_name
     FROM quotes q WHERE q.customer_id = ? ${seeInv ? '' : "AND q.stage != 'invoice'"} ORDER BY q.number DESC`).all(c.id)
     .map(q => ({ ...q, amount: q.stage === 'invoice' && q.inv_total != null ? Pricing.r2(q.inv_total + (q.fin_total || 0)) : q.total }))
     .map(q => ({ ...q, balance: q.paid_at ? 0 : Pricing.r2(Math.max(0, q.amount - q.paid)) }));
@@ -563,7 +567,12 @@ app.get('/customers/:id(\\d+)', requireLogin, (req, res) => {
       (SELECT COUNT(*) FROM store_orders o WHERE o.store_id = s.id AND o.status = 'paid') AS orders,
       (SELECT COALESCE(SUM(total), 0) FROM store_orders o WHERE o.store_id = s.id AND o.status = 'paid') AS sales
     FROM stores s WHERE s.customer_id = ? ORDER BY s.id DESC`).all(c.id) : null;
-  res.render('customer', { title: c.name, c, quotes, show, counts, seeInv, stores, credit: ctx.creditFor(c.id), today: ctx.localDate(), bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
+  const contacts = ctx.contactsOf(c.id);
+  const byPerson = Number(req.query.person) || null;
+  const shown = byPerson ? quotes.filter(q => q.contact_id === byPerson) : quotes;
+  const mergeTargets = req.can('archive') ? db.prepare(`SELECT id, name, company FROM customers WHERE id != ? AND archived_at IS NULL
+    ORDER BY COALESCE(NULLIF(TRIM(company), ''), name) COLLATE NOCASE`).all(c.id) : [];
+  res.render('customer', { title: ctx.customerLabel(c), c, quotes: shown, show, counts, contacts, byPerson, mergeTargets, seeInv, stores, credit: ctx.creditFor(c.id), today: ctx.localDate(), bal: money2 && ctx.customerBalance ? ctx.customerBalance(c.id) : null,
     stmts: req.can('statements') && ctx.statementsFor ? ctx.statementsFor(c.id) : [], rate: ctx.interestRateFor ? ctx.interestRateFor(c) : null,
     BUCKETS: ctx.AGING_BUCKETS || [] });
 });
@@ -590,7 +599,10 @@ const isLocked = q => q.status === 'approved';
 function loadQuote(id) {
   const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
   if (!q) return null;
-  const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(q.customer_id);
+  const account = db.prepare('SELECT * FROM customers WHERE id = ?').get(q.customer_id);
+  // The person who ordered (a company can have several): their name, email and phone are used for this quote.
+  const contact = ctx.contactForQuote ? ctx.contactForQuote(q) : null;
+  const customer = contact ? { ...account, name: contact.name, email: contact.email || account.email, phone: contact.phone || account.phone, contactId: contact.id } : account;
   const items = db.prepare('SELECT * FROM quote_items WHERE quote_id = ? ORDER BY position, id').all(id)
     .map(i => ({ ...i, sizes: parse(i.sizes, {}), designIds: parse(i.design_ids, []), blankCost: i.blank_cost,
       kind: i.kind || 'apparel', unitPrice: i.unit_price, unitCost: i.unit_cost, setupFee: i.setup_fee }));
@@ -615,7 +627,7 @@ function loadQuote(id) {
   for (const i of items) if (i.option_group && priced.items[i.id]) priced.items[i.id].optional = true;
   const current = pricingConfig(q.price_type);
   const pricingOutdated = JSON.stringify(current) !== JSON.stringify(config);
-  return { q, customer, items, designs, charges, mockups, events, config, priced, totals: priced.totals, pricingOutdated, optionGroups };
+  return { q, customer, account, contact, contacts: ctx.contactsOf ? ctx.contactsOf(q.customer_id) : [], items, designs, charges, mockups, events, config, priced, totals: priced.totals, pricingOutdated, optionGroups };
 }
 const OPTION_GROUP = 'Options';
 // Option groups on a quote, in item order: { name, ids, single (an add-on with a checkbox), selected (id or null) }.
@@ -672,15 +684,19 @@ function editableQuote(req, res) {
   return q;
 }
 
-function createQuote(req, res, customerId) {
+function createQuote(req, res, customerId, contactId) {
+  // The picker sends "customer:person" so the quote knows who ordered.
+  const pick = String(req.body.customer_id || '');
+  if (!contactId && /^\d+:\d+$/.test(pick) && Number(pick.split(':')[0]) === customerId) contactId = Number(pick.split(':')[1]);
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId);
   if (!c) { flash(req, 'err', 'Pick a customer first.'); return res.redirect('/quotes/new'); }
   const next = (db.prepare('SELECT MAX(number) AS n FROM quotes').get().n || 1000) + 1;
   const token = crypto.randomBytes(18).toString('base64url');
   const rate = c.tax_exempt ? 0 : (shopInfo().defaultTaxRate || 0);
   const type = validType(c.price_type);
-  const r = db.prepare('INSERT INTO quotes (number, customer_id, title, public_token, tax_rate, price_type, pricing, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(next, c.id, String(req.body.title || '').trim() || null, token, rate, type, JSON.stringify(pricingConfig(type)), req.user.id);
+  const contact = (contactId && db.prepare('SELECT id FROM customer_contacts WHERE id = ? AND customer_id = ?').get(Number(contactId), c.id)) || (ctx.primaryContact ? ctx.primaryContact(c.id) : null);
+  const r = db.prepare('INSERT INTO quotes (number, customer_id, title, public_token, tax_rate, price_type, pricing, created_by, contact_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(next, c.id, String(req.body.title || '').trim() || null, token, rate, type, JSON.stringify(pricingConfig(type)), req.user.id, contact ? contact.id : null);
   logEvent(Number(r.lastInsertRowid), req.user.name, 'Created quote', `${typeName(type)} pricing`, clientIp(req));
   res.redirect(`/quotes/${r.lastInsertRowid}`);
 }
@@ -694,14 +710,14 @@ app.get('/quotes', requireLogin, (req, res) => {
   const status = STATUS_LABELS[req.query.status] ? req.query.status : '';
   const archived = req.query.archived === '1' && req.can('archive');
   const quotes = archived
-    ? db.prepare(`SELECT q.*, c.name AS customer_name, c.company AS customer_company FROM quotes q JOIN customers c ON c.id = q.customer_id
+    ? db.prepare(`SELECT q.*, COALESCE((SELECT name FROM customer_contacts k WHERE k.id = q.contact_id), c.name) AS customer_name, c.company AS customer_company FROM quotes q JOIN customers c ON c.id = q.customer_id
         WHERE q.stage = 'quote' AND q.archived_at IS NOT NULL ORDER BY q.archived_at DESC LIMIT 300`).all()
     : followup
-    ? db.prepare(`SELECT q.*, c.name AS customer_name, c.company AS customer_company, c.phone AS customer_phone, c.email AS customer_email
-        FROM quotes q JOIN customers c ON c.id = q.customer_id WHERE ${FOLLOWUP_SQL}
+    ? db.prepare(`SELECT q.*, COALESCE(k.name, c.name) AS customer_name, c.company AS customer_company, COALESCE(k.phone, c.phone) AS customer_phone, COALESCE(k.email, c.email) AS customer_email
+        FROM quotes q JOIN customers c ON c.id = q.customer_id LEFT JOIN customer_contacts k ON k.id = q.contact_id WHERE ${FOLLOWUP_SQL}
         ORDER BY COALESCE(q.last_followup_at, q.sent_at) LIMIT 300`).all(followUpDays())
-    : db.prepare(`SELECT q.*, c.name AS customer_name, c.company AS customer_company
-        FROM quotes q JOIN customers c ON c.id = q.customer_id
+    : db.prepare(`SELECT q.*, COALESCE(k.name, c.name) AS customer_name, c.company AS customer_company
+        FROM quotes q JOIN customers c ON c.id = q.customer_id LEFT JOIN customer_contacts k ON k.id = q.contact_id
         WHERE q.stage = 'quote' AND q.archived_at IS NULL AND (? = '' OR q.status = ?)
         ORDER BY q.updated_at DESC LIMIT 300`).all(status, status);
   const counts = Object.fromEntries(db.prepare("SELECT status, COUNT(*) AS n FROM quotes WHERE stage = 'quote' AND archived_at IS NULL GROUP BY status").all().map(r => [r.status, r.n]));
@@ -711,10 +727,13 @@ app.get('/quotes', requireLogin, (req, res) => {
   res.render('quotes', { title: 'Quotes', quotes, status: archived ? 'archived' : followup ? 'followup' : status, counts, pendingMockups, followDays: followUpDays(), archived });
 });
 app.get('/quotes/new', requireLogin, (req, res) => {
-  const customers = db.prepare('SELECT id, name, company, price_type FROM customers WHERE archived_at IS NULL ORDER BY name').all();
-  res.render('quote_new', { title: 'New quote', customers, preselect: Number(req.query.customer) || null });
+  const customers = db.prepare(`SELECT id, name, company, price_type FROM customers WHERE archived_at IS NULL
+    ORDER BY COALESCE(NULLIF(TRIM(company), ''), name) COLLATE NOCASE`).all();
+  const people = db.prepare('SELECT id, customer_id, name, title, is_primary FROM customer_contacts ORDER BY is_primary DESC, name COLLATE NOCASE').all();
+  for (const c of customers) c.people = people.filter(k => k.customer_id === c.id);
+  res.render('quote_new', { title: 'New quote', customers, preselect: Number(req.query.customer) || null, preContact: Number(req.query.contact) || null });
 });
-app.post('/quotes', requireLogin, (req, res) => createQuote(req, res, Number(req.body.customer_id)));
+app.post('/quotes', requireLogin, (req, res) => createQuote(req, res, Number(String(req.body.customer_id || '').split(':')[0]), Number(req.body.contact_id) || null));
 
 app.get('/quotes/:id', requireLogin, (req, res) => {
   const data = loadQuote(Number(req.params.id));
@@ -737,8 +756,8 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
   const views = db.prepare('SELECT viewed_at, stage, device FROM quote_views WHERE quote_id = ? ORDER BY id DESC LIMIT 10').all(data.q.id);
   const stores = db.prepare('SELECT id, slug, title, status FROM stores WHERE quote_id = ? ORDER BY id DESC').all(data.q.id);
   const jx = ctx.jobExtras(data.q);
-  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...jx, cardPay: ctx.cardPayable(data.q, jx), cardInfo: ctx.cardPayInfo(), deposit: ctx.depositFor(data.q, jx), credit: ctx.creditFor(data.q.customer_id), creditOver: data.q.stage === 'quote' ? ctx.creditBlock(data.q) : null, stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
-    requestInfo, requestFiles: requestInfo ? ctx.requestFilesFor(data.q.id) : [],
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...jx, cardPay: ctx.cardPayable(data.q, jx), cardInfo: ctx.cardPayInfo(), cardFeePct: ctx.cardFeeFor(data.q, 100).pct, deposit: ctx.depositFor(data.q, jx), credit: ctx.creditFor(data.q.customer_id), creditOver: data.q.stage === 'quote' ? ctx.creditBlock(data.q) : null, stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
+    requestInfo, requestFiles: ctx.requestFilesFor(data.q.id),
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
     locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
 });
@@ -1026,7 +1045,10 @@ app.post('/quotes/:id/delete', requireLogin, (req, res) => {
   const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(id);
   if (!q) return res.redirect('/quotes');
   if (!['draft', 'request'].includes(q.status) || q.sent_at) { flash(req, 'err', 'Only drafts and requests that were never sent can be deleted.'); return res.redirect(`/quotes/${id}`); }
-  for (const f of db.prepare('SELECT file_name FROM request_files WHERE quote_id = ?').all(id)) fs.rm(path.join(UPLOAD_DIR, f.file_name), { force: true }, () => {});
+  for (const f of db.prepare('SELECT file_name, preview_file FROM request_files WHERE quote_id = ?').all(id)) {
+    fs.rm(path.join(UPLOAD_DIR, f.file_name), { force: true }, () => {});
+    if (f.preview_file) fs.rm(path.join(UPLOAD_DIR, path.basename(f.preview_file)), { force: true }, () => {});
+  }
   for (const m of db.prepare('SELECT file_name FROM mockups WHERE quote_id = ?').all(id)) {
     fs.rm(path.join(UPLOAD_DIR, m.file_name), { force: true }, () => {});
   }
@@ -1277,6 +1299,8 @@ require('./lib/workflow')(app, ctx);
 require('./lib/stores')(app, ctx);
 require('./lib/quotepay')(app, ctx);
 require('./lib/copyquote')(app, ctx);
+require('./lib/contacts')(app, ctx);
+ctx.makeZip = require('./lib/zip');
 require('./lib/site')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);

@@ -684,3 +684,17 @@ th.sorted-desc::after { content: ' ▼'; opacity: .9; }
 
 .passcode .code { font: 700 2rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; margin: 6px 0; }
 .card.mustsetup { border: 2px solid var(--accent); }
+
+/* customer artwork (16.2) */
+.artgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.artfile { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+.artfile .small strong { word-break: break-word; }
+.artthumb { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative;
+  background-color: #fff; background-image: linear-gradient(45deg, #e9ebee 25%, transparent 25%), linear-gradient(-45deg, #e9ebee 25%, transparent 25%),
+  linear-gradient(45deg, transparent 75%, #e9ebee 75%), linear-gradient(-45deg, transparent 75%, #e9ebee 75%);
+  background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
+.artthumb img, .artthumb canvas { max-width: 92%; max-height: 92%; object-fit: contain; }
+.artext { font-weight: 800; color: var(--muted, #6b7280); font-size: 13px; }
+.artext.big { font-size: 22px; }
+.sw { display: inline-block; width: 13px; height: 13px; border-radius: 3px; border: 1px solid rgba(0,0,0,.2); vertical-align: -2px; margin-right: 2px; }
+.tag.warn { background: #fff4e0; color: #8a5a12; }
