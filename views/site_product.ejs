@@ -16,7 +16,7 @@
         <button type="button" data-dview="front" aria-pressed="true">Front</button>
         <button type="button" data-dview="back" aria-pressed="false">Back</button>
       </div>
-      <p class="muted" style="font-size: 13px; margin: 0">Your logo is shown at its size and spot. Our art team checks every file and emails you a proof before we print or stitch.</p>
+      <p class="muted" style="font-size: 13px; margin: 0">Drag your logo to move it anywhere inside the dashed print area. Our art team checks every file and emails you a proof before we print or stitch.</p>
       <% } else if (color && color.front) { %>
       <div class="mainpic">
           <img id="mainimg" src="<%= img(color.front) %>" data-front="<%= img(color.front) %>" data-back="<%= img(color.back) %>" alt="<%= styleName %> <%= p.name %>">
@@ -111,5 +111,5 @@
   </section>
   <% } %>
 </div>
-<% if (canDesign) { %><script src="/static/designer.js?v=2" defer></script><% } %>
+<% if (canDesign) { %><script src="/static/designer.js?v=3" defer></script><% } %>
 <%- include('partials/site_foot') %>

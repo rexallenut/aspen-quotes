@@ -102,6 +102,9 @@ test('embroidery is priced by stitches from the logo size (3.5 × 1.5 in ≈ 7,0
   assert.ok(small.breakdown[0].stitches < 3000 && small.total < chest.total, 'smaller logo, fewer stitches, lower price');
   const square = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery', aspect: 1 }] });
   assert.ok(square.breakdown[0].stitches > 7000, 'a square logo fills more of the spot');
+  // Position can't be pushed outside the area.
+  const off = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery', fx: 9, fy: -4 }] });
+  assert.strictEqual(off.breakdown[0].stitches, 7000);
   // No picture of the logo (an .ai file): the typical shape is assumed.
   const ai = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery' }] });
   assert.strictEqual(ai.breakdown[0].stitches, 7000);
@@ -129,7 +132,7 @@ test('cart: needs a logo, keeps a mockup, prices again on the cart page', async 
   const line = { productId: g.id, colorKey: c.key, sizes: { M: 10, L: 14 }, placements: [{ loc: 'full-front', method: 'screen', inks: 2 }], notes: 'Navy and gold ink' };
   assert.match((await buyer.json('/site/cart/add', line)).error, /Upload your logo/);
   const mock = 'data:image/png;base64,' + PNG.toString('base64');
-  const added = await buyer.json('/site/cart/add', { ...line, placements: [{ ...line.placements[0], art: artId }], mockup: mock });
+  const added = await buyer.json('/site/cart/add', { ...line, placements: [{ ...line.placements[0], art: artId, fx: 0.5, fy: 0.2, aspect: 2 }], mockup: mock });
   assert.deepStrictEqual(added, { ok: true, count: 1 });
   // A fake "mockup" that isn't a PNG is just dropped.
   const h = prod('Richardson', '112');
@@ -192,6 +195,7 @@ test('checkout sends the exact total to Stripe; paying makes an approved quote o
   const designs = sql('SELECT * FROM designs WHERE quote_id = ?', q.id);
   assert.deepStrictEqual(designs.map(d => [d.location, d.method_id, d.level_index]), [['Full front', 'screen', 1]]);
   assert.match(designs[0].notes, /Customer's size: about 12 × [\d.]+ in/);
+  assert.match(designs[0].notes, /Placed centered side to side, [\d.]+ in below the top of the area \(print area 12 × 12 in\)/);
   assert.strictEqual(sql("SELECT COUNT(*) n FROM mockups WHERE quote_id = ? AND status = 'approved'", q.id)[0].n, 1);
   assert.match(sql('SELECT original_name FROM request_files WHERE quote_id = ?', q.id)[0].original_name, /Full front - logo\.png/);
   assert.ok(sql("SELECT COUNT(*) n FROM notifications WHERE message LIKE 'New website order%'")[0].n >= 1);
