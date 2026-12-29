@@ -166,3 +166,39 @@ test('suggestions while typing: people with their company, companies, order numb
   assert.match(await owner.html('/quotes/new'), /data-suggest="customer" data-suggest-target="#custpick"/);
   assert.match(await owner.html('/customers'), /data-suggest="go"/);
 });
+
+test('find duplicates: same company name, email or phone; merge many at once, keeping every person', async () => {
+  const add = (name, company, email, phone, type = 'retail') => Number(sql('INSERT INTO customers (name, company, email, phone, price_type) VALUES (?, ?, ?, ?, ?) RETURNING id', name, company, email, phone, type)[0].id);
+  const a = add('Dr. Tanner', 'Timp Dental', 'tanner@timp.com', '801-555-0201');
+  const b = add('Sue Front Desk', 'TIMP DENTAL, INC.', 'sue@timp.com', null);
+  const c = add('Dr. Tanner', 'Timp Dental LLC', 'tanner@timp.com', null, 'wholesale');
+  const e1 = add('Gary Golf', null, 'gary@golf.com', null), e2 = add('Gary G.', 'Gary Golf Co', 'GARY@golf.com', null);
+  const p1 = add('Pat One', 'Alpine School', null, '(801) 555-9999'), p2 = add('Pat Two', 'Alpine District Office', null, '801.555.9999');
+  sql("INSERT INTO quotes (number, customer_id, title, public_token, created_by) VALUES (6001, ?, 'Cleaning shirts', 'tokd1', 1), (6002, ?, 'Front desk polos', 'tokd2', 1)", b, c);
+  const html = await owner.html('/customers/duplicates');
+  assert.match(html, /<h2[^>]*>Timp Dental/i);
+  for (const id of [a, b, c, e1, e2, p1, p2]) assert.match(html, new RegExp(`value="${id}"`));
+  assert.match(html, /only the phone matches/, 'phone-only groups are flagged and not pre-ticked');
+  assert.match(html, /different price types/);
+  // The one with the most orders is kept by default; merge the Timp Dental group into it.
+  const g = html.match(/name="keep_(\d+)" value="(\d+)" checked[^>]*aria-label="Keep Timp/i);
+  assert.ok(g, 'a keep radio for the Timp group');
+  const [, n, keep] = g;
+  const others = [a, b, c].filter(id => id !== Number(keep));
+  await owner.post('/customers/duplicates/merge', new URLSearchParams([[`keep_${n}`, keep], ...others.map(id => [`merge_${n}`, String(id)])]).toString().split('&').reduce((o, kv) => { const [k, v] = kv.split('=').map(decodeURIComponent); (o[k] = o[k] ? [].concat(o[k], v) : v); return o; }, {}));
+  for (const id of others) assert.ok(sql('SELECT archived_at FROM customers WHERE id = ?', id)[0].archived_at);
+  const people = sql('SELECT name, email FROM customer_contacts WHERE customer_id = ? ORDER BY name', Number(keep)).map(k => k.name);
+  assert.deepStrictEqual(people, ['Dr. Tanner', 'Sue Front Desk'], 'both people kept, the repeated Dr. Tanner once');
+  assert.strictEqual(sql('SELECT COUNT(*) n FROM quotes WHERE number IN (6001, 6002) AND customer_id = ?', Number(keep))[0].n, 2);
+  assert.match(sql('SELECT notes FROM customers WHERE id = ?', Number(keep))[0].notes, /Merged from/);
+  // Picking customers by hand from the list: they form one group.
+  const pickedHtml = await owner.html(`/customers/duplicates?ids=${p1},${p2}`);
+  assert.match(pickedHtml, /The customers you picked/);
+  assert.match(pickedHtml, new RegExp(`name="merge_0" value="${p2}" checked`));
+  // Only people who can archive.
+  const sal = browser('198.51.100.40');
+  await sal.post('/login', { email: 'sal@x.com', password: 'password-12345' });
+  assert.strictEqual((await sal.get('/customers/duplicates')).status, 403);
+  await sal.post('/customers/duplicates/merge', { keep_0: String(p1), merge_0: String(p2) });
+  assert.strictEqual(sql('SELECT archived_at FROM customers WHERE id = ?', p2)[0].archived_at, null);
+});

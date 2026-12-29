@@ -7,6 +7,8 @@
   <input type="hidden" name="action" value="<%= archived ? 'restore' : 'archive' %>">
   <span id="bulkcount">0 selected</span>
   <button class="btn small <%= archived ? 'primary' : '' %>"><%= archived ? '↩ Restore selected' : '🗄 Archive selected' %></button>
+  <% if (kind === 'customers' && !archived) { %><button type="button" class="btn small" title="Merge the selected customers into one"
+    onclick="const ids = [...document.querySelectorAll('input[form=bulkform][name=ids]:checked')].map(c => c.value); if (ids.length < 2) { alert('Select at least two customers to merge.'); return; } location.href = '/customers/duplicates?ids=' + ids.join(',')">⇄ Merge selected</button><% } %>
   <button type="button" class="link" onclick="document.querySelectorAll('input[form=bulkform]').forEach(c => c.checked = false); bulkUpdate()">Clear</button>
 </form>
 <script>

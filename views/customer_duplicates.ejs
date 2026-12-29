@@ -1,0 +1,51 @@
+<%- include('partials/header') %>
+<div class="pagehead">
+  <div><h1>Duplicate customers</h1>
+    <p class="muted" style="max-width:820px"><%= picked ? 'The customers you picked.' : 'Customers that look like the same company: same company name (ignoring capitals, punctuation and Inc/LLC), same email, or same phone.' %>
+      In each group, pick the record to <strong>keep</strong> and tick the ones to <strong>merge into it</strong>. Their people (contacts), quotes, jobs, invoices, webstores and statements move to the one you keep, blank details are filled in, and the duplicates are archived. Different contact people are all kept.</p></div>
+  <div class="row"><a class="btn" href="/customers">← Customers</a></div>
+</div>
+<% if (!groups.length) { %>
+  <section class="card"><p><%= picked ? 'Pick at least two active customers to merge.' : 'No duplicates found. 🎉' %></p></section>
+<% } else { %>
+<form method="post" action="/customers/duplicates/merge" id="mergeform"
+      onsubmit="const n = this.querySelectorAll('input[type=checkbox][name^=merge_]:checked').length; if (!n) { alert('Tick at least one customer to merge.'); return false; } return confirm('Merge ' + n + ' duplicate' + (n === 1 ? '' : 's') + '? They will be archived and their people and orders moved. This can\'t be undone automatically.')">
+  <% if (picked) { %><input type="hidden" name="back" value="list"><% } %>
+  <div class="row" style="justify-content:space-between; margin-bottom:10px">
+    <span class="muted"><%= groups.length %> group<%= groups.length === 1 ? '' : 's' %> · <%= groups.reduce((a, g) => a + g.length, 0) %> customers</span>
+    <button class="btn primary">Merge the ticked ones</button>
+  </div>
+  <% groups.forEach((g, n) => { const sure = picked || g.some(c => /company|email/.test(c.why)); %>
+  <section class="card dupgroup" data-group="<%= n %>">
+    <div class="pagehead"><h2 style="margin:0"><%= g[0].company || g[0].name %></h2>
+      <span class="small muted"><%= [...new Set(g.map(c => c.why).filter(Boolean))].join(', ') %><%= sure ? '' : ' (check this one: only the phone matches)' %></span></div>
+    <table class="list nosort">
+      <thead><tr><th>Keep</th><th>Merge in</th><th>Customer</th><th>People</th><th>Email / phone</th><th>Type</th><th class="num">Orders</th><th>Added</th></tr></thead>
+      <% g.forEach((c, i) => { %>
+        <tr>
+          <td><input type="radio" name="keep_<%= n %>" value="<%= c.id %>" <%= i === 0 ? 'checked' : '' %> aria-label="Keep <%= c.company || c.name %>"></td>
+          <td><input type="checkbox" name="merge_<%= n %>" value="<%= c.id %>" <%= i > 0 && sure ? 'checked' : '' %> <%= i === 0 ? 'disabled' : '' %> aria-label="Merge <%= c.company || c.name %>"></td>
+          <td><a href="/customers/<%= c.id %>" target="_blank"><strong><%= c.company || c.name %></strong></a><% if (c.company) { %><div class="small muted"><%= c.name %></div><% } %></td>
+          <td class="small"><%= c.people.join(', ') %></td>
+          <td class="small"><%= c.email || '' %><% if (c.phone) { %><div><%= c.phone %></div><% } %></td>
+          <td><span class="type type-<%= c.price_type %>"><%= typeName(c.price_type) %></span><%= c.tax_exempt ? ' · Tax exempt' : '' %></td>
+          <td class="num"><%= c.orders %></td>
+          <td class="small"><%= fmtDate(c.created_at).split(',').slice(0, 2).join(',') %></td>
+        </tr>
+      <% }) %>
+    </table>
+    <% if (new Set(g.map(c => c.price_type)).size > 1) { %><p class="small warnline">⚠ These have different price types. The one you keep decides the prices from now on.</p><% } %>
+  </section>
+  <% }) %>
+  <div class="row" style="justify-content:flex-end"><button class="btn primary">Merge the ticked ones</button></div>
+</form>
+<script>
+  // The record you keep can't also be merged; the others are ticked to merge into it.
+  document.querySelectorAll('.dupgroup').forEach(g => g.addEventListener('change', e => {
+    if (e.target.type !== 'radio') return;
+    g.querySelectorAll('input[type=checkbox]').forEach(cb => { const keep = cb.value === e.target.value; cb.disabled = keep; if (keep) cb.checked = false; else if (!cb.dataset.touched) cb.checked = true; });
+  }));
+  document.querySelectorAll('.dupgroup input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => { cb.dataset.touched = '1'; }));
+</script>
+<% } %>
+<%- include('partials/footer') %>
