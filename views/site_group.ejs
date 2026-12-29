@@ -1,0 +1,29 @@
+<%- include('partials/site_head') %>
+<div class="wrap">
+  <section class="pagehero">
+    <h1><%= g.name %></h1>
+    <p class="lead" style="margin: 12px 0 0"><%= g.blurb %></p>
+  </section>
+  <% if (g.cats.length > 1) { %>
+  <nav class="chips" aria-label="Filter">
+    <a class="chip" href="<%= siteBase %>/c/<%= g.key %>" aria-current="<%= !cat %>">All</a>
+    <% g.cats.forEach(k => { %><a class="chip" href="<%= siteBase %>/c/<%= g.key %>?type=<%= k %>" aria-current="<%= cat === k %>"><%= CATS[k] %></a><% }) %>
+  </nav>
+  <% } else { %><div style="height: 28px"></div><% } %>
+  <% if (list.length) { %>
+    <div class="cards"><% list.forEach(p => { %><%- include('partials/site_card', { p }) %><% }) %></div>
+  <% } else { %>
+    <p class="message">New styles are on the way. In the meantime, search all apparel or request a quote.</p>
+  <% } %>
+  <section class="section">
+    <div class="band">
+      <div><h2>Looking for something else?</h2><p>These are our favorites, not our limits. Search every style our suppliers carry, or tell us what you need.</p></div>
+      <form method="get" action="<%= siteBase %>/search" role="search">
+        <label for="q">Search all apparel</label>
+        <div class="searchrow"><input id="q" name="q" placeholder="Style, brand or item"><button class="pill gold">Search</button></div>
+        <p style="margin-top: 14px; font-size: 16px"><a href="/request">Or request a quote →</a></p>
+      </form>
+    </div>
+  </section>
+</div>
+<%- include('partials/site_foot') %>

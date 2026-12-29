@@ -1,0 +1,9 @@
+<a class="card" href="<%= siteBase %>/p/<%= p.slug %>">
+  <div class="pic"><% if (p.image) { %><img src="<%= img(p.image) %>" alt="<%= p.brand %> <%= p.style %> <%= p.name %>" loading="lazy"><% } else { %><svg class="noimg" viewBox="0 0 400 440" aria-hidden="true"><path d="M120 22 C150 62 250 62 280 22 L362 58 L398 140 L338 166 L326 148 L326 424 L74 424 L74 148 L62 166 L2 140 L38 58 Z" fill="#16181d"/></svg><% } %></div>
+  <div class="meta">
+    <div class="brandline"><%= p.brand %> <%= p.style %></div>
+    <div class="pname"><%= p.name %></div>
+    <% if (p.from) { %><div class="from">From <strong><%= money(p.from.each) %></strong> each</div><% } %>
+    <% if (p.swatches.length) { %><div class="dots"><% p.swatches.forEach(c => { %><span class="dot" title="<%= c.name %>" style="<%= c.swatch ? `background-image:url('${img(c.swatch)}')` : (c.hex ? `background:${/^#?[0-9a-f]{3,8}$/i.test(c.hex) ? (c.hex.startsWith('#') ? c.hex : '#' + c.hex) : '#ccc'}` : 'background:#ddd') %>"></span><% }) %><% if (p.more) { %><span class="plus">+<%= p.more %></span><% } %></div><% } %>
+  </div>
+</a>

@@ -1,0 +1,10 @@
+<%- include('partials/site_head') %>
+<div class="wrap">
+  <section class="info">
+    <h1><%= info.title %></h1>
+    <p class="lead"><%= info.lead %></p>
+    <p class="body"><%= info.body %></p>
+    <div class="ctas"><a class="pill dark big" href="/request">Request a quote</a><a class="pill big" href="<%= siteBase || '/' %>">Back to the shop</a></div>
+  </section>
+</div>
+<%- include('partials/site_foot') %>

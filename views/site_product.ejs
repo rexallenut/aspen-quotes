@@ -1,0 +1,71 @@
+<%- include('partials/site_head') %>
+<% const styleName = `${p.brand} ${p.style}`;
+   const swatchStyle = c => c.swatch ? `background-image:url('${img(c.swatch)}')` : (c.hex && /^#?[0-9a-f]{3,8}$/i.test(c.hex) ? `background:${c.hex.startsWith('#') ? c.hex : '#' + c.hex}` : 'background:#ddd'); %>
+<div class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="<%= siteBase || '/' %>">Home</a> / <a href="<%= siteBase %>/c/<%= g.key %>"><%= g.name %></a> / <span style="color: var(--ink)"><%= styleName %></span></nav>
+  <div class="prod">
+    <section class="gallery" aria-label="Photos">
+      <div class="mainpic">
+        <% if (color && color.front) { %>
+          <img id="mainimg" src="<%= img(color.front) %>" data-front="<%= img(color.front) %>" data-back="<%= img(color.back) %>" alt="<%= styleName %> <%= p.name %>">
+        <% } else { %>
+          <svg class="noimg" viewBox="0 0 400 440" aria-hidden="true"><path d="M120 22 C150 62 250 62 280 22 L362 58 L398 140 L338 166 L326 148 L326 424 L74 424 L74 148 L62 166 L2 140 L38 58 Z" fill="#16181d"/></svg>
+        <% } %>
+      </div>
+      <% if (color && color.front) { %>
+      <div class="viewbtns">
+        <button type="button" data-view="front" aria-pressed="true">Front</button>
+        <button type="button" data-view="back" aria-pressed="false" <%= color.back ? '' : 'hidden' %>>Back</button>
+      </div>
+      <% } %>
+    </section>
+
+    <section class="details" aria-label="Details">
+      <div>
+        <div class="muted" style="font-size: 14px"><%= p.brand %> · Style <%= p.style %></div>
+        <h1><%= p.name %></h1>
+        <% if (p.description || p.title) { %><p class="lead" style="font-size: 17px; margin: 10px 0 0"><%= p.description || p.title %></p><% } %>
+      </div>
+      <% if (from) { %><div class="fromprice">From <strong><%= money(from.each) %></strong> each for <%= from.qty %> with a <%= from.method %>. More pieces cost less.</div><% } %>
+
+      <% if (p.colors.length) { %>
+      <div>
+        <div class="label">Color <span id="colorname"><%= color ? color.name : '' %></span></div>
+        <div class="swatches">
+          <% p.colors.forEach(c => { %>
+            <a href="?color=<%= encodeURIComponent(c.key) %>" data-swatch data-name="<%= c.name %>" data-front="<%= img(c.front) %>" data-back="<%= img(c.back) %>" data-quote="<%= quoteLink(styleName, c.name) %>" aria-label="<%= c.name %>" title="<%= c.name %>" aria-pressed="<%= color && c.key === color.key %>"><span style="<%= swatchStyle(c) %>"></span></a>
+          <% }) %>
+        </div>
+        <p class="muted" style="font-size: 13px; margin: 10px 0 0"><%= p.colors.length %> color<%= p.colors.length === 1 ? '' : 's' %>. Availability changes daily; we confirm stock with your proof.</p>
+      </div>
+      <% } %>
+
+      <% if (sizes.length) { %>
+      <div>
+        <div class="label">Sizes</div>
+        <div class="sizelist"><% sizes.forEach(s => { %><span><%= s %></span><% }) %></div>
+        <p class="muted" style="font-size: 13px; margin: 8px 0 0">2XL and up cost a little more.</p>
+      </div>
+      <% } %>
+
+      <div>
+        <div class="label">Decoration</div>
+        <div class="methods"><% p.methods.forEach(m => { %><span><%= METHODS[m] %></span><% }) %></div>
+      </div>
+
+      <div class="buybox">
+        <div><span class="soon">Online designer coming soon</span></div>
+        <a id="quotebtn" class="pill dark big" href="<%= quoteLink(styleName, color && color.name) %>">Get a quote for this</a>
+        <p class="note">Tell us your logo, colors and quantities. We reply with your price and a free mockup, usually within one business day.</p>
+      </div>
+    </section>
+  </div>
+
+  <% if (related.length) { %>
+  <section class="section" style="padding-top: 0">
+    <div class="sechead"><h2>More <%= g.name.toLowerCase() %></h2><a class="more" href="<%= siteBase %>/c/<%= g.key %>">See all →</a></div>
+    <div class="cards"><% related.forEach(r => { %><%- include('partials/site_card', { p: r }) %><% }) %></div>
+  </section>
+  <% } %>
+</div>
+<%- include('partials/site_foot') %>

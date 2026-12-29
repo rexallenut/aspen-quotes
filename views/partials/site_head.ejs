@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title ? title + ' | ' + shop.name : shop.name + ': custom screen printing & embroidery' %></title>
+<meta name="description" content="<%= site.sub %>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/site.css?v=2">
+<% if (shop.logo) { %><link rel="icon" href="/logo"><% } %>
+</head>
+<body class="site">
+<a class="skip" href="#main">Skip to content</a>
+<% if (site.announcement) { %><div class="announce"><%= site.announcement %></div><% } %>
+<header class="sitehead">
+  <div class="wrap headrow">
+    <a class="brand" href="<%= siteBase || '/' %>">
+      <% if (shop.logo) { %><img src="/logo" alt="" class="brandlogo"><% } else { %><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#16181d"/><path d="M6 23 L13 11 L17 17 L20 13 L26 23 Z" fill="#E3A93B"/></svg><% } %>
+      <span><%= shop.name %></span>
+    </a>
+    <nav class="mainnav" aria-label="Main">
+      <% groups.filter(g => g.key !== 'youth').forEach(g => { %><a href="<%= siteBase %>/c/<%= g.key %>"><%= g.name %></a><% }) %>
+      <a href="<%= siteBase %>/signs">Signs</a><a href="<%= siteBase %>/promo">Promo products</a><a href="<%= siteBase %>/team-stores">Team stores</a>
+    </nav>
+    <div class="headtools">
+      <a href="<%= siteBase %>/search" class="iconbtn" aria-label="Search all apparel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20 L16 16"/></svg></a>
+      <a href="/request" class="pill dark">Request a quote</a>
+    </div>
+  </div>
+</header>
+<main id="main">

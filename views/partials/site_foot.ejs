@@ -1,0 +1,36 @@
+</main>
+<footer class="sitefoot">
+  <div class="wrap footrow">
+    <div class="footabout">
+      <div class="footname"><%= shop.name %></div>
+      <p><% if (shop.address) { %><%= shop.address %><br><% } %><%= [shop.phone, shop.email].filter(Boolean).join(' · ') %></p>
+    </div>
+    <div class="footcol"><strong>Shop</strong><% groups.forEach(g => { %><a href="<%= siteBase %>/c/<%= g.key %>"><%= g.name %></a><% }) %></div>
+    <div class="footcol"><strong>More</strong><a href="<%= siteBase %>/signs">Signs &amp; banners</a><a href="<%= siteBase %>/promo">Promo products</a><a href="<%= siteBase %>/team-stores">Team stores</a><a href="<%= siteBase %>/search">Search all apparel</a></div>
+    <div class="footcol"><strong>Help</strong><a href="/request">Request a quote</a><% if (shop.email) { %><a href="mailto:<%= shop.email %>">Email us</a><% } %><% if (shop.phone) { %><a href="tel:<%= shop.phone.replace(/[^\d+]/g, '') %>">Call us</a><% } %></div>
+  </div>
+  <div class="wrap footfine">© <%= new Date().getFullYear() %> <%= shop.name %></div>
+</footer>
+<script>
+// Product page: switching colors and front/back without reloading.
+document.querySelectorAll('[data-swatch]').forEach(a => a.addEventListener('click', e => {
+  const main = document.getElementById('mainimg'); if (!main) return;
+  e.preventDefault();
+  document.querySelectorAll('[data-swatch]').forEach(x => x.setAttribute('aria-pressed', x === a ? 'true' : 'false'));
+  main.dataset.front = a.dataset.front || ''; main.dataset.back = a.dataset.back || '';
+  if (main.dataset.front) main.src = main.dataset.front;
+  const n = document.getElementById('colorname'); if (n) n.textContent = a.dataset.name;
+  const q = document.getElementById('quotebtn'); if (q) q.href = a.dataset.quote;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === 'front' ? 'true' : 'false'));
+  const bb = document.querySelector('[data-view="back"]'); if (bb) bb.hidden = !main.dataset.back;
+  history.replaceState(null, '', a.href);
+}));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  const main = document.getElementById('mainimg'); const src = main && main.dataset[b.dataset.view];
+  if (!src) return;
+  main.src = src;
+  document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+}));
+</script>
+</body>
+</html>

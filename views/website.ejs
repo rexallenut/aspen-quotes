@@ -1,0 +1,87 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Website</h1>
+  <div class="row"><a class="btn" href="/site" target="_blank">Preview the website ↗</a><form method="post" action="/website/refresh-all" class="inline"><button class="btn" <%= list.length ? '' : 'disabled' %>>Reload all colors &amp; photos</button></form></div>
+</div>
+<p class="muted" style="max-width: 780px">The public website lives at <strong><%= siteUrl %></strong> once that address points to this app (until then, preview it here). Product colors, sizes and photos come from S&amp;S and SanMar and refresh daily. Prices come from your Retail price list.</p>
+<% if (!suppliers.ss && !suppliers.sanmar) { %><div class="flash err">No supplier is connected, so products can't load their colors or photos. Set up S&amp;S or SanMar under Admin → Suppliers.</div><% } %>
+<% if (busy) { %><div class="flash ok">Loading colors and photos from the suppliers… this page refreshes itself.</div><script>setTimeout(() => location.reload(), 5000)</script><% } %>
+
+<% if (!list.length) { %>
+<section class="card" style="max-width: 780px">
+  <h2>Start with the starter list</h2>
+  <p>Adds the 46 styles from the "website product list" sheet: tees, hoodies, polos, hats, jackets and bags, with 8 marked as favorites. You can change or remove any of them afterwards.</p>
+  <form method="post" action="/website/starter"><button class="btn primary">Load the 46 starter styles</button></form>
+</section>
+<% } %>
+
+<section class="card">
+  <h2>Home page text</h2>
+  <form method="post" action="/website/settings" class="stack" style="max-width: 780px">
+    <label>Small line above the headline <input name="eyebrow" value="<%= s.eyebrow %>" maxlength="160"></label>
+    <label>Headline <input name="headline" value="<%= s.headline %>" maxlength="160"></label>
+    <label>Text under the headline <textarea name="sub" rows="3" maxlength="400"><%= s.sub %></textarea></label>
+    <label>Announcement bar (optional, shows across the top of every page) <input name="announcement" value="<%= s.announcement %>" maxlength="160" placeholder="e.g. Closed Dec 24–26. Orders placed now ship Dec 30."></label>
+    <div><button class="btn primary">Save text</button></div>
+  </form>
+</section>
+
+<% if (list.length) { %>
+<section class="card">
+  <div class="pagehead"><h2 style="margin: 0">Products (<%= list.length %>)</h2><a class="btn" href="#add">+ Add a product</a></div>
+  <table class="list">
+    <thead><tr><th></th><th>Product</th><th>Category</th><th>Colors</th><th class="num">From</th><th>Shown</th><th></th></tr></thead>
+    <tbody>
+    <% list.forEach(p => { const pic = (p.colors.find(c => c.front) || {}).front; %>
+      <tr id="p<%= p.id %>" class="<%= p.active ? '' : 'dim' %>">
+        <td style="width: 56px"><% if (pic) { %><img src="/site/img?u=<%= encodeURIComponent(pic) %>" alt="" style="width: 48px; height: 48px; object-fit: contain"><% } %></td>
+        <td><strong><%= p.brand %> <%= p.style %></strong><br><span class="small"><%= p.name %></span><%= p.featured ? ' ★' : '' %></td>
+        <td class="small"><%= CATS[p.category] %></td>
+        <td class="small"><% if (p.load_state === 'error') { %><span class="overdue"><%= p.load_error %></span><% } else if (['waiting', 'loading'].includes(p.load_state)) { %>Loading…<% } else { %><%= p.colors.length %> colors<% } %></td>
+        <td class="num"><%= p.from ? money(p.from.each) : '' %></td>
+        <td class="small"><%= p.active ? 'Yes' : 'Hidden' %></td>
+        <td>
+          <details><summary class="btn small">Edit</summary>
+            <form method="post" action="/website/products/<%= p.id %>" class="stack" style="min-width: 300px; margin-top: 8px">
+              <label>Name <input name="name" value="<%= p.name %>" required></label>
+              <label>Brand <input name="brand" value="<%= p.brand %>" required></label>
+              <label>Category <select name="category"><% Object.entries(CATS).forEach(([k, v]) => { %><option value="<%= k %>" <%= p.category === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
+              <label>Print template <select name="template"><% TEMPLATES.forEach(t => { %><option <%= p.template === t ? 'selected' : '' %>><%= t %></option><% }) %></select></label>
+              <div class="row"><% Object.entries(METHODS).forEach(([k, v]) => { %><label class="check"><input type="checkbox" name="methods" value="<%= k %>" <%= p.methods.includes(k) ? 'checked' : '' %>> <%= v %></label><% }) %></div>
+              <label>Supplier <select name="supplier"><option value="ss" <%= p.supplier === 'ss' ? 'selected' : '' %>>S&amp;S</option><option value="sanmar" <%= p.supplier === 'sanmar' ? 'selected' : '' %>>SanMar</option></select></label>
+              <label>Description (optional; otherwise the supplier's) <textarea name="description" rows="2"><%= p.description || '' %></textarea></label>
+              <label>Order on the site (lower first) <input name="position" type="number" value="<%= p.position %>" style="width: 100px"></label>
+              <div class="row"><label class="check"><input type="checkbox" name="featured" value="1" <%= p.featured ? 'checked' : '' %>> Customer favorite</label><label class="check"><input type="checkbox" name="active" value="1" <%= p.active ? 'checked' : '' %>> Show on the website</label></div>
+              <div class="row"><button class="btn primary">Save</button></div>
+            </form>
+            <div class="row" style="margin-top: 8px">
+              <form method="post" action="/website/products/<%= p.id %>/refresh" class="inline"><button class="btn small">Reload colors</button></form>
+              <a class="btn small" href="/site/p/<%= p.slug %>" target="_blank">View ↗</a>
+              <form method="post" action="/website/products/<%= p.id %>/delete" class="inline" onsubmit="return confirm('Remove <%= (p.brand + ' ' + p.style).replace(/['\\]/g, '') %> from the website?')"><button class="btn small danger">Remove</button></form>
+            </div>
+          </details>
+        </td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+</section>
+<% } %>
+
+<section class="card" id="add" style="max-width: 780px">
+  <h2>Add a product</h2>
+  <form method="post" action="/website/products" class="stack">
+    <div class="row">
+      <label>Style # <input name="style" required placeholder="e.g. 5000, PC54" style="width: 140px"></label>
+      <label>Brand <input name="brand" required placeholder="e.g. Gildan"></label>
+      <label>Supplier <select name="supplier"><option value="ss">S&amp;S</option><option value="sanmar">SanMar</option></select></label>
+    </div>
+    <label>Name on the website <input name="name" required placeholder="e.g. Heavy Cotton T-Shirt"></label>
+    <div class="row">
+      <label>Category <select name="category"><% Object.entries(CATS).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %></select></label>
+      <label>Print template <select name="template"><% TEMPLATES.forEach(t => { %><option><%= t %></option><% }) %></select></label>
+    </div>
+    <div class="row"><% Object.entries(METHODS).forEach(([k, v]) => { %><label class="check"><input type="checkbox" name="methods" value="<%= k %>" checked> <%= v %></label><% }) %><label class="check"><input type="checkbox" name="featured" value="1"> Customer favorite</label></div>
+    <div><button class="btn primary">Add product</button></div>
+  </form>
+</section>
+<%- include('partials/footer') %>

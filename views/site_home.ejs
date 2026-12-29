@@ -1,0 +1,76 @@
+<%- include('partials/site_head') %>
+<% const heroPics = featured.filter(p => p.image).slice(0, 4); %>
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <p class="eyebrow"><%= site.eyebrow %></p>
+      <h1><%= site.headline %></h1>
+      <p class="lead"><%= site.sub %></p>
+      <div class="ctas">
+        <a class="pill dark big" href="<%= siteBase %>/c/<%= groups[0].key %>">Shop apparel</a>
+        <a class="pill big" href="/request">Request a quote</a>
+      </div>
+      <div class="checks">
+        <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12 L10 17 L19 7"/></svg>Free proof on every order</span>
+        <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12 L10 17 L19 7"/></svg>Printed &amp; stitched in-house</span>
+        <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12 L10 17 L19 7"/></svg>Real people, local shop</span>
+      </div>
+    </div>
+    <div class="heroart" aria-hidden="true">
+      <% if (heroPics.length) { heroPics.forEach(p => { %><div class="art"><img src="<%= img(p.image) %>" alt=""></div><% }) } else { %>
+        <div class="art" style="grid-column: span 2"><svg viewBox="0 0 400 440" width="70%"><path d="M120 22 C150 62 250 62 280 22 L362 58 L398 140 L338 166 L326 148 L326 424 L74 424 L74 148 L62 166 L2 140 L38 58 Z" fill="#efe6d2" stroke="#ddd2b9" stroke-width="2"/><g transform="translate(150 130)"><circle cx="50" cy="50" r="46" fill="none" stroke="#16181d" stroke-width="6"/><path d="M20 70 L42 32 L55 52 L63 42 L82 70 Z" fill="#E3A93B"/></g></svg></div>
+      <% } %>
+    </div>
+  </section>
+
+  <% if (groupCards.length) { %>
+  <section class="section">
+    <div class="sechead"><h2>Shop by category</h2><a class="more" href="<%= siteBase %>/search">Search every style →</a></div>
+    <div class="tiles">
+      <% groupCards.forEach(g => { %>
+        <a class="tile" href="<%= siteBase %>/c/<%= g.key %>"><% if (g.image) { %><img src="<%= img(g.image) %>" alt=""><% } else { %><span></span><% } %><span><span class="tname"><%= g.name %></span><br><span class="tcount"><%= g.count %> style<%= g.count === 1 ? '' : 's' %></span></span></a>
+      <% }) %>
+      <a class="tile dark" href="<%= siteBase %>/signs"><svg viewBox="0 0 80 60" width="80" aria-hidden="true"><rect x="2" y="4" width="76" height="40" rx="4" fill="#E3A93B"/><path d="M20 44 L14 58 M60 44 L66 58" stroke="#fff" stroke-width="4"/></svg><span><span class="tname">Signs &amp; banners</span><br><span class="tcount">Set sizes, fast</span></span></a>
+    </div>
+  </section>
+  <% } %>
+
+  <section class="section">
+    <h2 class="h2" style="margin-bottom: 24px">Three steps. No guesswork.</h2>
+    <div class="steps3">
+      <div class="step"><div class="n">1</div><h3>Pick your gear</h3><p>Our favorite styles, each in its full range of colors, from tees to soft shells.</p></div>
+      <div class="step"><div class="n">2</div><h3>Send your logo</h3><p>Tell us where it goes and how many you need. The price is based on your quantity.</p></div>
+      <div class="step"><div class="n">3</div><h3>Approve your proof</h3><p>Our art team cleans up your file and emails a proof before we print or stitch anything.</p></div>
+    </div>
+  </section>
+
+  <% if (featured.length) { %>
+  <section class="section">
+    <div class="sechead"><h2>Customer favorites</h2><a class="more" href="<%= siteBase %>/c/<%= groups[0].key %>">See all <%= total %> →</a></div>
+    <div class="cards">
+      <% featured.forEach(p => { %><%- include('partials/site_card', { p }) %><% }) %>
+    </div>
+  </section>
+  <% } %>
+
+  <section class="section">
+    <div class="band">
+      <div>
+        <h2>Don't see it? We can get almost anything.</h2>
+        <p>Our online favorites are a small slice. Search thousands of styles from our suppliers, or tell us what you need and we'll quote it, mockup included.</p>
+      </div>
+      <form method="get" action="<%= siteBase %>/search" role="search">
+        <label for="q">Search all apparel</label>
+        <div class="searchrow"><input id="q" name="q" placeholder="Style, brand or item (e.g. Carhartt jacket)"><button class="pill gold">Search</button></div>
+        <p style="margin-top: 14px; font-size: 16px"><a href="/request">Or request a quote for anything →</a></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="section panels">
+    <div class="panel warm"><p class="eyebrow">Signs &amp; banners</p><h3>Upload your file. We'll check it's sharp enough.</h3><p>Banners, yard signs, A-frames and decals at set sizes.</p><a class="pill dark" href="<%= siteBase %>/signs">Shop signs</a></div>
+    <div class="panel"><p class="eyebrow">Promo products</p><h3>Pens, tumblers, koozies and thousands more.</h3><p>Tell us what you have in mind and we'll quote it with a mockup.</p><a class="pill" href="<%= siteBase %>/promo">Promo products</a></div>
+    <div class="panel"><p class="eyebrow">Team &amp; company stores</p><h3>Your own online store, no money up front.</h3><p>Players and staff order their own sizes and pay online. We deliver it all together.</p><a class="pill" href="<%= siteBase %>/team-stores">Start a store</a></div>
+  </section>
+</div>
+<%- include('partials/site_foot') %>

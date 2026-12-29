@@ -1,0 +1,44 @@
+<%- include('partials/site_head') %>
+<div class="wrap">
+  <section class="pagehero">
+    <h1>Search all apparel</h1>
+    <p class="lead" style="margin: 12px 0 0">Thousands of styles from our suppliers. Find one you like and request a quote; we'll send your price and a mockup.</p>
+  </section>
+  <form method="get" action="<%= siteBase %>/search" role="search" style="margin: 24px 0 28px">
+    <label for="q" class="label" style="margin-bottom: 10px">Style number, brand or item</label>
+    <div class="searchrow" style="max-width: 640px"><input id="q" name="q" value="<%= q %>" placeholder="e.g. Gildan 5000, PC54, Richardson 112" autofocus><button class="pill dark">Search</button></div>
+  </form>
+
+  <% if (message) { %><p class="message"><%= message %></p><% } %>
+
+  <% if (ours.length) { %>
+    <h2 class="h2" style="font-size: 24px; margin-bottom: 16px">From our favorites</h2>
+    <div class="cards" style="margin-bottom: 40px"><% ours.forEach(p => { %><%- include('partials/site_card', { p }) %><% }) %></div>
+  <% } %>
+
+  <% if (styles.length) { %>
+    <h2 class="h2" style="font-size: 24px; margin-bottom: 16px">Matching styles</h2>
+    <div class="styles">
+      <% styles.forEach(s => { %><a href="<%= siteBase %>/search?q=<%= encodeURIComponent(s.colorWords || '') %>&amp;sid=<%= s.ssStyleId %>"><strong><%= s.brand %> <%= s.style %></strong><%= s.title %></a><% }) %>
+    </div>
+  <% } %>
+
+  <% if (results.length) { %>
+    <h2 class="h2" style="font-size: 24px; margin-bottom: 16px"><%= results[0].brand %> <%= results[0].style.replace(results[0].brand, '').trim() %></h2>
+    <div class="cards">
+      <% results.forEach(c => { %>
+        <a class="card" href="<%= quoteLink(c.style, c.color) %>">
+          <div class="pic"><% if (img(c.image)) { %><img src="<%= img(c.image) %>" alt="<%= c.style %> in <%= c.color %>" loading="lazy"><% } else { %><svg class="noimg" viewBox="0 0 400 440" aria-hidden="true"><path d="M120 22 C150 62 250 62 280 22 L362 58 L398 140 L338 166 L326 148 L326 424 L74 424 L74 148 L62 166 L2 140 L38 58 Z" fill="#16181d"/></svg><% } %></div>
+          <div class="meta"><div class="brandline"><%= c.style %></div><div class="pname"><%= c.color %></div><div class="from">Request a quote →</div></div>
+        </a>
+      <% }) %>
+    </div>
+  <% } else if (q && !styles.length && !ours.length && !message) { %>
+    <p class="message">Nothing matched "<%= q %>". Try a style number like 5000 or PC54, or <a href="/request" style="font-weight: 600">request a quote</a> and describe what you want.</p>
+  <% } %>
+
+  <section class="section">
+    <div class="panel warm"><h3>Can't find it?</h3><p>Describe what you're after: a brand, a color, a feel, a budget. We'll find options and quote them.</p><a class="pill dark" href="/request">Request a quote</a></div>
+  </section>
+</div>
+<%- include('partials/site_foot') %>
