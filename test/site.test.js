@@ -58,7 +58,7 @@ test('starter list loads colors and photos from the right supplier and style', a
   const g = get('Gildan', '5000');
   assert.strictEqual(g.load_state, 'ok');
   assert.strictEqual(g.d.source, 'ss');
-  assert.match(g.d.colors[0].front, /^https:\/\/www\.ssactivewear\.com\/Images\/Color\/39_/, 'Gildan 5000, not the other brand\'s 5000');
+  assert.match(g.d.colors[0].front, /^https:\/\/cdn\.ssactivewear\.com\/Images\/Color\/39_/, 'Gildan 5000, not the other brand\'s 5000');
   assert.match(g.d.colors[0].back, /_b\.jpg$/);
   assert.deepStrictEqual(g.d.colors[0].sizes, ['S', 'M', 'L', 'XL', '2XL']);
   assert.strictEqual(get('Comfort Colors', '1717').load_state, 'ok');
@@ -78,7 +78,7 @@ test('home, category and product pages show loaded products with prices', async 
   assert.match(html, /Customer favorites/);
   assert.match(html, /Comfort Colors 1717/);
   assert.match(html, /From <strong>\$\d+\.\d\d<\/strong> each/);
-  assert.match(html, /\/site\/img\?u=https%3A%2F%2Fwww\.ssactivewear\.com/);
+  assert.match(html, /\/site\/img\?u=https%3A%2F%2Fcdn\.ssactivewear\.com/);
   html = await (await fetch(B + '/site/c/t-shirts?type=tshirts')).text();
   assert.match(html, /Heavy Cotton T-Shirt/);
   assert.doesNotMatch(html, /Heavy Cotton Long Sleeve/);
