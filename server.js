@@ -116,8 +116,16 @@ app.all('/mcp', (req, res, next) => (lateHandlers.mcp ? lateHandlers.mcp(req, re
 app.post('/stripe/webhook', (req, res, next) => (lateHandlers.stripeWebhook ? lateHandlers.stripeWebhook(req, res, next) : res.sendStatus(503)));
 // Team webstores live on their own address (shop.aspenbrandworks.com/<store>). On that address, every page is a
 // store page: shop.…/mapletonsoccer is served as /shop/mapletonsoccer, and staff pages simply don't exist there.
+// The public website lives on its own address too (SITE_HOSTS, default aspenbrandworks.com and www): every page there
+// is a website page (aspenbrandworks.com/p/… is /site/p/…), plus the quote request form and the texting terms.
+const SITE_HOSTS = String(process.env.SITE_HOSTS || 'aspenbrandworks.com,www.aspenbrandworks.com').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
 app.use((req, res, next) => {
-  if (/^shop\./i.test(req.hostname || '') && !/^\/(static|shop|healthz|stripe|logo)(\/|$)/.test(req.path)) req.url = '/shop' + (req.url === '/' ? '' : req.url);
+  const host = String(req.hostname || '').toLowerCase();
+  if (/^shop\./i.test(host) && !/^\/(static|shop|healthz|stripe|logo)(\/|$)/.test(req.path)) req.url = '/shop' + (req.url === '/' ? '' : req.url);
+  else if (SITE_HOSTS.includes(host)) {
+    req.siteHost = true;
+    if (!/^\/(static|site|healthz|stripe|logo|request|sms)(\/|$)/.test(req.path)) req.url = '/site' + (req.url === '/' ? '' : req.url);
+  }
   next();
 });
 app.get('/healthz', (req, res) => { try { db.prepare('SELECT 1').get(); res.type('text').send('ok'); } catch { res.status(500).type('text').send('database error'); } });
@@ -1269,6 +1277,7 @@ require('./lib/workflow')(app, ctx);
 require('./lib/stores')(app, ctx);
 require('./lib/quotepay')(app, ctx);
 require('./lib/copyquote')(app, ctx);
+require('./lib/site')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);
 require('./lib/reports')(app, ctx);

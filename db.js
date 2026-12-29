@@ -398,6 +398,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS signin_passes (
   created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), expires_at TEXT NOT NULL, used_at TEXT, used_ip TEXT)`);
 db.exec(`CREATE TABLE IF NOT EXISTS signin_challenges (
   id INTEGER PRIMARY KEY, user_id INTEGER, ip TEXT, net TEXT, device TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+// The public website's products: styles the shop sells online. data = colors, sizes and photos from the supplier.
+db.exec(`CREATE TABLE IF NOT EXISTS site_products (
+  id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, style TEXT NOT NULL, brand TEXT NOT NULL, name TEXT NOT NULL,
+  category TEXT NOT NULL, template TEXT NOT NULL DEFAULT 'tee', methods TEXT NOT NULL DEFAULT '["screen"]',
+  supplier TEXT NOT NULL DEFAULT 'ss', description TEXT, featured INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+  position INTEGER NOT NULL DEFAULT 0, data TEXT, load_state TEXT, load_error TEXT, loaded_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
 db.exec(`CREATE TABLE IF NOT EXISTS quote_departments (
   quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
   department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,

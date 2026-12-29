@@ -347,3 +347,14 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - Consent wording under the phone number box on My account and on the Team page; the first text includes "Msg&data rates may apply. Reply STOP to opt out, HELP for help."
 - Deactivating an employee removes their texting number.
 - Setup steps under Admin → Sign-in security now describe the toll-free route.
+
+## Version 16.0: The public website (first part)
+
+- A storefront for aspenbrandworks.com, built into the app: home page, category pages (T-shirts, Sweatshirts, Polos, Hats, Jackets & bags, Youth), product pages, "Search all apparel", and pages for signs, promo products and team stores. Clean, mobile-friendly design.
+- **Products:** Admin → Website. "Load the 46 starter styles" adds the list from the product sheet. Colors, sizes and front/back photos load from S&S and SanMar (the brand picks the right style when two brands share a number) and refresh daily. Add, edit, hide, reorder and mark favorites there; edit the home page text and an announcement bar.
+- **Prices:** each product shows "From $X each for 48 with a 1-color print" (or embroidered logo), worked out from your Retail price list.
+- **Search all apparel:** any style either supplier carries, with photos; each links to the quote request form with the style and color filled in.
+- **Get a quote for this** on each product fills in the request form. The online designer, cart and checkout come next.
+- **Its own address:** the site answers at aspenbrandworks.com and www (change with the SITE_HOSTS setting in Render). There, staff pages don't exist. Until the domain points here, preview at app.aspenbrandworks.com/site.
+- Supplier photos are served through the site (cached), so customers' browsers only talk to your site.
+- New permission: "Manage the public website" (Owners and Managers).
