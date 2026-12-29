@@ -375,3 +375,7 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 ## Version 16.1.1: Move the logo anywhere in the print area
 - Customers drag their logo (or use the arrow keys) anywhere inside the dashed print area. It can't go past the edges, even when they make it bigger. "Center it" puts it back in the middle.
 - The saved mockup shows the logo where they put it, and each design's notes tell the art team where it sits, for example "Placed centered side to side, 1.5 in below the top of the area (print area 12 × 12 in)."
+
+## Version 16.1.2: SanMar color dots
+- SanMar color dots now use each color's own square (colorSquareImage) instead of the style's whole color chart (colorSwatchImage). After uploading, press "Reload all colors & photos" on Admin → Website, or wait for the daily refresh.
+- A color with no square and no color code shows a close-up of its shirt photo instead of a gray dot.
