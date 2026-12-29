@@ -132,10 +132,24 @@
     colorToggle.textContent = fold ? `Change color (${D.colors.length})` : 'Done';
     colorToggle.setAttribute('aria-expanded', fold ? 'false' : 'true');
   }
-  if (colorToggle) { colorToggle.addEventListener('click', () => foldColors(!swatchBox.classList.contains('folded'))); foldColors(true); }
+  // All colors show when the page opens; they fold only after the customer picks one.
+  if (colorToggle) colorToggle.addEventListener('click', () => foldColors(!swatchBox.classList.contains('folded')));
+
+  // Zoom: the photo starts small enough to show the whole garment; − and + change it.
+  const ZOOMS = [0.55, 0.7, 0.85, 1, 1.2, 1.45];
+  let zoomAt = 2;
+  const stageEl = $('stage');
+  function setZoom(i) {
+    zoomAt = Math.max(0, Math.min(ZOOMS.length - 1, i));
+    stageEl.style.setProperty('--z', ZOOMS[zoomAt]);
+    $('zoomout').disabled = zoomAt === 0; $('zoomin').disabled = zoomAt === ZOOMS.length - 1;
+    drawBoxes();
+  }
+  $('zoomout').addEventListener('click', () => setZoom(zoomAt - 1));
+  $('zoomin').addEventListener('click', () => setZoom(zoomAt + 1));
 
   // On a wide screen the price and Add to cart sit under the shirt (which stays on screen); on a phone, after the options.
-  const priceBox = $('pricebox'), dock = $('dock'), wide = window.matchMedia('(min-width: 900px)');
+  const priceBox = $('pricebox'), dock = $('dock'), wide = window.matchMedia('(min-width: 1060px)');
   const placePrice = () => { if (!priceBox || !dock) return; if (wide.matches) dock.appendChild(priceBox); else $('pricehome').appendChild(priceBox); };
   if (priceBox) { const home = document.createElement('div'); home.id = 'pricehome'; priceBox.parentNode.insertBefore(home, priceBox); home.appendChild(priceBox); }
   wide.addEventListener ? wide.addEventListener('change', placePrice) : wide.addListener(placePrice);
@@ -490,5 +504,5 @@
     btn.textContent = 'Add to cart'; btn.disabled = !ready;
   });
 
-  locsUI(); sizesUI(); showView(); price();
+  locsUI(); sizesUI(); showView(); setZoom(zoomAt); price();
 })();

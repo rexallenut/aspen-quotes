@@ -165,7 +165,8 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .carticon { position: relative; }
 .cartn { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--gold); color: var(--ink); font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 4px; }
 .designpic { aspect-ratio: auto; padding: 6%; }
-.stage { position: relative; width: 100%; max-width: 620px; margin: 0 auto; touch-action: none; }
+.stage { position: relative; width: calc(100% * var(--z, .85)); max-width: calc(min(620px, 100vh - 300px) * var(--z, .85)); margin: 0 auto; touch-action: none; }
+@media (max-width: 600px) { .stage { max-width: calc(620px * var(--z, .85)); } }
 .stage img#stageimg { width: 100%; height: auto; mix-blend-mode: multiply; }
 .pbox { position: absolute; border: 1.5px dashed rgba(22,24,29,.35); border-radius: 6px; display: grid; place-items: center; overflow: hidden; }
 .pbox.on { border-color: rgba(227,169,59,.9); }
@@ -251,10 +252,11 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .colortoggle { margin-left: 10px; font-weight: 600; text-transform: none; letter-spacing: 0; }
 .swatches.folded a:not([aria-pressed="true"]) { display: none; }
 #dock:empty { display: none; }
-@media (min-width: 900px) {
-  .prod:has(.designpic) .gallery { position: sticky; top: 84px; align-self: flex-start; max-height: calc(100vh - 96px); }
+@media (min-width: 1060px) {
+  .prod:has(.designpic) .gallery { position: sticky; top: 84px; align-self: flex-start; }
+  .prod:has(.designpic) .gallery { flex-basis: 520px; }
   .designpic { padding: 3%; }
-  .designpic .stage { max-width: min(620px, calc(100vh - 360px)); }
+  .designpic .stage { max-width: calc(min(620px, 100vh - 400px) * var(--z, .85)); }
   .viewbtns button { min-height: 38px; }
   #dock .pricebox { padding: 14px 18px; gap: 8px; }
   #dock .bigprice { font-size: 28px; }
@@ -262,3 +264,11 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
   #dock .pricerow { align-items: center; }
   #dock .breakdown { font-size: 13px; }
 }
+
+/* Zoom buttons (16.3) */
+.designpic { overflow: auto; }
+.zoombtns { display: inline-flex; gap: 6px; flex: none; }
+.viewbtns .zoombtns button { flex: none; width: 46px; font-size: 22px; line-height: 1; }
+.viewbtns .zoombtns button:disabled { opacity: .35; cursor: default; }
+/* The photo box never gets squeezed (that cropped the garment and looked zoomed in). */
+.gallery > * { flex-shrink: 0; }

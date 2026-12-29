@@ -419,3 +419,33 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - Works in the top search box, on the Search page, on Customers, and on New quote, where picking a person fills in the customer and who's ordering.
 - Each person only sees what their position allows (production staff get order numbers, not customer details). Archived customers aren't suggested.
 - The full search results page now also finds companies by any of their people.
+
+## Version 16.3: Production tracking (the "must have before we switch" list)
+**Combo jobs: each department on its own.** Every calendar a job is on (Screen Print, Embroidery, Heat Press…) has its own status, production date, person and issue reason, under Production on the job page and on the work order. Each department shows on its own day on the calendar. The job is complete when every department is Done ("Part done, waiting on another department" until then).
+- Department statuses: Waiting, Screens burned, Ready to print, In production, Partially complete, Production issue (needs a reason; managers are notified), Done.
+- New job statuses: Partially received, Screens burned, Ready to print, Partially complete, Production issue, Part done (waiting on another department).
+
+**Shop floor updates from the work order.** A new permission, "Update jobs from the work order", is on for Production by default. It lets them change their department's status, count blanks in, and add notes and photos (phones open the camera). Dates and assignments still need "Schedule, assign and change jobs".
+
+**Count goods in by size and color.** Enter what arrived per size ("Everything came in" fills it all). Short sizes are flagged ("2XL 4 of 5"), and the blanks status becomes Partially received or Blanks received. Everyone on the job is notified when it's all in.
+
+**Holds.** A job with a mockup that isn't approved (or no mockup) or blanks that aren't all in is On hold: it can't get a production date unless someone with the new "Schedule a job that is on hold" permission (Managers and Owners) checks "Schedule anyway". The override is recorded. Holds show on the jobs list, calendar, job page and work order.
+
+**Dates.** The order-by date fills itself in 5 days before the first production date when it's empty. A due date is now required to turn a quote into a job; jobs without one show "No due date".
+
+**Ink and size details.** Under each design: one line per ink color with PMS and underlay, plus the print width and height. These can be added after approval (they don't change the price), show on the work order, and warn if the number of ink lines doesn't match the screens priced.
+
+**Customer-provided garments.** "The customer is bringing these garments" on a garment removes the garment charge and asks for the brand/style and fabric. The customer has to accept the customer-goods terms when approving.
+
+**Fixes**
+- Search also finds garments (style, color, brand), design names and locations, ink colors and PMS, notes, special instructions and shop notes.
+- Jobs tabs: counts follow the department and person filters, the tabs keep the department, and empty status tabs are hidden.
+- A design name that mentions a color the garments aren't ("Black shirts" on Heather Tan) shows a warning.
+- Special instructions ("Wants press checks") show at the top of the job page and work order, on the jobs list, and on the calendar (⚑).
+- PDF mockups show as a picture on the job page and the printed work order.
+- Expenses: the job list only shows invoices to people who can see invoices.
+- Box labels show the size breakdown ("S 6 · M 10 · L 10 · 2XL 5").
+
+**Website designer**
+- The product photo is never cropped any more (on narrower screens the pinned photo was being cut off, which looked zoomed in). It starts small enough to show the whole garment, with − and + zoom buttons.
+- All colors show when the page opens; they fold up only after the customer picks one ("Change color" opens them again).

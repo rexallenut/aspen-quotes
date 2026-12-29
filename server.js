@@ -64,7 +64,9 @@ function fmtDate(s) {
   return isNaN(d) ? s : d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 const STATUS_LABELS = { request: 'New request', draft: 'Draft', sent: 'Sent', changes_requested: 'Changes requested', approved: 'Approved' };
-const JOB_STATUSES = { new: 'New: needs ordering', ordered: 'Blanks ordered', received: 'Blanks received', in_production: 'In production', complete: 'Complete' };
+const JOB_STATUSES = { new: 'New: needs ordering', ordered: 'Blanks ordered', partial_received: 'Partially received', received: 'Blanks received',
+  screens_burned: 'Screens burned', ready: 'Ready to print', in_production: 'In production', partial_complete: 'Partially complete',
+  issue: 'Production issue', dept_done: 'Part done, waiting on another department', complete: 'Complete' };
 const STAGE_LABELS = { quote: 'Quote', job: 'Job', invoice: 'Invoice' };
 // Local calendar date (YYYY-MM-DD) on this computer.
 function localDate(d = new Date()) {
@@ -205,6 +207,7 @@ function afterUser(req, res, next) {
   res.locals.PRICE_TYPES = Pricing.PRICE_TYPES;
   res.locals.typeName = typeName;
   res.locals.JOB_STATUSES = JOB_STATUSES;
+  res.locals.BLANK_LABELS = [['new', 'Needs ordering'], ['ordered', 'Ordered'], ['partial_received', 'Partially received'], ['received', 'All received']];
   res.locals.STAGE_LABELS = STAGE_LABELS;
   res.locals.fmtDay = fmtDay;
   res.locals.today = localDate();
@@ -745,7 +748,7 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
     return res.status(403).render('error', { title: 'Not available for your position', message: 'Your position doesn\'t have access to jobs.' });
   }
   if (!req.can('see_prices') || req.query.view === 'workorder') {
-    return res.render('workorder', { title: `Work order #${data.q.number}`, ...data, ...ctx.jobExtras(data.q) });
+    return res.render('workorder', { title: `Work order #${data.q.number}`, ...data, ...ctx.jobExtras(data.q), prod: ctx.productionFor(data.q) });
   }
   const editItem = req.query.edit ? data.items.find(i => i.id === Number(req.query.edit)) : null;
   const supplierOrders = ctx.supplierOrdersFor ? ctx.supplierOrdersFor(data.q.id) : [];
@@ -756,7 +759,7 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
   const views = db.prepare('SELECT viewed_at, stage, device FROM quote_views WHERE quote_id = ? ORDER BY id DESC LIMIT 10').all(data.q.id);
   const stores = db.prepare('SELECT id, slug, title, status FROM stores WHERE quote_id = ? ORDER BY id DESC').all(data.q.id);
   const jx = ctx.jobExtras(data.q);
-  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...jx, cardPay: ctx.cardPayable(data.q, jx), cardInfo: ctx.cardPayInfo(), cardFeePct: ctx.cardFeeFor(data.q, 100).pct, deposit: ctx.depositFor(data.q, jx), credit: ctx.creditFor(data.q.customer_id), creditOver: data.q.stage === 'quote' ? ctx.creditBlock(data.q) : null, stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...jx, prod: data.q.stage === 'job' ? ctx.productionFor(data.q) : null, cardPay: ctx.cardPayable(data.q, jx), cardInfo: ctx.cardPayInfo(), cardFeePct: ctx.cardFeeFor(data.q, 100).pct, deposit: ctx.depositFor(data.q, jx), credit: ctx.creditFor(data.q.customer_id), creditOver: data.q.stage === 'quote' ? ctx.creditBlock(data.q) : null, stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
     requestInfo, requestFiles: ctx.requestFilesFor(data.q.id),
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
     locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
@@ -847,6 +850,23 @@ app.post('/quotes/:id/designs/:did', requireLogin, (req, res) => {
   saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#designs`);
 });
+// Ink colors (PMS, underlay) and print size for production. Doesn't change the price, so it can be added after approval.
+app.post('/quotes/:id/designs/:did/inks', requireLogin, (req, res) => {
+  const q = db.prepare('SELECT * FROM quotes WHERE id = ?').get(Number(req.params.id));
+  if (!q) return res.redirect('/quotes');
+  const d = db.prepare('SELECT * FROM designs WHERE id = ? AND quote_id = ?').get(Number(req.params.did), q.id);
+  if (!d) return res.redirect(`/quotes/${q.id}#designs`);
+  const inks = [];
+  for (let i = 0; i < 12; i++) {
+    const color = String(req.body[`ink_color_${i}`] || '').trim().slice(0, 60), pms = String(req.body[`ink_pms_${i}`] || '').trim().slice(0, 30);
+    if (color || pms) inks.push({ color, pms, underlay: !!req.body[`ink_under_${i}`] });
+  }
+  const size = v => { const n = Number(v); return Number.isFinite(n) && n > 0 && n < 200 ? Math.round(n * 100) / 100 : null; };
+  db.prepare('UPDATE designs SET inks = ?, print_w = ?, print_h = ? WHERE id = ?').run(inks.length ? JSON.stringify(inks) : null, size(req.body.print_w), size(req.body.print_h), d.id);
+  logEvent(q.id, req.user.name, 'Ink colors and print size', `${d.name}: ${inks.length} color${inks.length === 1 ? '' : 's'}${size(req.body.print_w) ? `, ${size(req.body.print_w)}″ × ${size(req.body.print_h) || '?'}″` : ''}`, clientIp(req));
+  const back = String(req.body.back || '');
+  res.redirect(/^\/(?![\/\\])/.test(back) ? back : `/quotes/${q.id}#designs`);
+});
 app.post('/quotes/:id/designs/:did/delete', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   const did = Number(req.params.did);
@@ -875,8 +895,13 @@ function itemFromBody(body, config, validDesignIds) {
     supplier: String(body.supplier || '').trim(),
     blank_cost: Pricing.r2(Math.max(0, Number(body.blank_cost) || 0)),
     sizes: JSON.stringify(sizes), design_ids: JSON.stringify(designIds),
-    catalog: ctx.cleanCatalog ? ctx.cleanCatalog(body.catalog) : null       // SanMar / S&S link, if picked from the lookup
+    catalog: ctx.cleanCatalog ? ctx.cleanCatalog(body.catalog) : null,      // SanMar / S&S link, if picked from the lookup
+    // The customer brings their own garments: no garment charge; we note what they are.
+    customer_supplied: body.customer_supplied ? 1 : 0,
+    supplied_brand: body.customer_supplied ? String(body.supplied_brand || '').trim().slice(0, 120) || null : null,
+    supplied_fabric: body.customer_supplied ? String(body.supplied_fabric || '').trim().slice(0, 120) || null : null
   };
+  if (item.customer_supplied) { item.blank_cost = 0; item.catalog = null; if (!item.supplier) item.supplier = 'Customer supplied'; }
   // The supplier link only counts while the garment still shows that same style and color.
   if (item.catalog) { const c = JSON.parse(item.catalog); if (c.style !== item.style || c.color !== item.color) item.catalog = null; }
   if (!item.description) item.description = [item.style, item.color].filter(Boolean).join(' - ') || 'Item';
@@ -888,8 +913,8 @@ app.post('/quotes/:id/items', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   const it = itemFromBody(req.body, quoteConfig(q), designIdsFor(q.id));
   const pos = (db.prepare('SELECT MAX(position) AS p FROM quote_items WHERE quote_id = ?').get(q.id).p || 0) + 1;
-  db.prepare(`INSERT INTO quote_items (quote_id, position, description, style, color, supplier, blank_cost, sizes, design_ids, catalog)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(q.id, pos, it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, it.catalog);
+  db.prepare(`INSERT INTO quote_items (quote_id, position, description, style, color, supplier, blank_cost, sizes, design_ids, catalog, customer_supplied, supplied_brand, supplied_fabric)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(q.id, pos, it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, it.catalog, it.customer_supplied, it.supplied_brand, it.supplied_fabric);
   logEvent(q.id, req.user.name, 'Added garment', it.description, clientIp(req));
   saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
@@ -897,8 +922,8 @@ app.post('/quotes/:id/items', requireLogin, (req, res) => {
 app.post('/quotes/:id/items/:itemId', requireLogin, (req, res) => {
   const q = editableQuote(req, res); if (!q) return;
   const it = itemFromBody(req.body, quoteConfig(q), designIdsFor(q.id));
-  db.prepare(`UPDATE quote_items SET description=?, style=?, color=?, supplier=?, blank_cost=?, sizes=?, design_ids=?, catalog=? WHERE id=? AND quote_id=?`)
-    .run(it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, it.catalog, Number(req.params.itemId), q.id);
+  db.prepare(`UPDATE quote_items SET description=?, style=?, color=?, supplier=?, blank_cost=?, sizes=?, design_ids=?, catalog=?, customer_supplied=?, supplied_brand=?, supplied_fabric=? WHERE id=? AND quote_id=?`)
+    .run(it.description, it.style, it.color, it.supplier, it.blank_cost, it.sizes, it.design_ids, it.catalog, it.customer_supplied, it.supplied_brand, it.supplied_fabric, Number(req.params.itemId), q.id);
   logEvent(q.id, req.user.name, 'Edited garment', it.description, clientIp(req));
   saveTotal(q.id, req);
   res.redirect(`/quotes/${q.id}#items`);
@@ -1184,6 +1209,9 @@ app.post('/q/:token/approve', async (req, res) => {
   const q = publicGuard(req, res); if (!q) return;
   const name = signer(req.body);
   if (!name || !req.body.agree) return res.redirect(`/q/${req.params.token}?done=need_name#approve`);
+  if (q.status !== 'approved' && !req.body.goods_ok && db.prepare('SELECT 1 FROM quote_items WHERE quote_id = ? AND customer_supplied = 1 LIMIT 1').get(q.id)) {
+    return res.redirect(`/q/${req.params.token}?done=need_goods#approve`);
+  }
   const mk = mockupState(q.id);
   if (q.status !== 'approved') {
     if (mk.waiting.length) return res.redirect(`/q/${req.params.token}?done=mockup_waiting#approve`);
@@ -1296,6 +1324,7 @@ require('./lib/api')(app, ctx);
 require('./lib/ai')(app, ctx);
 require('./lib/search')(app, ctx);
 require('./lib/workflow')(app, ctx);
+require('./lib/production')(app, ctx);
 require('./lib/stores')(app, ctx);
 require('./lib/quotepay')(app, ctx);
 require('./lib/copyquote')(app, ctx);

@@ -717,3 +717,37 @@ th.sorted-desc::after { content: ' ▼'; opacity: .9; }
 .topsearch .suggestwrap > input:focus { width: 260px; }
 .suggest-item strong { color: #16202e; font-weight: 650; }
 .suggest-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Production (16.3) */
+.j-partial_received { background: #e0f2fe; color: #0b5d8a; } .j-screens_burned { background: #ede9fe; color: #5b21b6; }
+.j-ready { background: #dcfce7; color: #166534; } .j-partial_complete { background: #fce7f3; color: #831843; }
+.j-issue { background: #fee2e2; color: #991b1b; } .j-dept_done { background: #f0fdf4; color: #166534; }
+.d-waiting { background: #f1f5f9; color: #475569; } .d-screens_burned { background: #ede9fe; color: #5b21b6; } .d-ready { background: #dcfce7; color: #166534; }
+.d-in_production { background: #fce7f3; color: #9d174d; } .d-partial_complete { background: #fce7f3; color: #831843; } .d-issue { background: #fee2e2; color: #991b1b; } .d-done { background: var(--ok-bg); color: var(--ok); }
+.special { border-radius: 8px; padding: 8px 12px; margin: 8px 0; background: #f8fafc; border: 1px dashed var(--line); }
+.special.on { background: #fff7d6; border: 1px solid #f2d27a; color: #5c4400; }
+.topspecial { margin-top: 10px; font-size: 15px; }
+.holdtag { background: #fee2e2; color: #991b1b; margin: 3px 4px 0 0; display: inline-block; }
+.specialtag { background: #fff7d6; color: #5c4400; margin: 3px 4px 0 0; display: inline-block; }
+.production h3 { margin: 18px 0 8px; font-size: 15px; }
+.deptlist select, .deptlist input[type=date] { padding: 5px 8px; }
+.deptlist .issuebox { display: block; margin-top: 6px; width: 100%; min-width: 180px; }
+.deptlist .issue-row { background: #fff5f5; } .deptlist .done-row td { color: var(--muted, #6b7280); }
+.recv { margin-bottom: 8px; }
+.recv .sizes input { width: 58px; padding: 4px 6px; text-align: center; }
+.recv .shortcell { background: #fee2e2; } .recv .okcell { background: #ecfdf3; }
+.jobnotes { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.jobnote { display: flex; gap: 12px; align-items: flex-start; border-top: 1px solid var(--line); padding-top: 10px; }
+.jobnote img { width: 140px; max-height: 140px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.inkrow td { background: #fafbfc; }
+table.inks { border-collapse: collapse; margin-top: 4px; font-size: 13px; }
+table.inks th, table.inks td { border: 1px solid var(--line); padding: 3px 8px; text-align: left; }
+.pdfprev { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.pdfprev canvas { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: none; background: #fff; }
+.pdfprev canvas.ready { display: block; }
+@media print { .production form.noprint, .production .actions, .production button { display: none !important; } }
+.inkbox { margin-top: 6px; } .inkbox summary { cursor: pointer; color: var(--accent, #2563eb); }
+.inkbox table.inks input { padding: 3px 6px; }
+.evmark { font-size: 11px; margin-right: 2px; } .evmark.hold { color: #b91c1c; } .evmark.special { color: #a16207; }
+.evsub.evspecial { color: #7a5b00; font-weight: 600; } .evsub.evhold { color: #b91c1c; }
+.deptlist .issuebox[hidden] { display: none; }

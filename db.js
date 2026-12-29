@@ -446,6 +446,36 @@ db.exec(`CREATE TABLE IF NOT EXISTS quote_departments (
   department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
   PRIMARY KEY (quote_id, department_id)
 )`);
+// Production tracking (16.3): each department on a job has its own status, press date and person.
+addColumn('quote_departments', 'status', "TEXT NOT NULL DEFAULT 'waiting'");
+addColumn('quote_departments', 'production_date', 'TEXT');
+addColumn('quote_departments', 'assigned_to', 'INTEGER REFERENCES users(id)');
+addColumn('quote_departments', 'issue', 'TEXT');
+addColumn('quote_departments', 'done_at', 'TEXT');
+addColumn('quote_departments', 'updated_at', 'TEXT');
+addColumn('quotes', 'blank_status', 'TEXT');            // new, ordered, partial_received, received (NULL = not set up yet)
+addColumn('quotes', 'special', 'TEXT');                 // special instructions for production (shown at the top and on the calendar)
+addColumn('quotes', 'hold_override', 'TEXT');           // who scheduled it anyway, and why it was on hold
+addColumn('quote_items', 'received', 'TEXT');           // JSON { size: count } counted in
+addColumn('quote_items', 'customer_supplied', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('quote_items', 'supplied_brand', 'TEXT');
+addColumn('quote_items', 'supplied_fabric', 'TEXT');
+addColumn('designs', 'inks', 'TEXT');                   // JSON [{ color, pms, underlay }]
+addColumn('designs', 'print_w', 'REAL');
+addColumn('designs', 'print_h', 'REAL');
+db.exec(`CREATE TABLE IF NOT EXISTS job_notes (
+  id INTEGER PRIMARY KEY, quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE, user_id INTEGER REFERENCES users(id),
+  department_id INTEGER, text TEXT, photo_file TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_job_notes_quote ON job_notes (quote_id)');
+// Existing jobs: blanks status from the old single status; each department starts from the job's date, person and progress.
+db.exec(`UPDATE quotes SET blank_status = CASE WHEN job_status IN ('new', 'ordered', 'received') THEN job_status ELSE 'received' END
+  WHERE blank_status IS NULL AND stage IN ('job', 'invoice')`);
+db.exec(`UPDATE quote_departments SET
+    production_date = COALESCE(production_date, (SELECT production_date FROM quotes q WHERE q.id = quote_departments.quote_id)),
+    assigned_to = COALESCE(assigned_to, (SELECT assigned_to FROM quotes q WHERE q.id = quote_departments.quote_id)),
+    status = CASE (SELECT job_status FROM quotes q WHERE q.id = quote_departments.quote_id) WHEN 'in_production' THEN 'in_production' WHEN 'complete' THEN 'done' ELSE status END
+  WHERE updated_at IS NULL`);
+db.exec("UPDATE quote_departments SET updated_at = datetime('now') WHERE updated_at IS NULL");
 if (!getSettingRaw('calendarsSetUp')) {
   for (const n of ['Embroidery', 'Screen Print', 'Heat Press']) {
     if (!db.prepare('SELECT id FROM departments WHERE name = ?').get(n)) db.prepare('INSERT INTO departments (name) VALUES (?)').run(n);
