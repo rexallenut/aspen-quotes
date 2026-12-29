@@ -15,6 +15,7 @@
         <button type="button" data-dview="front" aria-pressed="true">Front</button>
         <button type="button" data-dview="back" aria-pressed="false">Back</button>
       </div>
+      <div id="dock"></div>
       <p class="muted" style="font-size: 13px; margin: 0">Drag your logo to move it anywhere inside the dashed print area. Our art team checks every file and emails you a proof before we print or stitch.</p>
       <% } else if (color && color.front) { %>
       <div class="mainpic">
@@ -41,8 +42,9 @@
 
       <% if (p.colors.length) { %>
       <div>
-        <div class="label">1. Color <span id="colorname"><%= color ? color.name : '' %></span></div>
-        <div class="swatches">
+        <div class="label">1. Color <span id="colorname"><%= color ? color.name : '' %></span>
+          <% if (canDesign && p.colors.length > 1) { %><button type="button" class="linklike colortoggle" id="colortoggle" hidden>Change color (<%= p.colors.length %>)</button><% } %></div>
+        <div class="swatches" id="swatches">
           <% p.colors.forEach(c => { %>
             <a href="?color=<%= encodeURIComponent(c.key) %>" data-swatch data-key="<%= c.key %>" data-name="<%= c.name %>" data-front="<%= img(c.front) %>" data-back="<%= img(c.back) %>" data-quote="<%= quoteLink(styleName, c.name) %>" aria-label="<%= c.name %>" title="<%= c.name %>" aria-pressed="<%= color && c.key === color.key %>"><span style="<%= swatchStyle(c) %>"></span></a>
           <% }) %>
@@ -77,7 +79,7 @@
         <textarea id="notes" class="field" rows="2" maxlength="500" placeholder="Ink colors, a name to add, anything we should know"></textarea>
       </div>
 
-      <div class="buybox pricebox" aria-live="polite">
+      <div class="buybox pricebox" id="pricebox" aria-live="polite">
         <div class="pricerow"><div><div class="muted" style="font-size: 14px">Your price</div><div class="bigprice" id="price">—</div></div><div class="each" id="each"></div></div>
         <div class="breakdown" id="breakdown"></div>
         <p class="hint err" id="problem"></p>
@@ -111,5 +113,5 @@
   </section>
   <% } %>
 </div>
-<% if (canDesign) { %><script src="/static/designer.js?v=4" defer></script><% } %>
+<% if (canDesign) { %><script src="/static/designer.js?v=5" defer></script><% } %>
 <%- include('partials/site_foot') %>
