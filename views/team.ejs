@@ -62,7 +62,7 @@
       </div>
       <label>Temporary password (10+ characters) <input type="text" name="password" minlength="10" required></label>
       <label>Mobile number for sign-in codes (optional) <input type="tel" name="sms_phone" inputmode="tel" placeholder="801-555-1234">
-        <span class="small muted" style="font-weight:400">So they can sign in away from the shop with a texted code.<%= smsReady ? '' : ' Texting isn\'t connected yet (Admin → Sign-in security).' %></span></label>
+        <span class="small muted" style="font-weight:400">So they can sign in away from the shop with a texted code. Only add it with their OK: they'll get sign-in code texts (reply STOP to opt out).<%= smsReady ? '' : ' Texting isn\'t connected yet (Admin → Sign-in security).' %></span></label>
       <div class="grid2">
         <label>Department
           <select name="department_id"><option value="">None</option><% departments.filter(d => d.active).forEach(d => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></label>

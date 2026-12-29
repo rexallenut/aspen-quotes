@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= shop.name %>: Sign-in code texts</title><link rel="stylesheet" href="/static/style.css"></head>
+<body class="public">
+<main class="doc" style="max-width:760px">
+  <h1 style="font-size:1.6rem"><%= shop.name %>: Sign-in code text messages</h1>
+  <p>This page describes the text messages <%= shop.name %> sends to its own employees to help them sign in securely to the shop's business system. We don't send marketing texts.</p>
+
+  <h2>What we send</h2>
+  <p>One-time sign-in codes (two-step verification). A text is sent only when an employee signs in from outside the shop and asks for a code, or while they turn this on.</p>
+  <p class="smsample">Example: <em>"482913 is your <%= shop.name %> sign-in code. It works for 10 minutes. Don't share it."</em></p>
+  <p><strong>Message frequency</strong> varies; only when you sign in (usually a few a month). <strong>Message and data rates may apply.</strong></p>
+
+  <h2>How people sign up (opt in)</h2>
+  <p>Employees add their own mobile number on the <em>My account</em> page of the shop's system, below the consent statement shown here, and confirm it by typing back a code we text them. A manager may add a number for a new employee only with the employee's OK, and the employee is sent a text right away explaining the program and how to opt out.</p>
+  <figure style="margin:14px 0"><img src="/static/img/sms-optin.png" alt="The My account form where an employee enters their mobile number, with the consent statement" style="max-width:min(100%, 380px);border:1px solid #ddd;border-radius:8px"><figcaption class="small muted">The sign-up form employees see.</figcaption></figure>
+
+  <h2>Opting out and help</h2>
+  <p>Reply <strong>STOP</strong> to any message to stop receiving texts. Reply <strong>HELP</strong> for help. You can also turn off text codes on your My account page at any time, or ask the owner. After opting out, use the authenticator app to sign in.</p>
+  <p>Questions: <%= shop.name %><%= shop.phone ? ', ' + shop.phone : '' %><%= shop.email ? ', ' + shop.email : '' %>.</p>
+
+  <h2>Privacy</h2>
+  <p>We use mobile numbers only to send sign-in codes. We do not sell, rent or share mobile numbers or text opt-in information with anyone for marketing. Messages are delivered through our texting provider (Twilio), which processes the number only to deliver them. Numbers are removed when an employee turns off text codes or leaves.</p>
+  <p class="small muted">Carriers are not liable for delayed or undelivered messages.</p>
+</main>
+</body></html>

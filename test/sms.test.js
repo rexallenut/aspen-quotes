@@ -220,3 +220,16 @@ test('first-sign-in skip: only once, only new accounts, and the owner can turn i
   await owner.post('/team', { name: 'Hal', email: 'hal@example.com', password: 'password-12345', position: 'production' });
   assert.strictEqual(loc(await login(client('192.0.2.90'), 'hal@example.com', 'password-12345')), '/login/verify');
 });
+
+test('public texting terms page; leaving removes the number', async () => {
+  const r = await fetch(B + '/sms');
+  assert.strictEqual(r.status, 200);
+  const html = await r.text();
+  assert.match(html, /Reply <strong>STOP<\/strong>/);
+  assert.match(html, /\/static\/img\/sms-optin\.png/);
+  assert.strictEqual((await fetch(B + '/static/img/sms-optin.png')).status, 200);
+  const id = sql("SELECT id FROM users WHERE email = 'fred@example.com'")[0].id;
+  assert.ok(sql('SELECT sms_phone FROM users WHERE id = ?', id)[0].sms_phone);
+  await owner.post(`/team/${id}/toggle`);
+  assert.strictEqual(sql('SELECT sms_phone FROM users WHERE id = ?', id)[0].sms_phone, null);
+});

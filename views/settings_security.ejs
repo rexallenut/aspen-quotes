@@ -63,9 +63,9 @@
         <% if (smsReady) { %>✓ Texting is connected. <span class="muted">(<%= counts.sms || 0 %> of <%= counts.people || 0 %> people)</span>
         <% } else { %>✗ Not connected yet. <details style="display:inline"><summary class="linkbtn">How to connect</summary>
           <ol class="small" style="margin:6px 0">
-            <li>Make a Twilio account at twilio.com and buy a phone number (about $1.15 a month, plus about 1¢ per text).</li>
-            <li>US texting needs Twilio's business registration ("A2P 10DLC"); Twilio walks you through it and approval can take a few days.</li>
-            <li>In Render → your app → Environment, add <code>TWILIO_ACCOUNT_SID</code>, <code>TWILIO_AUTH_TOKEN</code> (both on Twilio's console home page) and <code>TWILIO_FROM</code> (your Twilio number, like +18015551234). Save, and let it restart.</li>
+            <li>In Twilio, create your business profile (Trust Hub), then buy a <strong>toll-free</strong> number with SMS (about $2.15 a month, plus 1–2¢ per text).</li>
+            <li>Submit the number for toll-free verification (free; usually a few business days). Use <a href="/sms" target="_blank"><%= locals.base || "" %>/sms</a> for the opt-in and privacy links. Texts can't send until it's approved.</li>
+            <li>In Render → your app → Environment, add <code>TWILIO_ACCOUNT_SID</code>, <code>TWILIO_AUTH_TOKEN</code> (both on Twilio's console home page) and <code>TWILIO_FROM</code> (your toll-free number, like +18885551234). Save, and let it restart.</li>
           </ol></details><% } %></li>
       <li><strong>Email</strong>: a code sent to their sign-in email; nothing for them to set up. <%= emailReady ? '✓ Email is set up.' : '✗ Set up email first (Admin → Email).' %></li>
     </ul>
