@@ -333,3 +333,10 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - It makes a new draft quote with the same items and sizes, designs (with their screen counts and placements), other charges, notes, discount and deposit, priced with today's price list. A year in the title is bumped to this year.
 - Options: keep last time's quantities or clear them; copy the mockups and customer artwork (the customer approves the mockups again); waive setup fees for repeat artwork; or make it for a different customer.
 - Payments, approvals, production dates and invoice details are never copied. The original is left unchanged, and both show the link in their history.
+
+## Version 15.8: New employees can sign in the first time
+
+- **First sign-in skips the code once.** A new employee (account made in the last 14 days, never signed in, with no way to get a code yet) gets in with just their password the first time. They go straight to My account and must set up an authenticator app or text codes before anything else opens. After that, codes are required as usual. Owners can turn this off under Admin → Sign-in security.
+- **One-time sign-in code.** Team → 🔑 One-time code makes an 8-digit code (shown once; works once, within 24 hours). Tell it to the employee in person or by phone; they choose "Code from the owner". It's the backup for anyone who's stuck.
+- **"This is the shop" button.** Admin → Sign-in security lists recent sign-ins that were asked for a code, with their internet address. If one was at the shop, click "This is the shop: add it". The code page also shows the person their address.
+- The old dead end ("There's no way to send you a code yet") is gone.

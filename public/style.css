@@ -681,3 +681,6 @@ th.sorted-desc::after { content: ' ▼'; opacity: .9; }
 .tag.stage-quote { background: #eef2ff; color: #3730a3; }
 .tag.stage-job { background: #e6f6ee; color: #166534; }
 .tag.stage-invoice { background: #fff4d6; color: #7a5200; }
+
+.passcode .code { font: 700 2rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; margin: 6px 0; }
+.card.mustsetup { border: 2px solid var(--accent); }

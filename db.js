@@ -385,10 +385,19 @@ addColumn('departments', 'production', 'INTEGER NOT NULL DEFAULT 0');
 // 2-step sign-in
 addColumn('users', 'totp_secret', 'TEXT');               // authenticator app key (null = not set up)
 addColumn('users', 'totp_last_step', 'INTEGER');          // stops the same app code being used twice
-addColumn('users', 'sms_phone', 'TEXT');                  // verified mobile number for text-message sign-in codes
+addColumn('users', 'sms_phone', 'TEXT');
+addColumn('users', 'first_signin_at', 'TEXT');           // first successful sign-in (new-employee setup)                  // verified mobile number for text-message sign-in codes
 db.exec(`CREATE TABLE IF NOT EXISTS trusted_devices (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, token_hash TEXT NOT NULL UNIQUE, label TEXT, ip TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used TEXT, expires_at TEXT NOT NULL)`);
+// One-time sign-in codes an owner or manager gives a new employee in person (first sign-in before they've set up
+// an app or text codes). Single use, 24 hours. And a short log of sign-ins that were asked for a code, so the owner
+// can spot a shop computer the app didn't recognize.
+db.exec(`CREATE TABLE IF NOT EXISTS signin_passes (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, code_hash TEXT NOT NULL,
+  created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')), expires_at TEXT NOT NULL, used_at TEXT, used_ip TEXT)`);
+db.exec(`CREATE TABLE IF NOT EXISTS signin_challenges (
+  id INTEGER PRIMARY KEY, user_id INTEGER, ip TEXT, net TEXT, device TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
 db.exec(`CREATE TABLE IF NOT EXISTS quote_departments (
   quote_id INTEGER NOT NULL REFERENCES quotes(id) ON DELETE CASCADE,
   department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,

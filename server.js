@@ -184,7 +184,7 @@ app.use((req, res, next) => {
     else delete req.session.userId;
   }
   // 2-step sign-in: a session that moved away from the shop is asked for a code (see lib/twofactorRoutes.js).
-  if (req.user && ctx.roamingCheck) return ctx.roamingCheck(req, res, () => afterUser(req, res, next));
+  if (req.user && ctx.roamingCheck) return ctx.roamingCheck(req, res, () => ctx.setupGate(req, res, () => afterUser(req, res, next)));
   afterUser(req, res, next);
 });
 function afterUser(req, res, next) {
@@ -294,8 +294,18 @@ app.post('/login', (req, res) => {
   }
   loginAttempts.delete(acct);
   const returnTo = req.session.returnTo;
-  if (twoFactor.needed(req, u)) return ctx.startTwoFactor(req, res, u, returnTo);
+  if (twoFactor.needed(req, u)) {
+    // A brand-new employee with no way to get a code: let the very first sign-in through, then make them set one up.
+    if (!ctx.firstSigninGrace(u)) return ctx.startTwoFactor(req, res, u, returnTo);
+    return req.session.regenerate(() => {
+      req.session.userId = u.id; req.session.via = 'first'; req.session.mustSetup2fa = true;
+      ctx.markSignedIn(u.id);
+      logEvent(null, u.name, 'First sign-in (code skipped once)', '', ip);
+      res.redirect('/account#twostep');
+    });
+  }
   const via = twoFactor.atShop(req) ? 'shop' : (twoFactor.settings().enforce ? 'device' : 'password');
+  ctx.markSignedIn(u.id);
   req.session.regenerate(() => {
     req.session.userId = u.id; req.session.via = via;
     res.redirect(returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/dashboard');
@@ -325,7 +335,7 @@ app.post('/account/password', requireLogin, (req, res) => {
 app.get('/team', requireLogin, requirePerm('manage_team'), (req, res) => {
   const users = db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate, sms_phone FROM users ORDER BY active DESC, name').all();
   const departments = db.prepare('SELECT * FROM departments ORDER BY active DESC, name').all();
-  res.render('team', { title: 'Team', users, departments, error: null, ...teamExtras() });
+  res.render('team', { title: 'Team', users, departments, passShown: ctx.takePassShown ? ctx.takePassShown(req) : null, error: null, ...teamExtras() });
 });
 function teamExtras() {
   const methods = new Map();
