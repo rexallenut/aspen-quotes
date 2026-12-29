@@ -449,3 +449,9 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 **Website designer**
 - The product photo is never cropped any more (on narrower screens the pinned photo was being cut off, which looked zoomed in). It starts small enough to show the whole garment, with − and + zoom buttons.
 - All colors show when the page opens; they fold up only after the customer picks one ("Change color" opens them again).
+
+## Version 16.3.1: Find and merge duplicate customers
+- Customers → **⇄ Find duplicates** (Owners/Managers, or anyone who can archive) lists customers that look like the same company: same company name (ignoring capitals, punctuation, "The" and Inc/LLC/Co), same email, or same phone, on the customer or any of its people.
+- In each group, pick the one to keep (the one with the most orders is picked first) and tick the ones to merge in; merge all the groups at once. Groups where only the phone matches aren't ticked, so check those yourself.
+- On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
+- Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
