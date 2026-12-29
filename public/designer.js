@@ -44,25 +44,68 @@
     });
     drawBoxes();
   }
+  // The logo's size inside a box (px), fitted to the box and the size slider. fx/fy (0–1) place it within the
+  // room left over, so it can never go outside the print area.
+  const TYPICAL = 3.5 / 1.5;
+  function logoRect(bw, bh, pick, art) {
+    const a = (art && art.aspect) || TYPICAL, k = pick.scale / 100;
+    let w = bw, h = w / a;
+    if (h > bh) { h = bh; w = h * a; }
+    w *= k; h *= k;
+    return { w, h, x: (bw - w) * pick.fx, y: (bh - h) * pick.fy };
+  }
   function drawBoxes() {
     boxes.innerHTML = '';
     for (const l of D.locs.filter(x => x.view === state.view)) {
       const pick = state.picks.get(l.key), art = pick && (pick.logo || state.logo);
-      const b = document.createElement('button');
-      b.type = 'button';
+      const b = document.createElement(pick ? 'div' : 'button');
       b.className = 'pbox' + (pick ? ' on' : ' hint');
-      b.style.cssText = `left:${l.box.x}%;top:${l.box.y}%;width:${l.box.w}%;height:${l.box.h}%;background:transparent;cursor:pointer;padding:0`;
-      b.setAttribute('aria-label', `${pick ? 'Remove' : 'Add'} logo: ${l.name}`);
-      if (pick && art && art.url) {
-        const im = document.createElement('img');
-        im.src = art.url; im.alt = '';
-        im.style.cssText = `width:${pick.scale}%;height:${pick.scale}%`;
-        b.appendChild(im);
-      } else if (pick) b.innerHTML = `<span class="ph">${art ? esc(art.name) : 'Your logo'}</span>`;
-      b.addEventListener('click', () => toggle(l.key));
+      b.style.cssText = `left:${l.box.x}%;top:${l.box.y}%;width:${l.box.w}%;height:${l.box.h}%`;
+      if (!pick) {
+        b.type = 'button';
+        b.setAttribute('aria-label', `Add logo: ${l.name}`);
+        b.addEventListener('click', () => toggle(l.key));
+        boxes.appendChild(b);
+        continue;
+      }
       boxes.appendChild(b);
+      const bw = b.clientWidth, bh = b.clientHeight;
+      if (!bw || !bh) continue;
+      const r = logoRect(bw, bh, pick, art);
+      const g = document.createElement('div');
+      g.className = 'plogo';
+      g.tabIndex = 0;
+      g.setAttribute('role', 'slider');
+      g.setAttribute('aria-label', `${l.name} logo position. Drag it, or use the arrow keys.`);
+      g.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+      if (art && art.url) { const im = document.createElement('img'); im.src = art.url; im.alt = ''; im.draggable = false; g.appendChild(im); }
+      else g.innerHTML = `<span class="ph">${art ? esc(art.name) : 'Your logo'}</span>`;
+      b.appendChild(g);
+      const place = () => { const q = logoRect(bw, bh, pick, art); g.style.left = q.x + 'px'; g.style.top = q.y + 'px'; };
+      g.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        g.setPointerCapture(e.pointerId);
+        const sx = e.clientX, sy = e.clientY, fx0 = pick.fx, fy0 = pick.fy, roomX = bw - r.w, roomY = bh - r.h;
+        g.classList.add('dragging');
+        const move = ev => {
+          pick.fx = roomX > 0.5 ? Math.min(1, Math.max(0, fx0 + (ev.clientX - sx) / roomX)) : 0.5;
+          pick.fy = roomY > 0.5 ? Math.min(1, Math.max(0, fy0 + (ev.clientY - sy) / roomY)) : 0.5;
+          place();
+        };
+        const up = () => { g.classList.remove('dragging'); g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); syncLoc(l.key); };
+        g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      });
+      g.addEventListener('keydown', e => {
+        const d = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, -0.05], ArrowDown: [0, 0.05] }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        pick.fx = Math.min(1, Math.max(0, pick.fx + d[0])); pick.fy = Math.min(1, Math.max(0, pick.fy + d[1]));
+        place(); syncLoc(l.key);
+      });
     }
   }
+  stageImg.addEventListener('load', drawBoxes);
+  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawBoxes, 150); });
 
   // ---------- spots ----------
   function locsUI() {
@@ -74,6 +117,7 @@
             : `<span>${esc(D.methods[l.methods[0]] || l.methods[0])}</span>`}
           <label data-inkwrap>Ink colors <select data-inks>${[1, 2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label>
           <label>Size <input type="range" min="30" max="100" step="5" value="100" data-scale aria-label="Logo size"></label>
+          <button type="button" class="linklike" data-center>Center it</button>
           <span><button type="button" class="linklike" data-other>Use a different logo here</button><input type="file" hidden data-otherfile accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff"></span>
           <span class="hint" data-othername></span>
         </div>
@@ -85,6 +129,7 @@
       card.querySelector('[data-inks]').addEventListener('change', e => { const p = state.picks.get(key); if (p) { p.inks = Number(e.target.value); price(); } });
       const sc = card.querySelector('[data-scale]');
       sc.addEventListener('input', e => { const p = state.picks.get(key); if (p) { p.scale = Number(e.target.value); drawBoxes(); price(); } });
+      card.querySelector('[data-center]').addEventListener('click', () => { const p = state.picks.get(key); if (p) { p.fx = 0.5; p.fy = 0.5; drawBoxes(); } });
       const of = card.querySelector('[data-otherfile]');
       card.querySelector('[data-other]').addEventListener('click', () => of.click());
       of.addEventListener('change', async () => {
@@ -100,7 +145,7 @@
     if (state.picks.has(key)) state.picks.delete(key);
     else {
       if (state.picks.size >= MAX) { $('problem').textContent = `You can pick up to ${MAX} spots online. For more, request a quote.`; syncLoc(key); return; }
-      state.picks.set(key, { method: l.methods[0], inks: 1, scale: l.scale || 100, logo: null });
+      state.picks.set(key, { method: l.methods[0], inks: 1, scale: l.scale || 100, logo: null, fx: 0.5, fy: l.fy == null ? 0.5 : l.fy });
       if (l.view !== state.view && (l.view === 'front' || state.color.back)) { state.view = l.view; showView(); }
     }
     syncLoc(key); drawBoxes(); price();
@@ -166,7 +211,7 @@
   // ---------- price ----------
   function body() {
     return { productId: D.productId, colorKey: state.color.key, sizes: state.qty, notes: $('notes').value,
-      placements: [...state.picks].map(([loc, p]) => { const a = p.logo || state.logo || {}; return { loc, method: p.method, inks: p.inks, scale: p.scale, art: a.id || null, aspect: a.aspect || null }; }) };
+      placements: [...state.picks].map(([loc, p]) => { const a = p.logo || state.logo || {}; return { loc, method: p.method, inks: p.inks, scale: p.scale, art: a.id || null, aspect: a.aspect || null, fx: p.fx, fy: p.fy }; }) };
   }
   let timer, seq = 0, ready = false;
   function price() {
@@ -207,15 +252,13 @@
     for (const l of D.locs.filter(x => x.view === view)) {
       const p = state.picks.get(l.key); if (!p) continue;
       const art = p.logo || state.logo;
-      const bx = l.box.x / 100 * w, by = l.box.y / 100 * h, bw = l.box.w / 100 * w * p.scale / 100, bh = l.box.h / 100 * h * p.scale / 100;
-      const cx = bx + l.box.w / 100 * w / 2, cy = by + l.box.h / 100 * h / 2;
+      const BW = l.box.w / 100 * w, BH = l.box.h / 100 * h, BX = l.box.x / 100 * w, BY = l.box.y / 100 * h;
+      const r = logoRect(BW, BH, p, art);
       const im = art && art.url && await load(art.url);
-      if (im) {
-        const r = Math.min(bw / im.naturalWidth, bh / im.naturalHeight) || 1;
-        g.drawImage(im, cx - im.naturalWidth * r / 2, cy - im.naturalHeight * r / 2, im.naturalWidth * r, im.naturalHeight * r);
-      } else {
-        g.strokeStyle = '#E3A93B'; g.lineWidth = 2; g.setLineDash([6, 4]); g.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
-        g.fillStyle = '#8a5a12'; g.font = `bold ${Math.max(11, Math.round(w / 45))}px sans-serif`; g.textAlign = 'center'; g.fillText('Your logo', cx, cy);
+      if (im) g.drawImage(im, BX + r.x, BY + r.y, r.w, r.h);
+      else {
+        g.strokeStyle = '#E3A93B'; g.lineWidth = 2; g.setLineDash([6, 4]); g.strokeRect(BX + r.x, BY + r.y, r.w, r.h);
+        g.fillStyle = '#8a5a12'; g.font = `bold ${Math.max(11, Math.round(w / 45))}px sans-serif`; g.textAlign = 'center'; g.fillText('Your logo', BX + r.x + r.w / 2, BY + r.y + r.h / 2);
       }
     }
     return c;

@@ -371,3 +371,7 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - **Print areas:** Website → product → Edit → Print areas. Drag boxes to move them and drag the corner to resize them, for that product only.
 - Website → Online ordering: minimum pieces (default 12), shipping fee, and the latest website orders.
 - Uploaded logos that never become part of an order are removed after 30 days; carts after 60 days.
+
+## Version 16.1.1: Move the logo anywhere in the print area
+- Customers drag their logo (or use the arrow keys) anywhere inside the dashed print area. It can't go past the edges, even when they make it bigger. "Center it" puts it back in the middle.
+- The saved mockup shows the logo where they put it, and each design's notes tell the art team where it sits, for example "Placed centered side to side, 1.5 in below the top of the area (print area 12 × 12 in)."
