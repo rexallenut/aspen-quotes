@@ -1,0 +1,76 @@
+<%- include('partials/header') %>
+<div class="pagehead"><h1>Print areas: <%= p.brand %> <%= p.style %></h1>
+  <div class="row"><a class="btn" href="/website#p<%= p.id %>">← Website</a><a class="btn" href="/site/p/<%= p.slug %>" target="_blank">View on the website ↗</a></div>
+</div>
+<p class="muted" style="max-width: 780px">Drag a box to move it; drag its bottom-right corner to resize it. Customers' logos are fitted inside these boxes on the <%= p.template %> template. Changes only affect this product.</p>
+<% if (!front) { %>
+  <section class="card"><p>This product has no photo yet, so there's nothing to place boxes on. Reload its colors from the Website page.</p></section>
+<% } else { %>
+<section class="card">
+  <div class="areas-wrap">
+    <% [['front', front], ['back', back]].forEach(([view, src]) => { const here = locs.filter(l => l.view === view); if (!here.length) return; %>
+      <div>
+        <h3 style="margin: 0 0 8px"><%= view === 'front' ? 'Front' : 'Back' %></h3>
+        <% if (!src) { %><p class="muted">No back photo for this product.</p><% } else { %>
+        <div class="areas-stage" data-view="<%= view %>">
+          <img src="<%= src %>" alt="">
+          <% here.forEach(l => { %>
+            <div class="areas-box" data-key="<%= l.key %>" style="left: <%= l.box.x %>%; top: <%= l.box.y %>%; width: <%= l.box.w %>%; height: <%= l.box.h %>%">
+              <span><%= l.name %></span><i class="areas-handle" aria-hidden="true"></i>
+            </div>
+          <% }) %>
+        </div>
+        <% } %>
+      </div>
+    <% }) %>
+  </div>
+  <form method="post" class="row" id="areasform" style="margin-top: 16px">
+    <input type="hidden" name="areas" id="areas">
+    <button class="btn primary">Save print areas</button>
+    <button class="btn" name="reset" value="1" onclick="return confirm('Set this product back to the standard print areas?')">Use the standard areas</button>
+  </form>
+  <p class="small muted">Sizes customers see: <%= locs.map(l => `${l.name} up to ${l.size}`).join(' · ') %></p>
+</section>
+<style>
+  .areas-wrap { display: flex; flex-wrap: wrap; gap: 24px; }
+  .areas-wrap > div { flex: 1 1 340px; max-width: 520px; }
+  .areas-stage { position: relative; background: #f5f5f7; border-radius: 12px; overflow: hidden; touch-action: none; user-select: none; }
+  .areas-stage img { width: 100%; height: auto; display: block; mix-blend-mode: multiply; pointer-events: none; }
+  .areas-box { position: absolute; border: 2px solid #E3A93B; background: rgba(227,169,59,.15); border-radius: 4px; cursor: move; }
+  .areas-box span { position: absolute; left: 0; top: -22px; font-size: 12px; font-weight: 700; background: #E3A93B; color: #16181d; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+  .areas-handle { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; background: #16181d; border-radius: 3px; cursor: nwse-resize; }
+</style>
+<script>
+(function () {
+  const r1 = n => Math.round(n * 10) / 10;
+  document.querySelectorAll('.areas-box').forEach(box => {
+    const stage = box.parentElement;
+    box.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      const resize = e.target.classList.contains('areas-handle');
+      const R = stage.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+      const st = { x: parseFloat(box.style.left), y: parseFloat(box.style.top), w: parseFloat(box.style.width), h: parseFloat(box.style.height) };
+      box.setPointerCapture(e.pointerId);
+      const move = ev => {
+        const dx = (ev.clientX - sx) / R.width * 100, dy = (ev.clientY - sy) / R.height * 100;
+        if (resize) {
+          box.style.width = r1(Math.min(100 - st.x, Math.max(3, st.w + dx))) + '%';
+          box.style.height = r1(Math.min(100 - st.y, Math.max(3, st.h + dy))) + '%';
+        } else {
+          box.style.left = r1(Math.min(100 - st.w, Math.max(0, st.x + dx))) + '%';
+          box.style.top = r1(Math.min(100 - st.h, Math.max(0, st.y + dy))) + '%';
+        }
+      };
+      const up = () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerup', up); };
+      box.addEventListener('pointermove', move); box.addEventListener('pointerup', up);
+    });
+  });
+  document.getElementById('areasform').addEventListener('submit', () => {
+    const out = {};
+    document.querySelectorAll('.areas-box').forEach(b => { out[b.dataset.key] = { x: parseFloat(b.style.left), y: parseFloat(b.style.top), w: parseFloat(b.style.width), h: parseFloat(b.style.height) }; });
+    document.getElementById('areas').value = JSON.stringify(out);
+  });
+})();
+</script>
+<% } %>
+<%- include('partials/footer') %>

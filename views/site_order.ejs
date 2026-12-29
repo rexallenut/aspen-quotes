@@ -1,0 +1,20 @@
+<%- include('partials/site_head') %>
+<div class="wrap">
+  <section class="info">
+    <% if (o.quote_id) { %>
+      <h1>Thanks, <%= (f.name || '').split(' ')[0] %>!</h1>
+      <p class="lead">Your order<%= q ? ` #${q.number}` : '' %> is in<%= o.status === 'paid' ? ` and your payment of ${money(o.amount)} went through` : '' %>.</p>
+      <p class="body">Our art team will check your logo and email a proof to <%= f.email %>, usually within one business day. Nothing is printed or stitched until you approve it. If anything needs to change, we'll contact you.</p>
+    <% } else if (o.status === 'error' || query.err) { %>
+      <h1><%= o.session ? "We've got your payment" : "We've got your order" %></h1>
+      <p class="lead">Something went wrong saving your order on our side, but it isn't lost.</p>
+      <p class="body">We'll contact you at <%= f.email %> to confirm the details. You don't need to order again.</p>
+    <% } else { %>
+      <h1>Finishing your order…</h1>
+      <p class="lead">Your payment is being confirmed. This page will update in a moment.</p>
+      <script>setTimeout(() => location.reload(), 4000);</script>
+    <% } %>
+    <div class="ctas"><a class="pill dark big" href="<%= siteBase || '/' %>">Back to the shop</a></div>
+  </section>
+</div>
+<%- include('partials/site_foot') %>

@@ -25,6 +25,29 @@
   </form>
 </section>
 
+<section class="card">
+  <h2>Online ordering</h2>
+  <p class="muted" style="max-width: 780px">Customers design on the product page, add to cart and pay by card. Each order comes in as an approved quote with their mockup and logo file, ready for a proof. <%= payReady ? '' : 'Card payments aren\'t set up, so orders come in as quote requests without payment.' %></p>
+  <form method="post" action="/website/shop" class="row" style="align-items: end">
+    <label>Minimum pieces per item <input name="minQty" type="number" min="1" max="1000" value="<%= shopSet.minQty %>" style="width: 110px"></label>
+    <label>Shipping fee (leave empty for pickup only) <input name="shipFee" type="number" min="0" step="0.01" value="<%= shopSet.shipFee == null ? '' : shopSet.shipFee %>" style="width: 140px"></label>
+    <button class="btn primary">Save</button>
+  </form>
+  <% if (orders.length) { %>
+  <h3 style="margin-top: 18px">Recent website orders</h3>
+  <table class="list">
+    <thead><tr><th>Date</th><th>Customer</th><th class="num">Amount</th><th>Status</th><th>Quote</th></tr></thead>
+    <tbody>
+    <% orders.forEach(o => { let c = {}; try { c = JSON.parse(o.customer); } catch {} %>
+      <tr><td class="small"><%= fmtDate ? fmtDate(o.created_at) : o.created_at %></td><td><%= c.name %><br><span class="small"><%= c.email %></span></td><td class="num"><%= money(o.amount) %></td>
+        <td class="small"><%= { pending: 'Not paid (left at payment)', paid: 'Paid', request: 'Sent without payment', error: 'Needs a look: ' + (o.note || '') }[o.status] || o.status %></td>
+        <td><% if (o.quote_id) { %><a href="/quotes/<%= o.quote_id %>">#<%= o.number %></a><% } %></td></tr>
+    <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+</section>
+
 <% if (list.length) { %>
 <section class="card">
   <div class="pagehead"><h2 style="margin: 0">Products (<%= list.length %>)</h2><a class="btn" href="#add">+ Add a product</a></div>
@@ -55,6 +78,7 @@
             </form>
             <div class="row" style="margin-top: 8px">
               <form method="post" action="/website/products/<%= p.id %>/refresh" class="inline"><button class="btn small">Reload colors</button></form>
+              <a class="btn small" href="/website/products/<%= p.id %>/areas">Print areas</a>
               <a class="btn small" href="/site/p/<%= p.slug %>" target="_blank">View ↗</a>
               <form method="post" action="/website/products/<%= p.id %>/delete" class="inline" onsubmit="return confirm('Remove <%= (p.brand + ' ' + p.style).replace(/['\\]/g, '') %> from the website?')"><button class="btn small danger">Remove</button></form>
             </div>

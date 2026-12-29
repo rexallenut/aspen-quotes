@@ -5,17 +5,29 @@
   <nav class="crumbs" aria-label="Breadcrumb"><a href="<%= siteBase || '/' %>">Home</a> / <a href="<%= siteBase %>/c/<%= g.key %>"><%= g.name %></a> / <span style="color: var(--ink)"><%= styleName %></span></nav>
   <div class="prod">
     <section class="gallery" aria-label="Photos">
-      <div class="mainpic">
-        <% if (color && color.front) { %>
-          <img id="mainimg" src="<%= img(color.front) %>" data-front="<%= img(color.front) %>" data-back="<%= img(color.back) %>" alt="<%= styleName %> <%= p.name %>">
-        <% } else { %>
-          <svg class="noimg" viewBox="0 0 400 440" aria-hidden="true"><path d="M120 22 C150 62 250 62 280 22 L362 58 L398 140 L338 166 L326 148 L326 424 L74 424 L74 148 L62 166 L2 140 L38 58 Z" fill="#16181d"/></svg>
-        <% } %>
+      <% if (canDesign) { %>
+      <div class="mainpic designpic">
+        <div class="stage" id="stage">
+          <img id="stageimg" src="<%= img(color.front) %>" alt="<%= styleName %> <%= p.name %>" crossorigin="anonymous">
+          <div id="boxes"></div>
+        </div>
       </div>
-      <% if (color && color.front) { %>
+      <div class="viewbtns">
+        <button type="button" data-dview="front" aria-pressed="true">Front</button>
+        <button type="button" data-dview="back" aria-pressed="false">Back</button>
+      </div>
+      <p class="muted" style="font-size: 13px; margin: 0">Your logo is shown at its size and spot. Our art team checks every file and emails you a proof before we print or stitch.</p>
+      <% } else if (color && color.front) { %>
+      <div class="mainpic">
+          <img id="mainimg" src="<%= img(color.front) %>" data-front="<%= img(color.front) %>" data-back="<%= img(color.back) %>" alt="<%= styleName %> <%= p.name %>">
+      </div>
       <div class="viewbtns">
         <button type="button" data-view="front" aria-pressed="true">Front</button>
         <button type="button" data-view="back" aria-pressed="false" <%= color.back ? '' : 'hidden' %>>Back</button>
+      </div>
+      <% } else { %>
+      <div class="mainpic">
+          <svg class="noimg" viewBox="0 0 400 440" aria-hidden="true"><path d="M120 22 C150 62 250 62 280 22 L362 58 L398 140 L338 166 L326 148 L326 424 L74 424 L74 148 L62 166 L2 140 L38 58 Z" fill="#16181d"/></svg>
       </div>
       <% } %>
     </section>
@@ -30,34 +42,65 @@
 
       <% if (p.colors.length) { %>
       <div>
-        <div class="label">Color <span id="colorname"><%= color ? color.name : '' %></span></div>
+        <div class="label">1. Color <span id="colorname"><%= color ? color.name : '' %></span></div>
         <div class="swatches">
           <% p.colors.forEach(c => { %>
-            <a href="?color=<%= encodeURIComponent(c.key) %>" data-swatch data-name="<%= c.name %>" data-front="<%= img(c.front) %>" data-back="<%= img(c.back) %>" data-quote="<%= quoteLink(styleName, c.name) %>" aria-label="<%= c.name %>" title="<%= c.name %>" aria-pressed="<%= color && c.key === color.key %>"><span style="<%= swatchStyle(c) %>"></span></a>
+            <a href="?color=<%= encodeURIComponent(c.key) %>" data-swatch data-key="<%= c.key %>" data-name="<%= c.name %>" data-front="<%= img(c.front) %>" data-back="<%= img(c.back) %>" data-quote="<%= quoteLink(styleName, c.name) %>" aria-label="<%= c.name %>" title="<%= c.name %>" aria-pressed="<%= color && c.key === color.key %>"><span style="<%= swatchStyle(c) %>"></span></a>
           <% }) %>
         </div>
-        <p class="muted" style="font-size: 13px; margin: 10px 0 0"><%= p.colors.length %> color<%= p.colors.length === 1 ? '' : 's' %>. Availability changes daily; we confirm stock with your proof.</p>
       </div>
       <% } %>
 
+      <% if (canDesign) { %>
+      <div>
+        <div class="label">2. Your logo</div>
+        <label class="drop" id="drop">
+          <input type="file" id="logofile" accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff">
+          <span id="droptext"><strong>Upload your logo</strong><br><span class="muted">PNG, JPG, SVG, PDF, AI, EPS or PSD, up to 25 MB</span></span>
+        </label>
+        <p class="hint" id="logomsg" role="status"></p>
+      </div>
+
+      <div>
+        <div class="label">3. Where it goes <span>Up to 3 spots</span></div>
+        <div class="locs" id="locs"></div>
+      </div>
+
+      <div>
+        <div class="label">4. Sizes and quantities <span id="qtytotal"></span></div>
+        <div class="sizegrid" id="sizegrid"></div>
+        <p class="muted" style="font-size: 13px; margin: 8px 0 0">Minimum <%= designer.minQty %> pieces. You can mix sizes. 2XL and up cost a little more.</p>
+      </div>
+
+      <div>
+        <label class="label" for="notes">Notes for our art team <span>Optional</span></label>
+        <textarea id="notes" class="field" rows="2" maxlength="500" placeholder="Ink colors, a name to add, anything we should know"></textarea>
+      </div>
+
+      <div class="buybox pricebox" aria-live="polite">
+        <div class="pricerow"><div><div class="muted" style="font-size: 14px">Your price</div><div class="bigprice" id="price">—</div></div><div class="each" id="each"></div></div>
+        <div class="breakdown" id="breakdown"></div>
+        <p class="hint err" id="problem"></p>
+        <button type="button" class="pill dark big" id="addcart" disabled>Add to cart</button>
+        <p class="note">Prices include setup. We check your artwork and email a proof before anything is made. Prefer to talk it through? <a id="quotebtn" href="<%= quoteLink(styleName, color && color.name) %>" style="text-decoration: underline">Request a quote instead</a>.</p>
+      </div>
+      <script type="application/json" id="designer-data"><%- JSON.stringify(designer).replace(/</g, '\\u003c') %></script>
+      <% } else { %>
       <% if (sizes.length) { %>
       <div>
         <div class="label">Sizes</div>
         <div class="sizelist"><% sizes.forEach(s => { %><span><%= s %></span><% }) %></div>
-        <p class="muted" style="font-size: 13px; margin: 8px 0 0">2XL and up cost a little more.</p>
       </div>
       <% } %>
-
       <div>
         <div class="label">Decoration</div>
         <div class="methods"><% p.methods.forEach(m => { %><span><%= METHODS[m] %></span><% }) %></div>
       </div>
-
       <div class="buybox">
-        <div><span class="soon">Online designer coming soon</span></div>
         <a id="quotebtn" class="pill dark big" href="<%= quoteLink(styleName, color && color.name) %>">Get a quote for this</a>
         <p class="note">Tell us your logo, colors and quantities. We reply with your price and a free mockup, usually within one business day.</p>
       </div>
+      <% } %>
     </section>
   </div>
 
@@ -68,4 +111,5 @@
   </section>
   <% } %>
 </div>
+<% if (canDesign) { %><script src="/static/designer.js?v=2" defer></script><% } %>
 <%- include('partials/site_foot') %>

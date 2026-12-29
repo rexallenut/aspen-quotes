@@ -87,9 +87,10 @@ test('home, category and product pages show loaded products with prices', async 
   assert.match(html, /Garment-Dyed Heavyweight Tee/);
   assert.match(html, /aria-label="Black"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*/);
   assert.match(html, /id="colorname">Black</);
-  assert.match(html, /data-view="back"/);
+  assert.match(html, /data-dview="back"/);
   assert.match(html, /href="\/request\?style=Comfort\+Colors\+1717&amp;color=Black"/);
-  assert.match(html, /S<\/span><span>M<\/span>/);
+  assert.match(html, /id="designer-data"/);   // the designer replaces the plain size list
+  assert.match(html, /"sizes":\["S","M"/);
   // A product whose colors didn't load still has a page, without photos.
   assert.strictEqual((await fetch(B + `/site/p/${slugOf('Nike', 'NKDC1963')}`)).status, 200);
   assert.strictEqual((await fetch(B + '/site/p/nothing-here')).status, 404);

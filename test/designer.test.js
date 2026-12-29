@@ -1,0 +1,240 @@
+// Website part 2: designer prices, logo upload, cart, checkout (stand-in Stripe), order → quote, print areas. Run with: npm test
+const test = require('node:test');
+const assert = require('node:assert');
+const { spawn } = require('node:child_process');
+const http = require('node:http');
+const crypto = require('node:crypto');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+
+const PORT = 6500 + Math.floor(Math.random() * 90), B = `http://127.0.0.1:${PORT}`;
+const SPORT = 6600 + Math.floor(Math.random() * 90), SB = `http://127.0.0.1:${SPORT}`;
+const TPORT = 6700 + Math.floor(Math.random() * 90), TB = `http://127.0.0.1:${TPORT}`;
+const HOOK = 'whsec_test_secret_789';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'quote-designer-test-'));
+let proc, sup, stripe;
+const sql = (q, ...a) => { const d = new DatabaseSync(path.join(tmp, 'db', 'app.db')); try { return d.prepare(q).all(...a); } finally { d.close(); } };
+const sign = (body, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${crypto.createHmac('sha256', HOOK).update(`${t}.${body}`).digest('hex')}`;
+function client(ip) {
+  const jar = new Map();
+  async function go(method, url, { form, json, multipart } = {}) {
+    const h = { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), 'x-forwarded-for': ip, origin: B };
+    let body;
+    if (form) { h['content-type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(form).toString(); }
+    if (json) { h['content-type'] = 'application/json'; body = JSON.stringify(json); }
+    if (multipart) body = multipart;
+    const r = await fetch(B + url, { method, headers: h, body, redirect: 'manual' });
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar.set(kv.slice(0, i), kv.slice(i + 1)); }
+    return r;
+  }
+  return { get: u => go('GET', u), post: (u, form) => go('POST', u, { form: form || {} }), json: (u, json) => go('POST', u, { json }).then(r => r.json()), multipart: (u, fd) => go('POST', u, { multipart: fd }), jar };
+}
+// 1×1 PNG
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const pngFile = (name = 'logo.png') => { const fd = new FormData(); fd.append('file', new Blob([PNG], { type: 'image/png' }), name); return fd; };
+
+test.before(async () => {
+  sup = spawn(process.execPath, [path.join(__dirname, 'helpers', 'fakeSuppliers.js'), String(SPORT)], { stdio: 'ignore' });
+  stripe = spawn(process.execPath, [path.join(__dirname, 'helpers', 'mockStripe.js'), String(TPORT)], { stdio: 'ignore' });
+  proc = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server.js'], {
+    cwd: path.join(__dirname, '..'), stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: path.join(tmp, 'db'), UPLOAD_DIR: path.join(tmp, 'up'), BACKUPS: 'off', NODE_ENV: 'test',
+      SS_ACCOUNT_NUMBER: '98765', SS_API_KEY: 'ss-key-abc', SS_BASE: SB, SANMAR_CUSTOMER_NUMBER: '123456', SANMAR_USERNAME: 'aspenapi', SANMAR_PASSWORD: 'sm-secret', SANMAR_BASE: SB,
+      SITE_LOAD_PAUSE_MS: '5', STRIPE_SECRET_KEY: 'sk_test_mock123', STRIPE_WEBHOOK_SECRET: HOOK, STRIPE_BASE: TB } });
+  let log = ''; proc.stderr.on('data', d => { log += d; });
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(B + '/healthz')).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); if (i === 49) throw new Error('App did not start:\n' + log); }
+  for (let i = 0; i < 30; i++) { try { await fetch(SB + '/__orders'); await fetch(TB + '/__sessions'); break; } catch {} await new Promise(r => setTimeout(r, 100)); }
+  const owner = client('198.51.100.1');
+  await owner.post('/setup', { shop_name: 'Aspen Brand Works', name: 'Rex', email: 'rex@example.com', password: 'correct-horse-1' });
+  await owner.post('/website/starter');
+  for (let i = 0; i < 150; i++) {
+    if (sql("SELECT COUNT(*) n FROM site_products WHERE load_state = 'ok' AND style IN ('5000', '112')")[0].n >= 2
+      && !sql("SELECT COUNT(*) n FROM site_products WHERE load_state IN ('waiting','loading')")[0].n) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  global.owner = owner;
+});
+test.after(() => { proc.kill('SIGTERM'); sup.kill('SIGTERM'); stripe.kill('SIGTERM'); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+const prod = (brand, style) => { const r = sql('SELECT * FROM site_products WHERE brand = ? AND style = ?', brand, style)[0]; return { ...r, d: JSON.parse(r.data || '{}') }; };
+const designerData = html => JSON.parse(html.match(/<script type="application\/json" id="designer-data">([\s\S]*?)<\/script>/)[1]);
+
+test('product page shows the designer with the template\'s spots', async () => {
+  const g = prod('Gildan', '5000');
+  const html = await (await fetch(`${B}/site/p/${g.slug}`)).text();
+  assert.match(html, /Upload your logo/);
+  assert.match(html, /Add to cart/);
+  const d = designerData(html);
+  assert.strictEqual(d.productId, g.id);
+  assert.deepStrictEqual(d.locs.map(l => l.key), ['full-front', 'left-chest', 'full-back']);
+  assert.ok(d.colors[0].front.startsWith('/site/img?u='));
+  assert.ok(!/<\/script>/.test(JSON.stringify(d)));
+});
+
+test('prices come from the price list and the server checks every choice', async () => {
+  const g = prod('Gildan', '5000'), c = g.d.colors[0], v = client('203.0.113.10');
+  const line = { productId: g.id, colorKey: c.key, sizes: { M: 10, L: 14 }, placements: [{ loc: 'full-front', method: 'screen', inks: 2 }] };
+  const r = await v.json('/site/price', line);
+  assert.ok(r.total > 0 && r.qty === 24, JSON.stringify(r));
+  assert.strictEqual(r.problem, null);
+  assert.ok(Math.abs(r.each * 24 - r.total) <= 0.13, 'each is the total split over the pieces');
+  // More ink colors cost more; a second spot costs more.
+  const r2 = await v.json('/site/price', { ...line, placements: [{ loc: 'full-front', method: 'screen', inks: 4 }] });
+  assert.ok(r2.total > r.total);
+  const r3 = await v.json('/site/price', { ...line, placements: [...line.placements, { loc: 'full-back', method: 'screen', inks: 1 }] });
+  assert.ok(r3.total > r.total);
+  // Below the minimum, a size the color doesn't come in, a made-up spot, a method the spot can't do.
+  assert.match((await v.json('/site/price', { ...line, sizes: { M: 5 } })).problem, /minimum is 12/);
+  assert.match((await v.json('/site/price', { ...line, sizes: { '6XL': 20 } })).error, /isn't available/);
+  assert.match((await v.json('/site/price', { ...line, placements: [{ loc: 'sleeve-of-doom', method: 'screen' }] })).error, /Choose where/);
+  const forced = await v.json('/site/price', { ...line, placements: [{ loc: 'full-front', method: 'embroidery' }] });
+  assert.strictEqual(forced.breakdown[0].method, 'Screen print');
+  assert.match((await v.json('/site/price', { ...line, colorKey: 'plaid' })).error, /Pick a color/);
+});
+
+let artId;
+test('embroidery is priced by stitches from the logo size (3.5 × 1.5 in ≈ 7,000)', async () => {
+  const g = prod('Gildan', '5000'), c = g.d.colors[0], v = client('203.0.113.15');
+  const line = { productId: g.id, colorKey: c.key, sizes: { L: 24 } };
+  const chest = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery', aspect: 3.5 / 1.5 }] });
+  assert.deepStrictEqual([chest.breakdown[0].w, chest.breakdown[0].h, chest.breakdown[0].stitches], [3.5, 1.5, 7000]);
+  const small = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery', aspect: 3.5 / 1.5, scale: 50 }] });
+  assert.ok(small.breakdown[0].stitches < 3000 && small.total < chest.total, 'smaller logo, fewer stitches, lower price');
+  const square = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery', aspect: 1 }] });
+  assert.ok(square.breakdown[0].stitches > 7000, 'a square logo fills more of the spot');
+  // No picture of the logo (an .ai file): the typical shape is assumed.
+  const ai = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery' }] });
+  assert.strictEqual(ai.breakdown[0].stitches, 7000);
+  // Too big to embroider at a list price.
+  const p = prod('Port Authority', 'K500');
+  const back = await v.json('/site/price', { productId: p.id, colorKey: p.d.colors[0].key, sizes: { [p.d.colors[0].sizes[0]]: 24 }, placements: [{ loc: 'full-back', method: 'embroidery', aspect: 1 }] });
+  assert.match(back.problem, /needs a quote/);
+});
+
+test('logo upload takes artwork files only', async () => {
+  const v = client('203.0.113.11');
+  const ok = await (await v.multipart('/site/art', pngFile())).json();
+  assert.ok(ok.id && ok.name === 'logo.png');
+  artId = ok.id;
+  const fd = new FormData(); fd.append('file', new Blob(['MZ'], { type: 'application/octet-stream' }), 'virus.exe');
+  const bad = await v.multipart('/site/art', fd);
+  assert.strictEqual(bad.status, 400);
+  assert.strictEqual(sql("SELECT COUNT(*) n FROM site_art WHERE kind = 'art'")[0].n, 1);
+});
+
+let buyer, orderToken, session;
+test('cart: needs a logo, keeps a mockup, prices again on the cart page', async () => {
+  const g = prod('Gildan', '5000'), c = g.d.colors[0];
+  buyer = client('203.0.113.12');
+  const line = { productId: g.id, colorKey: c.key, sizes: { M: 10, L: 14 }, placements: [{ loc: 'full-front', method: 'screen', inks: 2 }], notes: 'Navy and gold ink' };
+  assert.match((await buyer.json('/site/cart/add', line)).error, /Upload your logo/);
+  const mock = 'data:image/png;base64,' + PNG.toString('base64');
+  const added = await buyer.json('/site/cart/add', { ...line, placements: [{ ...line.placements[0], art: artId }], mockup: mock });
+  assert.deepStrictEqual(added, { ok: true, count: 1 });
+  // A fake "mockup" that isn't a PNG is just dropped.
+  const h = prod('Richardson', '112');
+  const hat = await buyer.json('/site/cart/add', { productId: h.id, colorKey: h.d.colors[0].key, sizes: Object.fromEntries([[h.d.colors[0].sizes[0], 12]]),
+    placements: [{ loc: 'front', method: 'embroidery', art: artId }], mockup: 'data:image/png;base64,PHNjcmlwdD4=' });
+  assert.strictEqual(hat.count, 2);
+  const cart = await (await buyer.get('/site/cart')).text();
+  assert.match(cart, /Navy and gold ink/);
+  assert.match(cart, /24 pieces: M 10, L 14/);
+  assert.match(cart, /\/site\/mockup\/[\w-]+/);
+  assert.match(cart, /href="\/site\/checkout"/);
+  const mk = cart.match(/\/site\/mockup\/([\w-]+)/)[1];
+  assert.strictEqual((await fetch(`${B}/site/mockup/${mk}`)).headers.get('content-type'), 'image/png');
+  // Someone else's browser has its own (empty) cart.
+  assert.match(await (await client('203.0.113.13').get('/site/cart')).text(), /Your cart is empty/);
+  // Remove the hat, then put it back later.
+  const lines = JSON.parse(sql('SELECT data FROM site_carts')[0].data);
+  await buyer.post('/site/cart/remove', { id: lines[1].id });
+  assert.strictEqual(JSON.parse(sql('SELECT data FROM site_carts')[0].data).length, 1);
+});
+
+test('checkout sends the exact total to Stripe; paying makes an approved quote once', async () => {
+  const bad = await buyer.post('/site/checkout', { name: 'Jo Buyer', email: 'nope' });
+  assert.strictEqual(bad.status, 400);
+  const r = await buyer.post('/site/checkout', { name: 'Jo Buyer', email: 'Jo@Example.com', phone: '801-555-0100', company: 'Lone Peak FC', delivery: 'pickup', need_by: '2027-02-01', notes: 'Call when ready' });
+  assert.strictEqual(r.status, 303);
+  assert.match(r.headers.get('location'), /^https:\/\/checkout\.stripe\.test\/pay\/cs_test_/);
+  const o = sql('SELECT * FROM site_orders')[0];
+  assert.strictEqual(o.status, 'pending');
+  orderToken = o.token;
+  session = (await (await fetch(TB + '/__sessions')).json()).find(s => s.id === o.session);
+  assert.strictEqual(session.amount_total, Math.round(o.amount * 100));
+  assert.match(session.success_url, new RegExp(`/site/order/${o.token}\\?session_id=\\{CHECKOUT_SESSION_ID\\}$`));
+  // Before paying: no quote yet.
+  assert.match(await (await buyer.get(`/site/order/${o.token}?session_id=${o.session}`)).text(), /Finishing your order/);
+  await fetch(`${TB}/__pay/${o.session}`, { method: 'POST' });
+  const page = await (await buyer.get(`/site/order/${o.token}?session_id=${o.session}`)).text();
+  assert.match(page, /Thanks, Jo!/);
+  const paidSession = (await (await fetch(TB + '/__sessions')).json()).find(s => s.id === o.session);
+  const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: paidSession } });
+  const hook = await fetch(B + '/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': sign(body) }, body });
+  assert.strictEqual(hook.status, 200);
+  const o2 = sql('SELECT * FROM site_orders')[0];
+  assert.strictEqual(o2.status, 'paid');
+  const q = sql('SELECT * FROM quotes WHERE id = ?', o2.quote_id)[0];
+  assert.strictEqual(q.status, 'approved');
+  assert.strictEqual(q.approved_name, 'Jo Buyer');
+  assert.strictEqual(q.due_date, '2027-02-01');
+  assert.match(q.notes, /Pickup at the shop[\s\S]*Call when ready/);
+  assert.ok(Math.abs(q.total - o2.amount) < 0.005, `quote ${q.total} vs paid ${o2.amount}`);
+  const pays = sql('SELECT * FROM payments WHERE quote_id = ?', q.id);
+  assert.strictEqual(pays.length, 1, 'one payment even though both the return page and the webhook confirmed it');
+  assert.strictEqual(pays[0].method, 'Card (Stripe TEST)');
+  const c = sql('SELECT * FROM customers WHERE id = ?', q.customer_id)[0];
+  assert.strictEqual(c.email, 'jo@example.com');
+  assert.strictEqual(c.company, 'Lone Peak FC');
+  const items = sql('SELECT * FROM quote_items WHERE quote_id = ?', q.id);
+  assert.strictEqual(items.length, 1);
+  assert.deepStrictEqual(JSON.parse(items[0].sizes), { M: 10, L: 14 });
+  const designs = sql('SELECT * FROM designs WHERE quote_id = ?', q.id);
+  assert.deepStrictEqual(designs.map(d => [d.location, d.method_id, d.level_index]), [['Full front', 'screen', 1]]);
+  assert.match(designs[0].notes, /Customer's size: about 12 × [\d.]+ in/);
+  assert.strictEqual(sql("SELECT COUNT(*) n FROM mockups WHERE quote_id = ? AND status = 'approved'", q.id)[0].n, 1);
+  assert.match(sql('SELECT original_name FROM request_files WHERE quote_id = ?', q.id)[0].original_name, /Full front - logo\.png/);
+  assert.ok(sql("SELECT COUNT(*) n FROM notifications WHERE message LIKE 'New website order%'")[0].n >= 1);
+  // The cart is emptied; the order shows on the staff Website page.
+  assert.match(await (await buyer.get('/site/cart')).text(), /Your cart is empty/);
+  const staff = await (await global.owner.get('/website')).text();
+  assert.match(staff, /Recent website orders[\s\S]*Jo Buyer[\s\S]*Paid/);
+});
+
+test('a webhook for a different amount doesn\'t create an order', async () => {
+  const g = prod('Gildan', '5000');
+  const v = client('203.0.113.14');
+  await v.json('/site/cart/add', { productId: g.id, colorKey: g.d.colors[0].key, sizes: { L: 12 }, placements: [{ loc: 'left-chest', method: 'screen', inks: 1, art: artId }] });
+  const r = await v.post('/site/checkout', { name: 'Sly', email: 'sly@example.com' });
+  assert.strictEqual(r.status, 303);
+  const o = sql('SELECT * FROM site_orders ORDER BY id DESC LIMIT 1')[0];
+  const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: o.session, payment_status: 'paid', amount_total: 100 } } });
+  await fetch(B + '/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': sign(body) }, body });
+  assert.strictEqual(sql('SELECT quote_id FROM site_orders WHERE id = ?', o.id)[0].quote_id, null);
+});
+
+test('staff can adjust a product\'s print areas; bad boxes are ignored', async () => {
+  const g = prod('Gildan', '5000');
+  const page = await (await global.owner.get(`/website/products/${g.id}/areas`)).text();
+  assert.match(page, /Full front/);
+  await global.owner.post(`/website/products/${g.id}/areas`, { areas: JSON.stringify({ 'left-chest': { x: 50, y: 20, w: 15, h: 15 }, 'full-front': { x: 90, y: 0, w: 40, h: 40 } }) });
+  const d = designerData(await (await fetch(`${B}/site/p/${g.slug}`)).text());
+  assert.deepStrictEqual(d.locs.find(l => l.key === 'left-chest').box, { x: 50, y: 20, w: 15, h: 15 });
+  assert.deepStrictEqual(d.locs.find(l => l.key === 'full-front').box, { x: 31, y: 27, w: 38, h: 38 }, 'off the photo: standard box kept');
+  await global.owner.post(`/website/products/${g.id}/areas`, { reset: '1' });
+  assert.strictEqual(sql('SELECT areas FROM site_products WHERE id = ?', g.id)[0].areas, null);
+  // Not for the public.
+  const r = await fetch(`${B}/website/products/${g.id}/areas`, { redirect: 'manual' });
+  assert.strictEqual(r.status, 302);
+});
+
+test('cart and checkout work on the website\'s own address', async () => {
+  const res = await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: PORT, path: '/cart', headers: { host: 'aspenbrandworks.com', 'x-forwarded-for': '203.0.113.60' } }, r => {
+      let b = ''; r.on('data', d => { b += d; }); r.on('end', () => resolve({ status: r.statusCode, body: b }));
+    }).on('error', reject);
+  });
+  assert.strictEqual(res.status, 200);
+  assert.match(res.body, /Your cart is empty/);
+  assert.match(res.body, /href="\/cart"/);
+});

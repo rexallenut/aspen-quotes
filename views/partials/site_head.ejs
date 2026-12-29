@@ -7,7 +7,7 @@
 <meta name="description" content="<%= site.sub %>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/site.css?v=2">
+<link rel="stylesheet" href="/static/site.css?v=4">
 <% if (shop.logo) { %><link rel="icon" href="/logo"><% } %>
 </head>
 <body class="site">
@@ -25,6 +25,7 @@
     </nav>
     <div class="headtools">
       <a href="<%= siteBase %>/search" class="iconbtn" aria-label="Search all apparel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20 L16 16"/></svg></a>
+      <a href="<%= siteBase %>/cart" class="iconbtn carticon" aria-label="Cart<%= locals.cartCount ? `, ${cartCount} item${cartCount === 1 ? '' : 's'}` : '' %>"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 7h14l-1.4 12.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8Z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg><% if (locals.cartCount) { %><span class="cartn" id="cartn"><%= cartCount %></span><% } %></a>
       <a href="/request" class="pill dark">Request a quote</a>
     </div>
   </div>
