@@ -28,6 +28,7 @@
     $('quotebtn').href = a.dataset.quote;
     history.replaceState(null, '', a.href);
     if (state.view === 'back' && !c.back) state.view = 'front';
+    foldColors(true);
     showView(); sizesUI(); price();
   }));
 
@@ -106,6 +107,40 @@
   stageImg.addEventListener('load', drawBoxes);
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(drawBoxes, 150); });
 
+  // The logo's size in inches, as the customer drags the slider (same math as the price).
+  function inchesOf(l, pick) {
+    const art = pick.logo || state.logo, a = (art && art.aspect) || TYPICAL, k = pick.scale / 100;
+    let w = l.inches.w, h = w / a;
+    if (h > l.inches.h) { h = l.inches.h; w = h * a; }
+    return { w: Math.round(w * k * 10) / 10, h: Math.round(h * k * 10) / 10 };
+  }
+  function sizeOut(key) {
+    const l = D.locs.find(x => x.key === key), p = state.picks.get(key);
+    const out = document.querySelector(`.loc[data-loc="${CSS.escape(key)}"] [data-sizeout]`);
+    if (!out || !l || !p || !l.inches) return;
+    const i = inchesOf(l, p);
+    out.textContent = `${i.w}″ × ${i.h}″`;
+  }
+  const refreshSizes = () => { for (const key of state.picks.keys()) sizeOut(key); };
+
+  // Colors fold up to the chosen one; "Change color" opens them again.
+  const swatchBox = $('swatches'), colorToggle = $('colortoggle');
+  function foldColors(fold) {
+    if (!swatchBox || !colorToggle) return;
+    swatchBox.classList.toggle('folded', fold);
+    colorToggle.hidden = false;
+    colorToggle.textContent = fold ? `Change color (${D.colors.length})` : 'Done';
+    colorToggle.setAttribute('aria-expanded', fold ? 'false' : 'true');
+  }
+  if (colorToggle) { colorToggle.addEventListener('click', () => foldColors(!swatchBox.classList.contains('folded'))); foldColors(true); }
+
+  // On a wide screen the price and Add to cart sit under the shirt (which stays on screen); on a phone, after the options.
+  const priceBox = $('pricebox'), dock = $('dock'), wide = window.matchMedia('(min-width: 900px)');
+  const placePrice = () => { if (!priceBox || !dock) return; if (wide.matches) dock.appendChild(priceBox); else $('pricehome').appendChild(priceBox); };
+  if (priceBox) { const home = document.createElement('div'); home.id = 'pricehome'; priceBox.parentNode.insertBefore(home, priceBox); home.appendChild(priceBox); }
+  wide.addEventListener ? wide.addEventListener('change', placePrice) : wide.addListener(placePrice);
+  placePrice();
+
   // ---------- spots ----------
   function locsUI() {
     $('locs').innerHTML = D.locs.map(l => `
@@ -115,7 +150,7 @@
           ${l.methods.length > 1 ? `<span class="seg" role="group" aria-label="Decoration">${l.methods.map(m => `<button type="button" data-method="${m}" aria-pressed="false">${esc(D.methods[m] || m)}</button>`).join('')}</span>`
             : `<span>${esc(D.methods[l.methods[0]] || l.methods[0])}</span>`}
           <label data-inkwrap>Ink colors <select data-inks>${[1, 2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label>
-          <label>Size <input type="range" min="30" max="100" step="5" value="100" data-scale aria-label="Logo size"></label>
+          <label>Size <input type="range" min="30" max="100" step="5" value="100" data-scale aria-label="Logo size"> <output data-sizeout class="sizeout"></output></label>
           <button type="button" class="linklike" data-center>Center it</button>
           <span><button type="button" class="linklike" data-other>Use a different logo here</button><input type="file" hidden data-otherfile accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff"></span>
           <span class="hint" data-othername></span>
@@ -127,7 +162,7 @@
       card.querySelectorAll('[data-method]').forEach(b => b.addEventListener('click', () => { const p = state.picks.get(key); if (p) { p.method = b.dataset.method; syncLoc(key); price(); } }));
       card.querySelector('[data-inks]').addEventListener('change', e => { const p = state.picks.get(key); if (p) { p.inks = Number(e.target.value); p.inksSet = true; price(); } });
       const sc = card.querySelector('[data-scale]');
-      sc.addEventListener('input', e => { const p = state.picks.get(key); if (p) { p.scale = Number(e.target.value); drawBoxes(); price(); } });
+      sc.addEventListener('input', e => { const p = state.picks.get(key); if (p) { p.scale = Number(e.target.value); drawBoxes(); sizeOut(key); price(); } });
       card.querySelector('[data-center]').addEventListener('click', () => { const p = state.picks.get(key); if (p) { p.fx = 0.5; p.fy = 0.5; drawBoxes(); } });
       const of = card.querySelector('[data-otherfile]');
       card.querySelector('[data-other]').addEventListener('click', () => of.click());
@@ -135,7 +170,7 @@
         if (!of.files[0]) return;
         const p = state.picks.get(key); if (!p) return;
         const up = await upload(of.files[0], card.querySelector('[data-othername]'));
-        if (up) { p.logo = up; if (!p.inksSet) p.inks = inksFor(up); syncLoc(key); drawBoxes(); price(); }
+        if (up) { p.logo = up; if (!p.inksSet) p.inks = inksFor(up); syncLoc(key); drawBoxes(); sizeOut(key); price(); }
       });
     });
   }
@@ -157,6 +192,7 @@
     card.querySelectorAll('[data-method]').forEach(b => b.setAttribute('aria-pressed', b.dataset.method === p.method ? 'true' : 'false'));
     card.querySelector('[data-inkwrap]').hidden = p.method !== 'screen';
     card.querySelector('[data-scale]').value = p.scale;
+    sizeOut(key);
     card.querySelector('[data-inks]').value = String(p.inks);
     card.querySelector('[data-othername]').textContent = p.logo ? `Logo here: ${p.logo.name}` : '';
   }
@@ -320,7 +356,7 @@
       ${p.colors.length ? `<div>${p.photo ? 'This looks like a photo or has shading, so screen printing may need extra colors. We\'ll confirm.' : `We count <strong>${p.colors.length} color${p.colors.length === 1 ? '' : 's'}</strong> in your logo`} ${sw}</div>` : ''}
       ${p.cut ? `<label class="check"><input type="checkbox" id="nobg" ${logo.nobg ? 'checked' : ''}> Remove the background <span class="sw" style="background:${p.bg}"></span> around my logo</label>` : ''}`;
     const nb = $('nobg');
-    if (nb) nb.addEventListener('change', () => { logo.nobg = nb.checked; useVariant(logo); refreshThumb(logo); drawBoxes(); });
+    if (nb) nb.addEventListener('change', () => { logo.nobg = nb.checked; useVariant(logo); refreshThumb(logo); drawBoxes(); refreshSizes(); });
   }
   function refreshThumb(logo) {
     drop.querySelectorAll('img').forEach(i => i.remove());
@@ -335,7 +371,7 @@
     // Screen print spots start with the logo's color count (unless the customer already picked one).
     for (const [key, p] of state.picks) if (!p.logo && !p.inksSet) { p.inks = inksFor(up); syncLoc(key); }
     if (!state.picks.size && D.locs.length) toggle((D.locs.find(l => l.key === 'left-chest' || l.key === 'front') || D.locs[0]).key);
-    drawBoxes(); price();
+    drawBoxes(); refreshSizes(); price();
   }
   fileIn.addEventListener('change', () => fileIn.files[0] && mainLogo(fileIn.files[0]));
   ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));

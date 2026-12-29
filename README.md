@@ -404,3 +404,9 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - Admin → Payments & deposits → Credit card fee: a % (at most 3%, Visa's limit) for the customer types you tick (Wholesale by default). It's off until you set it.
 - The fee shows on the pay button, on Stripe's page as its own line, and on "Take a card payment" in the shop. Payments show the fee beside the amount; the invoice balance is unaffected.
 - Fees aren't allowed on debit or prepaid cards: after each payment the app asks Stripe what kind of card it was and refunds the fee automatically if it wasn't a credit card.
+
+## Version 16.2.1: Designer fits on a desktop screen
+- On wide screens (900px and up) the shirt preview, price and Add to cart stay on screen while the options scroll beside them, so the logo can be seen while sizing it. Add to cart no longer floats over the options.
+- The size slider shows the logo's size in inches (for example 3.5″ × 1.5″) and updates as it moves.
+- Colors fold down to the chosen one; "Change color" opens them all again, and picking one folds them back.
+- Phones keep the normal scrolling layout, with the price and Add to cart after the options.
