@@ -311,6 +311,8 @@ app.post('/login', (req, res) => {
     res.redirect(returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/dashboard');
   });
 });
+// Public page describing the sign-in code texts (Twilio's toll-free verification asks for an opt-in and privacy link).
+app.get('/sms', (req, res) => res.set('Cache-Control', 'public, max-age=600').render('sms_terms', { shop: shopInfo() }));
 app.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/login')));
 
 app.get('/', (req, res) => res.redirect(req.user ? '/dashboard' : '/login'));
@@ -373,6 +375,8 @@ app.post('/team/:id/toggle', requireLogin, requirePerm('manage_team'), (req, res
   const tgt = db.prepare('SELECT position FROM users WHERE id = ?').get(id);
   if (tgt && tgt.position === 'owner' && req.user.position !== 'owner') { flash(req, 'err', 'Only an owner can change an owner\'s account.'); return res.redirect('/team'); }
   db.prepare('UPDATE users SET active = 1 - active WHERE id = ?').run(id);
+  // Someone who leaves: their texting number is removed (the texting terms page promises this).
+  db.prepare('UPDATE users SET sms_phone = NULL WHERE id = ? AND active = 0').run(id);
   sessionStore.destroyForUser(id);
   res.redirect('/team');
 });

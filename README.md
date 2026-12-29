@@ -340,3 +340,10 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - **One-time sign-in code.** Team → 🔑 One-time code makes an 8-digit code (shown once; works once, within 24 hours). Tell it to the employee in person or by phone; they choose "Code from the owner". It's the backup for anyone who's stuck.
 - **"This is the shop" button.** Admin → Sign-in security lists recent sign-ins that were asked for a code, with their internet address. If one was at the shop, click "This is the shop: add it". The code page also shows the person their address.
 - The old dead end ("There's no way to send you a code yet") is gone.
+
+## Version 15.8.1: Ready for Twilio toll-free verification
+
+- New public page /sms: what the sign-in texts are, how employees opt in (with a picture of the form), a sample message, STOP/HELP, and the texting privacy statement. Use it for both links in Twilio's toll-free verification form.
+- Consent wording under the phone number box on My account and on the Team page; the first text includes "Msg&data rates may apply. Reply STOP to opt out, HELP for help."
+- Deactivating an employee removes their texting number.
+- Setup steps under Admin → Sign-in security now describe the toll-free route.
