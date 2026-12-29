@@ -410,3 +410,12 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - The size slider shows the logo's size in inches (for example 3.5″ × 1.5″) and updates as it moves.
 - Colors fold down to the chosen one; "Change color" opens them all again, and picking one folds them back.
 - Phones keep the normal scrolling layout, with the price and Add to cart after the options.
+
+## Version 16.2.2: Full front or left chest
+- On the designer, Full front and Left chest are either-or: ticking one unticks the other, with a short note. The back can still be added. The server enforces it too.
+
+## Version 16.2.3: Suggestions while typing
+- Type 2 or more letters in a search box and matching people (with their company), companies and orders pop up; click one (or use the arrow keys and Enter) to open it. Matches a name, email or phone number anywhere in it ("mi" finds Mike, Mikayla and Smith).
+- Works in the top search box, on the Search page, on Customers, and on New quote, where picking a person fills in the customer and who's ordering.
+- Each person only sees what their position allows (production staff get order numbers, not customer details). Archived customers aren't suggested.
+- The full search results page now also finds companies by any of their people.

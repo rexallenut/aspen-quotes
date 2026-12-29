@@ -141,6 +141,13 @@
   wide.addEventListener ? wide.addEventListener('change', placePrice) : wide.addListener(placePrice);
   placePrice();
 
+  // A short message under the spots that fades after a few seconds.
+  let noteTimer;
+  function note(text) {
+    const n = $('locnote'); if (!n) return;
+    n.textContent = text; clearTimeout(noteTimer); noteTimer = setTimeout(() => { n.textContent = ''; }, 6000);
+  }
+
   // ---------- spots ----------
   function locsUI() {
     $('locs').innerHTML = D.locs.map(l => `
@@ -178,7 +185,14 @@
     const l = D.locs.find(x => x.key === key);
     if (state.picks.has(key)) state.picks.delete(key);
     else {
-      if (state.picks.size >= MAX) { $('problem').textContent = `You can pick up to ${MAX} spots online. For more, request a quote.`; syncLoc(key); return; }
+      const swapping = l.group && D.locs.some(o => o.key !== key && o.group === l.group && state.picks.has(o.key));
+      if (state.picks.size >= MAX && !swapping) { $('problem').textContent = `You can pick up to ${MAX} spots online. For more, request a quote.`; syncLoc(key); return; }
+      // Full front and left chest: only one. Picking one unticks the other.
+      if (l.group) for (const other of D.locs) if (other.key !== key && other.group === l.group && state.picks.has(other.key)) {
+        state.picks.delete(other.key); syncLoc(other.key);
+        $('problem').textContent = '';
+        note(`${other.name} was swapped for ${l.name}. You can have one or the other on the front.`);
+      }
       state.picks.set(key, { method: l.methods[0], inks: inksFor(state.logo), scale: l.scale || 100, logo: null, fx: 0.5, fy: l.fy == null ? 0.5 : l.fy });
       if (l.view !== state.view && (l.view === 'front' || state.color.back)) { state.view = l.view; showView(); }
     }
