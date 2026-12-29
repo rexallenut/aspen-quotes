@@ -55,9 +55,10 @@
         <div class="label">2. Your logo</div>
         <label class="drop" id="drop">
           <input type="file" id="logofile" accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff">
-          <span id="droptext"><strong>Upload your logo</strong><br><span class="muted">PNG, JPG, SVG, PDF, AI, EPS or PSD, up to 25 MB</span></span>
+          <span id="droptext"><strong>Upload your logo</strong><br><span class="muted">PNG, JPG, SVG, PDF or AI shows on the shirt. EPS and PSD work too. Up to 25 MB.</span></span>
         </label>
         <p class="hint" id="logomsg" role="status"></p>
+        <div class="logoinfo" id="logoinfo"></div>
       </div>
 
       <div>
@@ -110,5 +111,5 @@
   </section>
   <% } %>
 </div>
-<% if (canDesign) { %><script src="/static/designer.js?v=3" defer></script><% } %>
+<% if (canDesign) { %><script src="/static/designer.js?v=4" defer></script><% } %>
 <%- include('partials/site_foot') %>

@@ -4,7 +4,7 @@
   <div class="row"><% if (can('manage_settings')) { %><a class="btn" href="/customers/import">Import from Printavo / spreadsheet</a><% } %><a class="btn primary" href="/customers/new">+ New customer</a></div>
 </div>
 <form class="row filters" method="get">
-  <input name="q" value="<%= q %>" placeholder="Search name, company, email, phone">
+  <input name="q" value="<%= q %>" placeholder="Search company, person, email, phone">
   <select name="type" onchange="this.form.submit()">
     <option value="">All types</option>
     <% PRICE_TYPES.forEach(t => { %><option value="<%= t.id %>" <%= type === t.id ? 'selected' : '' %>><%= t.name %></option><% }) %>
@@ -16,13 +16,13 @@
 <% if (archived) { %><div class="flash archived-banner">Archived customers. They're hidden from the customer list and from the picker on new quotes. Their quotes, jobs and invoices aren't affected.</div><% } %>
 <%- include('partials/archivebar', { kind: 'customers', archived, back: archived ? '/customers?archived=1' : '/customers' }) %>
 <table class="list">
-  <thead><tr><% if (can('archive')) { %><th class="pick"><input type="checkbox" id="bulkall" form="bulkform" title="Select all" onclick="event.stopPropagation()"></th><% } %><th>Name</th><th>Company</th><th>Type</th><th>Email</th><th>Phone</th><th class="num">Quotes</th></tr></thead>
+  <thead><tr><% if (can('archive')) { %><th class="pick"><input type="checkbox" id="bulkall" form="bulkform" title="Select all" onclick="event.stopPropagation()"></th><% } %><th>Customer</th><th>People</th><th>Type</th><th>Email</th><th>Phone</th><th class="num">Quotes</th></tr></thead>
   <tbody>
   <% customers.forEach(c => { %>
     <tr class="clickable" onclick="location='/customers/<%= c.id %>'">
       <% if (can('archive')) { %><td class="pick" onclick="event.stopPropagation()"><input type="checkbox" name="ids" value="<%= c.id %>" form="bulkform"></td><% } %>
-      <td><a href="/customers/<%= c.id %>"><%= c.name %></a><% if (c.tax_exempt) { %> <span class="tag">Tax exempt</span><% } %></td>
-      <td><%= c.company %></td>
+      <td><a href="/customers/<%= c.id %>"><strong><%= c.company || c.name %></strong></a><% if (c.tax_exempt) { %> <span class="tag">Tax exempt</span><% } %></td>
+      <td class="small"><%= c.people || '' %></td>
       <td><span class="type type-<%= c.price_type %>"><%= typeName(c.price_type) %></span></td>
       <td><%= c.email %></td><td><%= c.phone %></td><td class="num"><%= c.quote_count %></td>
     </tr>

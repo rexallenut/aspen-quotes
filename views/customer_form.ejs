@@ -3,9 +3,10 @@
 <div class="card" style="max-width:640px">
   <% if (error) { %><div class="flash err"><%= error %></div><% } %>
   <form method="post" action="<%= c.id ? '/customers/' + c.id : '/customers' %>" class="stack">
+    <% if (c.id) { %><p class="small muted" style="margin:0">Add more people who order for this customer on the customer page, under People.</p><% } %>
     <div class="grid2">
-      <label>Contact name <input name="name" value="<%= c.name || '' %>" required></label>
-      <label>Company / organization <input name="company" value="<%= c.company || '' %>"></label>
+      <label>Company / organization <input name="company" value="<%= c.company || '' %>" placeholder="Leave blank for a person"></label>
+      <label>Main contact name <input name="name" value="<%= c.name || '' %>" required></label>
       <label>Email <input type="email" name="email" value="<%= c.email || '' %>"></label>
       <label>Mobile phone (for texts) <input type="tel" name="phone" value="<%= c.phone || '' %>"></label>
     </div>

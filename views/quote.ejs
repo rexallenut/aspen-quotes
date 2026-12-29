@@ -4,7 +4,7 @@
     <div class="stagebar"><span class="<%= q.stage === 'quote' ? 'on' : 'done' %>">Quote</span><span class="<%= q.stage === 'job' ? 'on' : q.stage === 'invoice' ? 'done' : '' %>">Job</span><span class="<%= q.stage === 'invoice' ? 'on' : '' %>">Invoice</span><% if (q.paid_at) { %><span class="done">Paid</span><% } %></div>
     <h1><%= stageName %> #<%= q.number %><% if (q.title) { %> <span class="muted">· <%= q.title %></span><% } %></h1>
     <p class="muted">
-      <a href="/customers/<%= customer.id %>"><%= customer.name %></a><%= customer.company ? ' · ' + customer.company : '' %>
+      <a href="/customers/<%= customer.id %>"><%= customer.company || customer.name %></a><% if (customer.company) { %> · <% const people = locals.contacts || [], who = locals.contact; %><% if (people.length > 1 && can('edit_quotes', 'edit_invoices')) { %><form method="post" action="/quotes/<%= q.id %>/contact" class="noprint" style="display:inline"><select name="contact_id" onchange="this.form.submit()" title="Who ordered this" style="padding:2px 6px; font-size:inherit"><% people.forEach(k => { %><option value="<%= k.id %>" <%= who && who.id === k.id ? 'selected' : '' %>>Ordered by <%= k.name %></option><% }) %></select></form><span class="printonly"><%= customer.name %></span><% } else { %>ordered by <%= customer.name %><% } %><% } %>
       · <span class="type type-<%= q.price_type %>"><%= typeName(q.price_type) %> pricing</span>
       · <span class="status s-<%= q.status %>"><%= STATUS_LABELS[q.status] %></span>
     </p>
@@ -120,22 +120,60 @@
     <div><div class="label">Design colors</div><%= r.design_colors || '—' %></div>
   </div>
   <% if (r.details) { %><div style="margin-top:12px"><div class="label">Customer's notes</div><div class="pre reqdetails"><%= r.details %></div></div><% } %>
-  <% if (requestFiles.length) { %>
-  <div style="margin-top:12px"><div class="label">Artwork</div>
-    <div class="row">
-    <% requestFiles.forEach(f => { const img = /^image\/(png|jpeg|webp|gif)$/.test(f.mime); %>
-      <div class="reqfile">
-        <% if (img) { %><a href="/files/requests/<%= f.id %>?view=1" target="_blank"><img src="/files/requests/<%= f.id %>?view=1" alt=""></a><% } %>
-        <a href="/files/requests/<%= f.id %>"><%= f.original_name %></a> <span class="muted small"><%= Math.max(1, Math.round((f.size || 0) / 1024)) %> KB</span>
-      </div>
-    <% }) %>
-    </div>
-  </div>
-  <% } %>
   <% if (r.artwork_url) { %><p class="small"><strong>Artwork link from the customer:</strong> <code style="word-break:break-all"><%= r.artwork_url %></code><br><span class="muted">Not a clickable link on purpose: copy it into your browser only if it looks like a normal file-sharing site (Google Drive, Dropbox…).</span></p><% } %>
   <% if (r.page === 'AI assistant') { %><p class="muted small">Sent through an AI assistant. Double-check details with the customer before quoting.</p><% } %>
   <% if (r.source) { %><p class="muted small">Heard about us: <%= r.source %></p><% } %>
 </section>
+<% } %>
+<% if (requestFiles.length) { %>
+<section class="card noprint" id="artwork">
+  <div class="pagehead"><h2 style="margin:0">Customer's artwork (<%= requestFiles.length %>)</h2>
+    <a class="btn" href="/files/requests/quote/<%= q.id %>.zip">⬇ Download all</a></div>
+  <p class="small muted" style="margin:4px 0 10px">The checkered background shows where the logo is see-through. Downloads are the customer's original files.</p>
+  <div class="artgrid">
+  <% requestFiles.forEach(f => {
+       const ext = (String(f.original_name || '').match(/\.([a-z0-9]+)$/i) || [])[1] || '';
+       const raster = /^image\/(png|jpeg|webp|gif)$/.test(f.mime);
+       let info = null; try { info = f.info ? JSON.parse(f.info) : null; } catch {}
+       const pdfish = !f.preview_file && /^(pdf|ai)$/i.test(ext); %>
+    <div class="artfile">
+      <a class="artthumb" href="<%= raster ? `/files/requests/${f.id}?view=1` : f.preview_file ? `/files/requests/${f.id}/preview` : `/files/requests/${f.id}` %>" target="_blank">
+        <% if (f.preview_file) { %><img src="/files/requests/<%= f.id %>/preview" alt="">
+        <% } else if (raster) { %><img src="/files/requests/<%= f.id %>?view=1" alt="">
+        <% } else if (pdfish) { %><canvas data-pdf="/files/requests/<%= f.id %>?view=1"></canvas><span class="artext"><%= ext.toUpperCase() %></span>
+        <% } else { %><span class="artext big"><%= (ext || 'file').toUpperCase() %></span><% } %>
+      </a>
+      <div class="small"><strong><%= f.original_name %></strong></div>
+      <div class="small muted"><%= Math.max(1, Math.round((f.size || 0) / 1024)) %> KB<% if (raster && info && info.width) { %> · <%= info.width %>×<%= info.height %> px<% } %></div>
+      <% if (info) { %>
+        <div class="small">
+          <% if (info.transparent) { %><span class="tag">See-through background</span><% } else if (info.solidBg) { %><span class="tag warn">Solid background <span class="sw" style="background:<%= info.solidBg %>"></span></span><% } %>
+          <% if (info.colors && info.colors.length) { %><div style="margin-top:4px"><%= info.photo ? 'Many colors (photo or shading)' : info.colors.length + ' color' + (info.colors.length === 1 ? '' : 's') %>: <% info.colors.forEach(c => { %><span class="sw" title="<%= c %>" style="background:<%= c %>"></span><% }) %></div><% } %>
+        </div>
+      <% } %>
+      <a class="btn small" href="/files/requests/<%= f.id %>">⬇ Download</a>
+    </div>
+  <% }) %>
+  </div>
+</section>
+<% if (requestFiles.some(f => !f.preview_file && /\.(pdf|ai)$/i.test(f.original_name || ''))) { %>
+<script type="module">
+  const cs = document.querySelectorAll('canvas[data-pdf]');
+  if (cs.length) {
+    const pdfjs = await import('/static/vendor/pdfjs/pdf.min.js');
+    pdfjs.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/pdf.worker.min.js';
+    for (const c of cs) {
+      try {
+        const doc = await pdfjs.getDocument({ url: c.dataset.pdf, isEvalSupported: false }).promise;
+        const page = await doc.getPage(1), v0 = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: Math.min(3, 400 / Math.max(v0.width, v0.height)) });
+        c.width = v.width; c.height = v.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: v, background: 'rgba(0,0,0,0)' }).promise;
+        c.nextElementSibling && c.nextElementSibling.remove();
+      } catch { c.remove(); }
+    }
+  }
+</script>
+<% } %>
 <% } %>
 <!-- ================= STAGE PANEL ================= -->
 <section class="card workflow" id="workflow">
@@ -550,7 +588,7 @@
     <thead><tr><th>Date</th><th>Method</th><th>Note</th><th>Recorded by</th><th class="num">Amount</th><th></th></tr></thead>
     <% payments.forEach(p => { %>
       <tr><td><%= fmtDay(p.paid_on) %></td><td><%= p.method || '' %></td><td class="small"><%= p.note || '' %></td><td class="small muted"><%= p.by_name || '' %></td>
-        <td class="num"><%= money(p.amount) %></td>
+        <td class="num"><%= money(p.amount) %><% if (p.fee > 0) { %><div class="small muted">+ <%= money(p.fee) %> card fee</div><% } %></td>
         <td><% if (can('void_invoices')) { %><form method="post" action="/quotes/<%= q.id %>/payments/<%= p.id %>/delete" onsubmit="return confirm('Delete this payment?')"><button class="link danger">Delete</button></form><% } %></td></tr>
     <% }) %>
   </table>
@@ -580,6 +618,7 @@
     <strong>Take a card payment in the shop:</strong>
     <span>$ <input type="number" step="0.01" min="0.50" max="<%= balance.toFixed(2) %>" name="amount" value="<%= suggest > 0 ? suggest.toFixed(2) : '' %>" style="width:110px" required></span>
     <button class="btn primary">Charge card<%= cardInfo.test ? ' (test)' : '' %></button>
+    <% if (locals.cardFeePct) { %><span class="small"><strong>+ <%= cardFeePct %>% card fee</strong> for this customer (refunded automatically for debit cards).</span><% } %>
     <span class="small muted">Opens Stripe's secure card page on this screen for the customer to type or tap their card. It records here automatically.</span>
   </form>
   <% } else if (!cardInfo.ready) { %><p class="small muted" style="margin-top:8px">Card payments in the shop turn on once Stripe is set up (Admin → Payments &amp; deposits).</p><% } %>

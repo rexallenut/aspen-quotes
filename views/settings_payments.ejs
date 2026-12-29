@@ -23,6 +23,16 @@
     <p class="small muted" style="margin:0">Staff can change it on any quote (% or $) in the Totals box. Charge accounts default to no deposit. 0% turns required deposits off.</p>
     <label class="check"><input type="checkbox" name="quotes" value="1" <%= s.quotes ? 'checked' : '' %>> <span><strong>Let customers pay the deposit by card</strong> from their quote link after approving</span></label>
     <label class="check"><input type="checkbox" name="invoices" value="1" <%= s.invoices ? 'checked' : '' %>> <span><strong>Invoice balances</strong> ("Pay now" on invoices)</span></label>
+    <fieldset style="border:1px solid var(--line); border-radius:8px; padding:10px 14px">
+      <legend><strong>Credit card fee</strong></legend>
+      <label>Add <span class="row" style="align-items:center; display:inline-flex"><input type="number" name="cardFeePercent" min="0" max="3" step="0.1" value="<%= s.cardFeePercent || 0 %>" style="width:80px"> %</span> when these customers pay by card:</label>
+      <div class="row" style="gap:14px; margin:6px 0">
+        <% PRICE_TYPES.forEach(t => { %><label class="check"><input type="checkbox" name="cardFeeTypes" value="<%= t.id %>" <%= (s.cardFeeTypes || []).includes(t.id) ? 'checked' : '' %>> <%= t.name %></label><% }) %>
+      </div>
+      <p class="small muted" style="margin:0">0 turns it off. The fee shows on the pay button and on Stripe's page, and applies online and to "Take a card payment" in the shop.
+        Card rules: at most <strong>3%</strong> (Visa's limit), and <strong>no fee on debit or prepaid cards</strong>. The app asks Stripe what kind of card was used and refunds the fee automatically if it wasn't a credit card.
+        Before turning this on, tell Stripe you're adding a card fee (Visa asks for 30 days' notice to your processor) and put a sign at the counter.</p>
+    </fieldset>
     <button class="btn primary">Save</button>
   </form>
 </section>

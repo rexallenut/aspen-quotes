@@ -5,8 +5,16 @@
   <form method="post" action="/quotes" class="stack">
     <label>Customer
       <select name="customer_id" required>
-        <option value="">Choose a customer…</option>
-        <% customers.forEach(c => { %><option value="<%= c.id %>" <%= preselect === c.id ? 'selected' : '' %>><%= c.name %><%= c.company ? ' · ' + c.company : '' %></option><% }) %>
+        <option value="">Choose a customer and who's ordering…</option>
+        <% customers.forEach(c => { const label = c.company || c.name; %>
+          <% if (c.people.length > 1) { %>
+            <optgroup label="<%= label %>">
+              <% c.people.forEach(k => { %><option value="<%= c.id %>:<%= k.id %>" <%= preselect === c.id && (preContact ? preContact === k.id : k.is_primary) ? 'selected' : '' %>><%= label %> · <%= k.name %><%= k.title ? ' (' + k.title + ')' : '' %></option><% }) %>
+            </optgroup>
+          <% } else { %>
+            <option value="<%= c.id %><%= c.people[0] ? ':' + c.people[0].id : '' %>" <%= preselect === c.id ? 'selected' : '' %>><%= label %><%= c.company && c.people[0] ? ' · ' + c.people[0].name : '' %></option>
+          <% } %>
+        <% }) %>
       </select>
     </label>
     <label>Title (optional) <input name="title" placeholder="e.g. Spring league tees"></label>

@@ -48,7 +48,7 @@ test.before(async () => {
   await owner.post('/setup', { shop_name: 'Aspen Brand Works', name: 'Rex', email: 'rex@example.com', password: 'correct-horse-1' });
   await owner.post('/website/starter');
   for (let i = 0; i < 150; i++) {
-    if (sql("SELECT COUNT(*) n FROM site_products WHERE load_state = 'ok' AND style IN ('5000', '112')")[0].n >= 2
+    if (sql("SELECT COUNT(*) n FROM site_products WHERE load_state = 'ok' AND style IN ('5000', '112', 'K500') AND data LIKE '%\"front\"%'")[0].n >= 3
       && !sql("SELECT COUNT(*) n FROM site_products WHERE load_state IN ('waiting','loading')")[0].n) break;
     await new Promise(r => setTimeout(r, 100));
   }
@@ -123,6 +123,17 @@ test('logo upload takes artwork files only', async () => {
   const bad = await v.multipart('/site/art', fd);
   assert.strictEqual(bad.status, 400);
   assert.strictEqual(sql("SELECT COUNT(*) n FROM site_art WHERE kind = 'art'")[0].n, 1);
+  // The browser sends a picture of the logo and what it found (colors, background).
+  const ok2 = await v.json(`/site/art/${artId}/preview`, { image: 'data:image/png;base64,' + PNG.toString('base64'),
+    info: { colors: ['#1f2a44', '#e3a93b', 'javascript:alert(1)'], transparent: true, solidBg: null, width: 600, height: 400 } });
+  assert.deepStrictEqual(ok2, { ok: true });
+  const art = sql('SELECT * FROM site_art WHERE token = ?', artId)[0];
+  assert.match(art.preview_file, /^site-art-preview-[\w-]+\.png$/);
+  assert.deepStrictEqual(JSON.parse(art.info).colors, ['#1f2a44', '#e3a93b'], 'only real colors are kept');
+  // Not a PNG: refused, nothing changes.
+  assert.ok((await v.json(`/site/art/${artId}/preview`, { image: 'data:image/png;base64,PHN2Zz4=', info: {} })).error);
+  assert.deepStrictEqual({ ...sql('SELECT preview_file, info FROM site_art WHERE token = ?', artId)[0] }, { preview_file: art.preview_file, info: art.info });
+  assert.strictEqual((await fetch(`${B}/site/art/nope/preview`, { method: 'POST', headers: { 'content-type': 'application/json', origin: B }, body: '{}' })).status, 404);
 });
 
 let buyer, orderToken, session;
@@ -197,7 +208,22 @@ test('checkout sends the exact total to Stripe; paying makes an approved quote o
   assert.match(designs[0].notes, /Customer's size: about 12 × [\d.]+ in/);
   assert.match(designs[0].notes, /Placed centered side to side, [\d.]+ in below the top of the area \(print area 12 × 12 in\)/);
   assert.strictEqual(sql("SELECT COUNT(*) n FROM mockups WHERE quote_id = ? AND status = 'approved'", q.id)[0].n, 1);
-  assert.match(sql('SELECT original_name FROM request_files WHERE quote_id = ?', q.id)[0].original_name, /Full front - logo\.png/);
+  const rf = sql('SELECT * FROM request_files WHERE quote_id = ?', q.id)[0];
+  assert.match(rf.original_name, /Full front - logo\.png/);
+  assert.ok(rf.preview_file && JSON.parse(rf.info).transparent);
+  // Staff see the artwork on the quote, and can download it all at once.
+  const qp = await (await global.owner.get(`/quotes/${q.id}`)).text();
+  assert.match(qp, /Customer's artwork \(1\)[\s\S]*See-through background[\s\S]*2 colors/);
+  assert.match(qp, new RegExp(`href="/files/requests/quote/${q.id}\\.zip"`));
+  const zip = await global.owner.get(`/files/requests/quote/${q.id}.zip`);
+  assert.strictEqual(zip.headers.get('content-type'), 'application/zip');
+  const zb = Buffer.from(await zip.arrayBuffer());
+  assert.strictEqual(zb.readUInt32LE(0), 0x04034b50);
+  assert.ok(zb.includes(Buffer.from('Full front - logo.png')));
+  const method = zb.readUInt16LE(8), csize = zb.readUInt32LE(18), nlen = zb.readUInt16LE(26), packed = zb.subarray(30 + nlen, 30 + nlen + csize);
+  assert.deepStrictEqual(method ? require('node:zlib').inflateRawSync(packed) : packed, PNG, 'the original file is inside');
+  assert.strictEqual((await global.owner.get(`/files/requests/${rf.id}/preview`)).headers.get('content-type'), 'image/png');
+  assert.strictEqual((await fetch(`${B}/files/requests/quote/${q.id}.zip`, { redirect: 'manual' })).status, 302, 'not public');
   assert.ok(sql("SELECT COUNT(*) n FROM notifications WHERE message LIKE 'New website order%'")[0].n >= 1);
   // The cart is emptied; the order shows on the staff Website page.
   assert.match(await (await buyer.get('/site/cart')).text(), /Your cart is empty/);

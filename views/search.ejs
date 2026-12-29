@@ -17,7 +17,7 @@
       <tr class="<%= o.archived_at ? 'muted' : '' %>">
         <td><a href="/quotes/<%= o.id %>"><strong>#<%= o.number %></strong></a></td>
         <td><span class="stagechip s-<%= o.stage %>"><%= o.stageName %></span><% if (o.archived_at) { %> <span class="small">Archived</span><% } %></td>
-        <td><%= o.customer_name %><% if (o.customer_company) { %><div class="small muted"><%= o.customer_company %></div><% } %></td>
+        <td><%= o.customer_company || o.customer_name %><% if (o.customer_company) { %><div class="small muted"><%= o.customer_name %></div><% } %></td>
         <td><a href="/quotes/<%= o.id %>"><%= o.title || '(untitled)' %></a></td>
         <td class="small"><%= o.statusText %></td>
         <td class="small nowrap"><%= o.due_date ? fmtDay(o.due_date) : '—' %></td>

@@ -1,8 +1,8 @@
 <%- include('partials/header') %>
 <div class="pagehead">
   <div>
-    <h1><%= c.name %></h1>
-    <p class="muted"><%= c.company %>
+    <h1><%= c.company || c.name %></h1>
+    <p class="muted"><%= c.company ? 'Main contact: ' + c.name : 'Person' %>
       · <span class="type type-<%= c.price_type %>"><%= typeName(c.price_type) %></span>
       <% if (c.tax_exempt) { %> <span class="tag">Tax exempt</span><% } %></p>
   </div>
@@ -43,6 +43,65 @@
   </div>
   <% if (c.notes) { %><div style="margin-top:12px"><div class="label">Internal notes</div><span class="pre"><%= c.notes %></span></div><% } %>
 </div>
+<section class="card" id="people">
+  <div class="pagehead"><h2 style="margin:0">People (<%= contacts.length %>)</h2>
+    <% if (can('edit_quotes')) { %><button type="button" class="btn small" onclick="document.getElementById('addperson').hidden = false; this.hidden = true">+ Add a person</button><% } %></div>
+  <p class="small muted" style="margin-top:4px">Everyone who orders for <%= c.company || c.name %>. Their orders all stay under this customer; each order remembers who placed it.</p>
+  <table class="list">
+    <thead><tr><th>Name</th><th>Title</th><th>Email</th><th>Phone</th><th class="num">Orders</th><% if (can('edit_quotes')) { %><th></th><% } %></tr></thead>
+    <tbody>
+    <% contacts.forEach(k => { %>
+      <tr>
+        <td><strong><%= k.name %></strong><% if (k.is_primary) { %> <span class="tag">Main contact</span><% } %><% if (k.notes) { %><div class="small muted"><%= k.notes %></div><% } %></td>
+        <td class="small"><%= k.title || '' %></td>
+        <td><% if (k.email) { %><a href="mailto:<%= k.email %>"><%= k.email %></a><% } %></td>
+        <td><%= k.phone || '' %></td>
+        <td class="num"><% if (k.orders) { %><a href="/customers/<%= c.id %>?person=<%= k.id %>#history"><%= k.orders %></a><% } else { %>0<% } %></td>
+        <% if (can('edit_quotes')) { %><td class="actions">
+          <form method="post" action="/quotes" style="display:inline"><input type="hidden" name="customer_id" value="<%= c.id %>:<%= k.id %>"><button class="btn small" title="New quote ordered by <%= k.name %>">+ Quote</button></form>
+          <details class="dropmenu" style="display:inline-block"><summary class="btn small">Edit ▾</summary>
+            <div class="dropmenu-list" style="padding:12px; min-width:300px">
+              <form method="post" action="/customers/<%= c.id %>/contacts/<%= k.id %>" class="stack">
+                <label>Name <input name="name" value="<%= k.name %>" required></label>
+                <label>Title <input name="title" value="<%= k.title || '' %>" placeholder="e.g. Buyer, Coach, Office manager"></label>
+                <label>Email <input type="email" name="email" value="<%= k.email || '' %>"></label>
+                <label>Phone <input type="tel" name="phone" value="<%= k.phone || '' %>"></label>
+                <label>Notes <input name="notes" value="<%= k.notes || '' %>"></label>
+                <button class="btn primary small">Save</button>
+              </form>
+              <% if (!k.is_primary) { %>
+              <div class="row" style="margin-top:8px">
+                <form method="post" action="/customers/<%= c.id %>/contacts/<%= k.id %>/primary"><button class="btn small">Make main contact</button></form>
+                <form method="post" action="/customers/<%= c.id %>/contacts/<%= k.id %>/delete" onsubmit="return confirm('Remove <%= k.name.replace(/'/g, '') %>? Their past orders stay with this customer.')"><button class="btn small">Remove</button></form>
+              </div>
+              <% } %>
+            </div>
+          </details>
+        </td><% } %>
+      </tr>
+    <% }) %>
+    <% if (!contacts.length) { %><tr><td colspan="6" class="empty">No people yet.</td></tr><% } %>
+    </tbody>
+  </table>
+  <% if (can('edit_quotes')) { %>
+  <form method="post" action="/customers/<%= c.id %>/contacts" class="row" id="addperson" hidden style="margin-top:12px; align-items:end; flex-wrap:wrap">
+    <label>Name <input name="name" required></label>
+    <label>Title <input name="title" placeholder="e.g. Buyer"></label>
+    <label>Email <input type="email" name="email"></label>
+    <label>Phone <input type="tel" name="phone"></label>
+    <button class="btn primary">Add person</button>
+  </form>
+  <% } %>
+  <% if (mergeTargets.length) { %>
+  <details style="margin-top:14px"><summary class="small">Is this a duplicate? Merge it into another customer</summary>
+    <form method="post" action="/customers/<%= c.id %>/merge" class="row" style="margin-top:8px; align-items:end" onsubmit="return confirm('Move all of this customer\'s people, quotes, jobs, invoices, webstores and statements to the customer you picked? This record will be archived.')">
+      <label>Merge into <select name="into" required><option value="">Choose…</option><% mergeTargets.forEach(t => { %><option value="<%= t.id %>"><%= t.company || t.name %><%= t.company ? ' (' + t.name + ')' : '' %></option><% }) %></select></label>
+      <button class="btn">Merge</button>
+    </form>
+    <p class="small muted">Use this when one company was entered as several customers (one per person). Its people become people of the company you pick, and all their orders move with them.</p>
+  </details>
+  <% } %>
+</section>
 <% if (locals.credit || can('set_credit')) { %>
 <section class="card" id="credit">
   <div class="pagehead"><h2>Charge account</h2></div>
@@ -75,14 +134,18 @@
   <% } %>
 </section>
 <% } %>
-<div class="pagehead" id="history" style="margin-top:18px"><h2 style="margin:0">Quotes, jobs &amp; invoices</h2></div>
+<div class="pagehead" id="history" style="margin-top:18px"><h2 style="margin:0">Quotes, jobs &amp; invoices</h2>
+  <% if (contacts.length > 1) { %>
+  <form method="get" class="row"><% if (show !== 'all') { %><input type="hidden" name="show" value="<%= show %>"><% } %>
+    <select name="person" onchange="this.form.submit()"><option value="">Everyone</option><% contacts.forEach(k => { %><option value="<%= k.id %>" <%= byPerson === k.id ? 'selected' : '' %>>Ordered by <%= k.name %></option><% }) %></select></form>
+  <% } %></div>
 <div class="tabs" style="margin:8px 0 10px">
   <% [['all', 'All'], ['quote', 'Quotes'], ['job', 'Jobs'], ['invoice', 'Invoices']].filter(([k]) => k !== 'invoice' || seeInv).forEach(([k, label]) => { %>
-    <a href="/customers/<%= c.id %><%= k === 'all' ? '' : '?show=' + k %>#history" class="<%= show === k ? 'on' : '' %>"><%= label %> <span class="count"><%= counts[k] %></span></a>
+    <a href="/customers/<%= c.id %>?<%= k === 'all' ? '' : 'show=' + k %><%= byPerson ? '&person=' + byPerson : '' %>#history" class="<%= show === k ? 'on' : '' %>"><%= label %> <span class="count"><%= counts[k] %></span></a>
   <% }) %>
 </div>
 <table class="list sortable">
-  <thead><tr><th title="The same number follows an order from quote to job to invoice">Order #</th><% if (show === 'all') { %><th>Type</th><% } %><th>Title</th><th>Status</th><th>Date</th><th class="num">Total</th><% if (seeInv && show !== 'quote') { %><th class="num">Balance</th><% } %><% if (can('edit_quotes')) { %><th class="nosort"></th><% } %></tr></thead>
+  <thead><tr><th title="The same number follows an order from quote to job to invoice">Order #</th><% if (show === 'all') { %><th>Type</th><% } %><th>Title</th><% if (contacts.length > 1) { %><th>Ordered by</th><% } %><th>Status</th><th>Date</th><th class="num">Total</th><% if (seeInv && show !== 'quote') { %><th class="num">Balance</th><% } %><% if (can('edit_quotes')) { %><th class="nosort"></th><% } %></tr></thead>
   <tbody>
   <% quotes.forEach(q => {
        const date = q.stage === 'invoice' ? q.invoiced_at : q.stage === 'job' ? (q.job_at || q.updated_at) : q.updated_at;
@@ -92,6 +155,7 @@
       <td data-sort="<%= q.number %>"><a href="/quotes/<%= q.id %>"><%= q.number %></a></td>
       <% if (show === 'all') { %><td><span class="tag stage-<%= q.stage %>"><%= STAGE_LABELS[q.stage] %></span></td><% } %>
       <td><%= q.title || '' %><%= q.archived_at ? ' (archived)' : '' %></td>
+      <% if (contacts.length > 1) { %><td class="small"><%= q.contact_name || '' %></td><% } %>
       <td>
         <% if (ps) { %><span class="status <%= ps.cls %>"><%= ps.label %></span><% if (late) { %> <span class="status s-changes_requested">Past due</span><% } %>
         <% } else if (q.stage === 'job') { %><span class="status s-approved"><%= JOB_STATUSES[q.job_status] || 'In progress' %></span>

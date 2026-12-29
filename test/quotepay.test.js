@@ -291,3 +291,56 @@ test('customer page: All, Quotes, Jobs and Invoices tabs', async () => {
   html = await (await pat.get(`/customers/${cid}?show=invoice`)).text();
   assert.ok(!html.includes('Hats invoice') && !/Invoices <span class="count">/.test(html) && html.includes('Tees job'));
 });
+
+test('card fee: only for chosen customer types, capped at 3%, refunded for debit cards', async () => {
+  const save = async (fee, types) => owner.post('/settings/payments', new URLSearchParams([['quotes', '1'], ['invoices', '1'], ['depositPercent', '50'], ['cardFeePercent', fee], ...types.map(t => ['cardFeeTypes', t])]).toString(),
+    { 'content-type': 'application/x-www-form-urlencoded' });
+  await save('3.5', ['wholesale']);
+  assert.strictEqual(sql("SELECT value FROM settings WHERE key = 'cardPayments'")[0].value.includes('"cardFeePercent":3'), true, 'capped at 3%');
+  const retail = JSON.stringify(require('../price_sheets').retail);
+  const mk = (n, type, tok) => {
+    const cid = Number(sql(`INSERT INTO customers (name, email, price_type) VALUES ('Whole ${n}', 'w${n}@example.com', ?) RETURNING id`, type)[0].id);
+    const qid = Number(sql(`INSERT INTO quotes (number, customer_id, title, public_token, status, stage, tax_rate, price_type, pricing, created_by, total, inv_total, invoiced_at)
+      VALUES (?, ?, 'Tees', ?, 'approved', 'invoice', 0, ?, ?, 1, 1000, 1000, datetime('now')) RETURNING id`, 9100 + n, cid, tok, type, retail)[0].id);
+    return qid;
+  };
+  // Retail customer: no fee.
+  mk(1, 'retail', 'tokfee1');
+  let html = await (await cust.get('/q/tokfee1')).text();
+  assert.match(html, /Pay \$1,000\.00 by card</);
+  // Wholesale: fee on the button and as its own line on Stripe's page.
+  const q2 = mk(2, 'wholesale', 'tokfee2');
+  html = await (await cust.get('/q/tokfee2')).text();
+  assert.match(html, /Pay \$1,000\.00 by card \(\+ \$30\.00 card fee\)/);
+  await cust.post('/q/tokfee2/pay', { kind: 'balance', amount: '1000.00' });
+  let s = (await sessions()).at(-1);
+  assert.strictEqual(s.amount_total, 103000);
+  assert.match(s.form['line_items[1][price_data][product_data][name]'], /Credit card fee \(3%\)/);
+  await fetch(`${SB}/__pay/${s.id}`, { method: 'POST' });
+  await cust.get(`/q/tokfee2/paid?op=${s.success_url.match(/op=(\d+)/)[1]}&session_id=${s.id}`);
+  await new Promise(r => setTimeout(r, 300));
+  let p = sql('SELECT * FROM payments WHERE quote_id = ?', q2)[0];
+  assert.deepStrictEqual([p.amount, p.fee], [1000, 30], 'the invoice is paid; the fee is recorded beside it');
+  assert.ok(sql('SELECT paid_at FROM quotes WHERE id = ?', q2)[0].paid_at);
+  assert.strictEqual((await (await fetch(SB + '/__refunds')).json()).length, 0, 'credit card: fee kept');
+  // Debit card: the fee is refunded once, even if Stripe tells us twice.
+  const q3 = mk(3, 'wholesale', 'tokfee3');
+  await cust.post('/q/tokfee3/pay', { kind: 'balance', amount: '1000.00' });
+  s = (await sessions()).at(-1);
+  await fetch(`${SB}/__pay/${s.id}?funding=debit`, { method: 'POST' });
+  const paidSession = (await sessions()).find(x => x.id === s.id);
+  const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: paidSession } });
+  await fetch(B + '/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': sign(body) }, body });
+  await cust.get(`/q/tokfee3/paid?op=${s.success_url.match(/op=(\d+)/)[1]}&session_id=${s.id}`);
+  await new Promise(r => setTimeout(r, 300));
+  const refunds = await (await fetch(SB + '/__refunds')).json();
+  assert.strictEqual(refunds.length, 1);
+  assert.deepStrictEqual([refunds[0].amount, refunds[0].payment_intent], [3000, paidSession.payment_intent]);
+  p = sql('SELECT * FROM payments WHERE quote_id = ?', q3)[0];
+  assert.strictEqual(p.fee, 0);
+  assert.match(p.note, /card fee refunded \(debit card\)/);
+  // In the shop: staff see the fee note.
+  assert.match(await (await owner.get(`/quotes/${mk(4, 'wholesale', 'tokfee4')}`)).text(), /\+ 3% card fee<\/strong> for this customer/);
+  await save('0', ['wholesale']);
+  assert.doesNotMatch(await (await cust.get('/q/tokfee4')).text(), /card fee/);
+});
