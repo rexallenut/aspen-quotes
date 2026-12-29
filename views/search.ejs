@@ -1,7 +1,7 @@
 <%- include('partials/header') %>
 <div class="pagehead"><h1>Search</h1></div>
 <form method="get" action="/search" class="row searchpage">
-  <input type="search" name="q" value="<%= term %>" placeholder="Customer name, company, email, phone, or a quote / job / invoice number" autofocus style="flex:1">
+  <input type="search" name="q" data-suggest="go" value="<%= term %>" placeholder="Customer name, company, email, phone, or a quote / job / invoice number" autofocus style="flex:1">
   <button class="btn primary">Search</button>
 </form>
 <% if (term) { %>

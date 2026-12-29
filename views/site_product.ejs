@@ -64,8 +64,9 @@
       </div>
 
       <div>
-        <div class="label">3. Where it goes <span>Up to 3 spots</span></div>
+        <div class="label">3. Where it goes <span><%= designer.locs.filter(l => l.group === 'front').length > 1 ? 'Full front or left chest, plus the back' : 'Up to 3 spots' %></span></div>
         <div class="locs" id="locs"></div>
+        <p class="hint" id="locnote" role="status"></p>
       </div>
 
       <div>
@@ -113,5 +114,5 @@
   </section>
   <% } %>
 </div>
-<% if (canDesign) { %><script src="/static/designer.js?v=5" defer></script><% } %>
+<% if (canDesign) { %><script src="/static/designer.js?v=6" defer></script><% } %>
 <%- include('partials/site_foot') %>

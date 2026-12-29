@@ -141,3 +141,28 @@ test('quote requests find the person at their company by email or phone', async 
   assert.notStrictEqual(q.customer_id, S.byu);
   assert.match(sql("SELECT detail FROM events WHERE quote_id = ? AND action = 'Check the customer'", q.id)[0].detail, /Newt New named BYU Bookstore, which is already a customer/);
 });
+
+test('suggestions while typing: people with their company, companies, order numbers', async () => {
+  const j = async (u, who = owner) => (await who.get(u)).json();
+  assert.deepStrictEqual((await j('/search/suggest?q=b')).items, [], 'needs 2 letters');
+  let r = await j('/search/suggest?q=bo');
+  const bob = r.items.find(i => i.label === 'Bob Buyer');
+  assert.deepStrictEqual([bob.type, bob.company, bob.url, bob.value], ['person', 'BYU Bookstore', `/customers/${S.byu}`, `${S.byu}:${S.bob}`]);
+  assert.ok(r.items.some(i => i.type === 'company' && i.label === 'BYU Bookstore'), 'company by name');
+  assert.ok(r.items.some(i => i.type === 'order' && i.detail === 'Bookstore tees'), 'orders by title');
+  r = await j('/search/suggest?q=801-555-0102');
+  assert.strictEqual(r.items[0].label, 'Bob Buyer', 'by phone');
+  r = await j('/search/suggest?q=bo&only=customers');
+  assert.ok(!r.items.some(i => i.type === 'order'));
+  // Archived customers don't show; production staff (no customer access) get no people.
+  assert.ok(!(await j('/search/suggest?q=Dan')).items.some(i => i.label === 'Dan Dup' && i.url === `/customers/${sql("SELECT id FROM customers WHERE name = 'Dan Dup'")[0].id}`));
+  await owner.post('/team', { name: 'Pete Press', email: 'pete@x.com', password: 'password-12345', position: 'production' });
+  const pete = browser('198.51.100.41');
+  await pete.post('/login', { email: 'pete@x.com', password: 'password-12345' });
+  r = await j('/search/suggest?q=bo', pete);
+  assert.ok(!r.items.some(i => i.type !== 'order'));
+  assert.strictEqual((await fetch(B + '/search/suggest?q=bo', { redirect: 'manual' })).status, 302, 'sign-in needed');
+  // The pages have the boxes.
+  assert.match(await owner.html('/quotes/new'), /data-suggest="customer" data-suggest-target="#custpick"/);
+  assert.match(await owner.html('/customers'), /data-suggest="go"/);
+});

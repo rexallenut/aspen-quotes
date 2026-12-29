@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><%= title %> · <%= shop.name %></title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=16.2.3c">
 <!-- Install on phones: home-screen icon and full-screen app -->
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#16202e">
@@ -61,7 +61,7 @@
   </nav>
   <div class="who">
     <form method="get" action="/search" class="topsearch desktoponly" role="search">
-      <input type="search" name="q" id="topsearch" placeholder="Search…  ( / )" aria-label="Search customers and order numbers">
+      <input type="search" name="q" id="topsearch" data-suggest="go" placeholder="Search…  ( / )" aria-label="Search customers and order numbers">
     </form>
     <a href="/search" class="searchicon" title="Search (press /)" aria-label="Search">🔍</a>
     <% if (locals.clockedIn) { %>

@@ -102,6 +102,9 @@ test('embroidery is priced by stitches from the logo size (3.5 × 1.5 in ≈ 7,0
   assert.ok(small.breakdown[0].stitches < 3000 && small.total < chest.total, 'smaller logo, fewer stitches, lower price');
   const square = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery', aspect: 1 }] });
   assert.ok(square.breakdown[0].stitches > 7000, 'a square logo fills more of the spot');
+  // Full front and left chest can't both be ordered: the first one counts.
+  const both = await v.json('/site/price', { ...line, placements: [{ loc: 'full-front', method: 'screen', inks: 1 }, { loc: 'left-chest', method: 'screen', inks: 1 }, { loc: 'full-back', method: 'screen', inks: 1 }] });
+  assert.deepStrictEqual(both.breakdown.map(b => b.name), ['Full front', 'Full back']);
   // Position can't be pushed outside the area.
   const off = await v.json('/site/price', { ...line, placements: [{ loc: 'left-chest', method: 'embroidery', fx: 9, fy: -4 }] });
   assert.strictEqual(off.breakdown[0].stitches, 7000);

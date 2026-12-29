@@ -3,8 +3,11 @@
 <div class="card" style="max-width:560px">
   <% if (customers.length) { %>
   <form method="post" action="/quotes" class="stack">
+    <label>Find the customer
+      <input type="search" data-suggest="customer" data-suggest-target="#custpick" placeholder="Start typing a name, company, email or phone" autofocus>
+    </label>
     <label>Customer
-      <select name="customer_id" required>
+      <select name="customer_id" id="custpick" required>
         <option value="">Choose a customer and who's ordering…</option>
         <% customers.forEach(c => { const label = c.company || c.name; %>
           <% if (c.people.length > 1) { %>
