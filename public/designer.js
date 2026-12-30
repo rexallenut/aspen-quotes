@@ -412,13 +412,17 @@
     g.innerHTML = state.color.sizes.map(s => `<label>${esc(s)}<input type="number" inputmode="numeric" min="0" max="5000" step="1" data-size="${esc(s)}" value="${state.qty[s] || ''}" placeholder="0"></label>`).join('');
     for (const s of Object.keys(state.qty)) if (!state.color.sizes.includes(s)) delete state.qty[s];
     g.querySelectorAll('input').forEach(i => i.addEventListener('input', () => {
-      const n = Math.max(0, Math.floor(Number(i.value) || 0));
+      const raw = i.value.trim(), ok = raw === '' || /^\d+$/.test(raw);
+      i.classList.toggle('bad', !ok);
+      state.badQty = !!g.querySelector('input.bad');
+      const n = ok && raw ? Number(raw) : 0;
       if (n) state.qty[i.dataset.size] = n; else delete state.qty[i.dataset.size];
       price();
     }));
+    g.querySelectorAll('input').forEach(i => i.setAttribute('step', '1'));
     totalQty();
   }
-  const totalQty = () => { const n = Object.values(state.qty).reduce((a, b) => a + b, 0); $('qtytotal').textContent = n ? `${n} pieces` : ''; return n; };
+  const totalQty = () => { const n = Object.values(state.qty).reduce((a, b) => a + b, 0); $('qtytotal').textContent = n ? `${n} piece${n === 1 ? '' : 's'}` : ''; return n; };
 
   // ---------- price ----------
   function body() {
@@ -444,9 +448,20 @@
   function show(j) {
     const noArt = [...state.picks.values()].some(p => !(p.logo || state.logo));
     $('price').textContent = j.total != null && j.qty ? money(j.total) : '—';
-    $('each').innerHTML = j.total != null && j.qty ? `${money(j.each)} each<br>${j.qty} pieces` : '';
+    $('each').innerHTML = j.total != null && j.qty ? `${money(j.each)} each<br>${j.qty} piece${j.qty === 1 ? '' : 's'}` : '';
     $('breakdown').textContent = (j.breakdown || []).map(x => `${x.name}: ${x.method}, about ${x.w}″ × ${x.h}″${x.inks ? `, ${x.inks} color${x.inks > 1 ? 's' : ''}` : ''}${x.stitches ? ` (~${x.stitches.toLocaleString()} stitches)` : ''}`).join(' · ');
-    const problem = j.error || j.problem || (noArt ? 'Upload your logo to add this to your cart.' : '');
+    // Price-break tip: a few more pieces would cost less in total.
+    const tip = $('moretip');
+    if (j.more && !j.error && !j.problem) {
+      tip.innerHTML = `💡 Add <strong>${j.more.add} more</strong> (${esc(j.more.size)}) and pay <strong>${money(j.more.save)} less</strong> in total: ${money(j.more.total)} for ${j.qty + j.more.add} pieces. <button type="button" class="linklike" id="addmore">Add ${j.more.add}</button>`;
+      $('addmore').addEventListener('click', () => {
+        state.qty[j.more.size] = (state.qty[j.more.size] || 0) + j.more.add;
+        const inp = document.querySelector(`#sizegrid input[data-size="${CSS.escape(j.more.size)}"]`);
+        if (inp) inp.value = state.qty[j.more.size];
+        price();
+      });
+    } else tip.innerHTML = '';
+    const problem = (state.badQty ? 'Use whole numbers for quantities (no negatives or decimals).' : '') || j.error || j.problem || (noArt ? 'Upload your logo to add this to your cart.' : '');
     $('problem').textContent = problem;
     ready = !problem && j.total != null;
     $('addcart').disabled = !ready;

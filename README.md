@@ -455,3 +455,31 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - In each group, pick the one to keep (the one with the most orders is picked first) and tick the ones to merge in; merge all the groups at once. Groups where only the phone matches aren't ticked, so check those yourself.
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
+
+## Version 16.3.2: Website review fixes
+**Prices**
+- The designer now charges the underbase screen like staff quotes and the price list (1 ink color = 2 screens). Before, online screen print orders were about $25 too low.
+- "From $X each" on product pages is priced exactly the way the designer prices it (48 pieces, cheapest color; screen print: a 1-color front; embroidery: a typical 3.5″ × 1.5″ left chest, about 7,000 stitches) and says "setup included".
+- Price-break tip: when a few more pieces would cost less in total, the designer says so ("Add 1 more and pay $73 less") with a button that adds them.
+- Minimums: Website → Online ordering sets the default minimum (12 to start); each product can have its own minimum (Website → product → Edit → Minimum pieces). Empty = the default.
+
+**Designer and checkout**
+- Website products now load only if the supplier's brand matches ours (the Port Authority C112 was showing the Richardson 112).
+- Logo uploads must really be the file type their name says (empty files and renamed files are refused).
+- Quantities must be whole numbers; "1 piece" not "1 pieces".
+- "Need it by" can't be in the past. Checkout remembers what the customer typed if they come back from the payment page. Phone is marked optional.
+- Hats and bags: "One spot" / "Up to 2 spots", and no "2XL costs more" or "mix sizes" note where it doesn't apply.
+- Checkout's turnaround text uses the Typical turnaround from Admin → AI settings, when set.
+
+**Search**
+- Matches brand and product words in any order, ignoring spaces, dashes and plus signs ("nike polo", "t-shirt", "tshirt", "bella canvas", "pc 54"), with T-shirts first for "tshirt".
+- No more messages naming suppliers or setup; a friendly "we can get almost any brand" with a quote link instead.
+
+**Quote form**
+- Signs / banners added to "What is it?". "+ Add another item" hides after 3 items.
+- The quantity has to be a number of pieces ("-5 lots" is refused), and choosing Text or Call needs a phone number.
+
+**Website**
+- Team stores are no longer on the website (menu, footer, home page, quote form). They're private: you send the link to the coach. Their checkout is unchanged.
+- Phones: the header scrolls away instead of covering the screen, and every menu link shows as a thumb-sized button. Wide screens: the menu stays on one line.
+- Wording: "an embroidered logo", "Search all apparel" instead of a wrong count, and the signs panel says online ordering is coming soon.

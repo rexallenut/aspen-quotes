@@ -272,3 +272,15 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .viewbtns .zoombtns button:disabled { opacity: .35; cursor: default; }
 /* The photo box never gets squeezed (that cropped the garment and looked zoomed in). */
 .gallery > * { flex-shrink: 0; }
+.moretip { font-size: 14px; background: #fff7d6; color: #5c4400; border-radius: 12px; padding: 8px 12px; }
+.moretip:empty { display: none; }
+.sizegrid input.bad { border-color: #b42318; background: #fdecea; }
+
+/* Header (16.3.2): one line on desktop; on phones it scrolls away and the menu shows every link as a thumb-sized button. */
+@media (min-width: 1100px) { .mainnav { flex-wrap: nowrap; gap: clamp(12px, 1.3vw, 20px); } }
+@media (max-width: 860px) {
+  .sitehead { position: static; backdrop-filter: none; background: #fff; }
+  .headrow { padding-top: 10px; padding-bottom: 10px; row-gap: 8px; }
+  .mainnav { overflow: visible; flex-wrap: wrap; gap: 6px; padding-bottom: 2px; }
+  .mainnav a { padding: 9px 13px; border-radius: 999px; background: var(--tint); font-size: 14px; line-height: 1.2; }
+}
