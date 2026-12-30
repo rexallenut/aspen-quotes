@@ -7,7 +7,7 @@
 <meta name="description" content="<%= site.sub %>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/site.css?v=10">
+<link rel="stylesheet" href="/static/site.css?v=11">
 <% if (shop.logo) { %><link rel="icon" href="/logo"><% } %>
 </head>
 <body class="site">
@@ -21,7 +21,7 @@
     </a>
     <nav class="mainnav" aria-label="Main">
       <% groups.filter(g => g.key !== 'youth').forEach(g => { %><a href="<%= siteBase %>/c/<%= g.key %>"><%= g.name %></a><% }) %>
-      <a href="<%= siteBase %>/signs">Signs</a><a href="<%= siteBase %>/promo">Promo products</a><a href="<%= siteBase %>/team-stores">Team stores</a>
+      <a href="<%= siteBase %>/signs">Signs</a><a href="<%= siteBase %>/promo">Promo products</a>
     </nav>
     <div class="headtools">
       <a href="<%= siteBase %>/search" class="iconbtn" aria-label="Search all apparel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20 L16 16"/></svg></a>

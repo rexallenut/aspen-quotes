@@ -271,3 +271,73 @@ test('cart and checkout work on the website\'s own address', async () => {
   assert.match(res.body, /Your cart is empty/);
   assert.match(res.body, /href="\/cart"/);
 });
+
+test('website pricing matches quotes: underbase screen, From price = designer price, price-break tip', async () => {
+  const g = prod('Gildan', '5000'), v = client('203.0.113.30');
+  const cheapest = g.d.colors.reduce((a, c) => (c.baseCost < a.baseCost ? c : a));
+  const line = { productId: g.id, colorKey: cheapest.key, sizes: { L: 48 }, placements: [{ loc: 'full-front', method: 'screen', inks: 1 }] };
+  const r = await v.json('/site/price', line);
+  // The advertised "From" price is exactly what the designer charges for that order.
+  const page = await (await fetch(`${B}/site/p/${g.slug}`)).text();
+  const from = Number(page.match(/From <strong>\$([\d.]+)<\/strong> each for 48 with a 1-color print, setup included/)[1]);
+  assert.strictEqual(from, r.each);
+  // One ink color is two screens (the ink plus the underbase), like a staff quote.
+  const two = await v.json('/site/price', { ...line, placements: [{ loc: 'full-front', method: 'screen', inks: 2 }] });
+  assert.ok(two.total > r.total);
+  // Just under a price break: the tip says how many to add and how much it saves.
+  const brk = await v.json('/site/price', { ...line, sizes: { L: 47 } });
+  if (brk.more) {
+    assert.ok(brk.more.add >= 1 && brk.more.save > 0 && brk.more.size === 'L');
+    const after = await v.json('/site/price', { ...line, sizes: { L: 47 + brk.more.add } });
+    assert.ok(Math.abs(after.total - brk.more.total) < 0.01 && after.total < brk.total);
+  }
+  // Embroidery "From" assumes a typical 3.5" x 1.5" left chest logo.
+  const k = prod('Port Authority', 'K500');
+  const kp = await (await fetch(`${B}/site/p/${k.slug}`)).text();
+  assert.match(kp, /each for 48 with an embroidered logo, setup included/);
+});
+
+test('minimums: shop default, or each product\'s own', async () => {
+  const g = prod('Gildan', '5000'), v = client('203.0.113.31');
+  const line = { productId: g.id, colorKey: g.d.colors[0].key, sizes: { L: 8 }, placements: [{ loc: 'full-front', method: 'screen', inks: 1 }] };
+  assert.match((await v.json('/site/price', line)).problem, /minimum is 12/);
+  await global.owner.post(`/website/products/${g.id}`, { name: g.name, category: g.category, template: g.template, methods: 'screen', supplier: g.supplier, active: '1', min_qty: '6' });
+  assert.strictEqual(sql('SELECT min_qty FROM site_products WHERE id = ?', g.id)[0].min_qty, 6);
+  assert.strictEqual((await v.json('/site/price', line)).problem, null);
+  assert.match(await (await fetch(`${B}/site/p/${g.slug}`)).text(), /Minimum 6 pieces/);
+  await global.owner.post('/website/shop', { minQty: '24' });
+  assert.strictEqual((await v.json('/site/price', line)).problem, null, 'the product\'s own minimum wins');
+  await global.owner.post(`/website/products/${g.id}`, { name: g.name, category: g.category, template: g.template, methods: 'screen', supplier: g.supplier, active: '1', min_qty: '' });
+  assert.match((await v.json('/site/price', { ...line, sizes: { L: 20 } })).problem, /minimum is 24/, 'empty = the shop default');
+  await global.owner.post('/website/shop', { minQty: '12' });
+});
+
+test('checks: whole-number quantities, real logo files, no past need-by date', async () => {
+  const g = prod('Gildan', '5000'), v = client('203.0.113.32');
+  const line = { productId: g.id, colorKey: g.d.colors[0].key, placements: [{ loc: 'full-front', method: 'screen', inks: 1 }] };
+  assert.match((await v.json('/site/price', { ...line, sizes: { L: -5 } })).error, /whole numbers/);
+  assert.match((await v.json('/site/price', { ...line, sizes: { L: 12.5 } })).error, /whole numbers/);
+  const empty = new FormData(); empty.append('file', new Blob([], { type: 'image/png' }), 'logo.png');
+  assert.match((await (await v.multipart('/site/art', empty)).json()).error, /empty/);
+  const fake = new FormData(); fake.append('file', new Blob(['this is not a picture at all'], { type: 'image/png' }), 'logo.png');
+  assert.match((await (await v.multipart('/site/art', fake)).json()).error, /doesn't look like a real PNG/);
+  const pdf = new FormData(); pdf.append('file', new Blob(['%PDF-1.4\n%fake but starts right\n'], { type: 'application/pdf' }), 'logo.pdf');
+  assert.ok((await (await v.multipart('/site/art', pdf)).json()).id);
+  const ok = await (await v.multipart('/site/art', pngFile())).json();
+  await v.json('/site/cart/add', { ...line, sizes: { L: 12 }, placements: [{ ...line.placements[0], art: ok.id }] });
+  const r = await v.post('/site/checkout', { name: 'Past Pat', email: 'pat@example.com', need_by: '2020-01-01' });
+  assert.strictEqual(r.status, 400);
+  assert.match(await r.text(), /in the past/);
+  // Going back from payment keeps what they typed.
+  assert.match(await (await v.get('/site/checkout')).text(), /value="Past Pat"/);
+});
+
+test('the supplier\'s brand has to match: a style number from another brand is refused', async () => {
+  sql("INSERT INTO site_products (brand, style, name, category, template, methods, supplier, slug, active, position) VALUES ('Richardson', 'K500', 'Not really', 'hats', 'structured-hat', '[\"embroidery\"]', 'sanmar', 'richardson-k500-test', 1, 999)");
+  const id = sql("SELECT id FROM site_products WHERE slug = 'richardson-k500-test'")[0].id;
+  await global.owner.post(`/website/products/${id}/refresh`);
+  for (let i = 0; i < 50 && ['waiting', 'loading'].includes(sql('SELECT load_state FROM site_products WHERE id = ?', id)[0].load_state); i++) await new Promise(r => setTimeout(r, 100));
+  const p = sql('SELECT load_state, load_error, data FROM site_products WHERE id = ?', id)[0];
+  assert.notStrictEqual(p.load_state, 'ok');
+  assert.match(p.load_error || '', /Port Authority product, not Richardson/);
+});

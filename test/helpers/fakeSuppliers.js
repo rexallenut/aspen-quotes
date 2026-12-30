@@ -8,7 +8,9 @@ const mode = { fail: null, slow: 0 };
 
 const smProducts = {
   NL6210: { brand: 'Next Level', title: 'Next Level Unisex CVC Crew', colors: [['Cool Blue', 'COOL BLUE'], ['Light Blue', 'LIGHT BLUE'], ['Black', 'BLACK'], ['Royal', 'ROYAL']], sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'] },
-  PC54: { brand: 'Port & Company', title: 'Port & Company Core Cotton Tee', colors: [['Navy', 'NAVY'], ['Athletic Heather', 'ATH HEATHER']], sizes: ['S', 'M', 'L', 'XL', '2XL'] }
+  PC54: { brand: 'Port & Company', title: 'Port & Company Core Cotton Tee', colors: [['Navy', 'NAVY'], ['Athletic Heather', 'ATH HEATHER']], sizes: ['S', 'M', 'L', 'XL', '2XL'] },
+  K500: { brand: 'Port Authority', title: 'Port Authority Silk Touch Polo', colors: [['Black', 'BLACK'], ['Navy', 'NAVY']], sizes: ['S', 'M', 'L', 'XL', '2XL'] },
+  C112: { brand: 'Port Authority', title: 'Port Authority Snapback Trucker Cap', colors: [['Black', 'BLACK']], sizes: ['OSFA'] }
 };
 const smPrice = (size) => (['XXL', '2XL'].includes(size) ? 6.1 : size === '3XL' ? 7.2 : 4.25);
 const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');

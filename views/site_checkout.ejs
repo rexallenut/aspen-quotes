@@ -7,7 +7,7 @@
       <div class="form">
         <label>Name<input name="name" required maxlength="100" autocomplete="name" value="<%= form.name || '' %>"></label>
         <label>Email<input name="email" type="email" required maxlength="160" autocomplete="email" value="<%= form.email || '' %>"></label>
-        <label>Phone<input name="phone" type="tel" maxlength="40" autocomplete="tel" value="<%= form.phone || '' %>"></label>
+        <label>Phone <span class="muted" style="font-weight: 400">optional</span><input name="phone" type="tel" maxlength="40" autocomplete="tel" value="<%= form.phone || '' %>"></label>
         <label>Company or team <span class="muted" style="font-weight: 400">optional</span><input name="company" maxlength="120" autocomplete="organization" value="<%= form.company || '' %>"></label>
         <div class="full">
           <div class="label" style="margin-bottom: 8px">Delivery</div>
@@ -17,10 +17,10 @@
           </div>
         </div>
         <% if (ship.shipFee > 0) { %><label class="full" id="addrwrap">Shipping address<textarea name="address" rows="3" maxlength="300" autocomplete="street-address"><%= form.address || '' %></textarea></label><% } %>
-        <label>Need it by <span class="muted" style="font-weight: 400">optional</span><input type="date" name="need_by" value="<%= form.needBy || '' %>"></label>
+        <label>Need it by <span class="muted" style="font-weight: 400">optional</span><input type="date" name="need_by" min="<%= today %>" value="<%= form.needBy || '' %>"></label>
         <label class="full">Anything else? <span class="muted" style="font-weight: 400">optional</span><textarea name="notes" rows="3" maxlength="1000"><%= form.notes || '' %></textarea></label>
       </div>
-      <p class="muted" style="font-size: 14px; margin: 0">Our art team checks your logo and emails you a proof before anything is printed or stitched. Most orders are ready about 2 weeks after you approve the proof.</p>
+      <p class="muted" style="font-size: 14px; margin: 0">Our art team checks your logo and emails you a proof before anything is printed or stitched. <% const ta = (locals.turnaround || '').trim(); %><%= ta ? `Typical turnaround: ${ta}.` : 'Most orders are ready about 2 weeks after you approve the proof.' %></p>
     </form>
     <aside aria-label="Order summary">
       <% pc.lines.forEach(({ priced }) => { if (priced.error) return; %>

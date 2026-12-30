@@ -202,3 +202,17 @@ test('find duplicates: same company name, email or phone; merge many at once, ke
   await sal.post('/customers/duplicates/merge', { keep_0: String(p1), merge_0: String(p2) });
   assert.strictEqual(sql('SELECT archived_at FROM customers WHERE id = ?', p2)[0].archived_at, null);
 });
+
+test('quote form: quantity must be a number of pieces; texting needs a phone number', async () => {
+  const h = await (await fetch(B + '/request')).text();
+  const ts = h.match(/name="ts" value="([^"]+)"/)[1];
+  assert.match(h, /Signs \/ banners/);
+  assert.doesNotMatch(h, /Team or company store/);
+  await new Promise(r => setTimeout(r, 3200));
+  const send = b => fetch(B + '/request', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: B, 'x-forwarded-for': '203.0.113.90' },
+    body: new URLSearchParams({ ts, name: 'Quinn Q', email: 'quinn@example.com', details: 'Shirts', ...b }).toString() }).then(r => r.text());
+  assert.match(await send({ quantity: '-5 lots' }), /Enter how many pieces you need/);
+  assert.match(await send({ quantity: 'lots' }), /Enter how many pieces you need/);
+  assert.match(await send({ quantity: '48', contact: 'Text' }), /Add your phone number so we can text or call you/);
+  assert.match(await send({ quantity: 'about 50', contact: 'Email' }), /Thanks|thank you|got it/i);
+});

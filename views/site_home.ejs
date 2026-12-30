@@ -46,7 +46,7 @@
 
   <% if (featured.length) { %>
   <section class="section">
-    <div class="sechead"><h2>Customer favorites</h2><a class="more" href="<%= siteBase %>/c/<%= groups[0].key %>">See all <%= total %> →</a></div>
+    <div class="sechead"><h2>Customer favorites</h2><a class="more" href="<%= siteBase %>/search">Search all apparel →</a></div>
     <div class="cards">
       <% featured.forEach(p => { %><%- include('partials/site_card', { p }) %><% }) %>
     </div>
@@ -68,9 +68,8 @@
   </section>
 
   <section class="section panels">
-    <div class="panel warm"><p class="eyebrow">Signs &amp; banners</p><h3>Upload your file. We'll check it's sharp enough.</h3><p>Banners, yard signs, A-frames and decals at set sizes.</p><a class="pill dark" href="<%= siteBase %>/signs">Shop signs</a></div>
+    <div class="panel warm"><p class="eyebrow">Signs &amp; banners</p><h3>Send us your file. We'll check it's sharp enough.</h3><p>Banners, yard signs, A-frames and decals. Online ordering is coming soon.</p><a class="pill dark" href="<%= siteBase %>/signs">Get a sign quote</a></div>
     <div class="panel"><p class="eyebrow">Promo products</p><h3>Pens, tumblers, koozies and thousands more.</h3><p>Tell us what you have in mind and we'll quote it with a mockup.</p><a class="pill" href="<%= siteBase %>/promo">Promo products</a></div>
-    <div class="panel"><p class="eyebrow">Team &amp; company stores</p><h3>Your own online store, no money up front.</h3><p>Players and staff order their own sizes and pay online. We deliver it all together.</p><a class="pill" href="<%= siteBase %>/team-stores">Start a store</a></div>
   </section>
 </div>
 <%- include('partials/site_foot') %>

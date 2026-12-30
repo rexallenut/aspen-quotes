@@ -29,7 +29,7 @@
   <h2>Online ordering</h2>
   <p class="muted" style="max-width: 780px">Customers design on the product page, add to cart and pay by card. Each order comes in as an approved quote with their mockup and logo file, ready for a proof. <%= payReady ? '' : 'Card payments aren\'t set up, so orders come in as quote requests without payment.' %></p>
   <form method="post" action="/website/shop" class="row" style="align-items: end">
-    <label>Minimum pieces per item <input name="minQty" type="number" min="1" max="1000" value="<%= shopSet.minQty %>" style="width: 110px"></label>
+    <label>Default minimum pieces <input name="minQty" type="number" min="1" max="1000" value="<%= shopSet.minQty %>" style="width: 110px"></label>
     <label>Shipping fee (leave empty for pickup only) <input name="shipFee" type="number" min="0" step="0.01" value="<%= shopSet.shipFee == null ? '' : shopSet.shipFee %>" style="width: 140px"></label>
     <button class="btn primary">Save</button>
   </form>
@@ -57,7 +57,7 @@
     <% list.forEach(p => { const pic = (p.colors.find(c => c.front) || {}).front; %>
       <tr id="p<%= p.id %>" class="<%= p.active ? '' : 'dim' %>">
         <td style="width: 56px"><% if (pic) { %><img src="/site/img?u=<%= encodeURIComponent(pic) %>" alt="" style="width: 48px; height: 48px; object-fit: contain"><% } %></td>
-        <td><strong><%= p.brand %> <%= p.style %></strong><br><span class="small"><%= p.name %></span><%= p.featured ? ' ★' : '' %></td>
+        <td><strong><%= p.brand %> <%= p.style %></strong><br><span class="small"><%= p.name %></span><%= p.featured ? ' ★' : '' %><% if (p.min_qty) { %><span class="small muted"> · min <%= p.min_qty %></span><% } %></td>
         <td class="small"><%= CATS[p.category] %></td>
         <td class="small"><% if (p.load_state === 'error') { %><span class="overdue"><%= p.load_error %></span><% } else if (['waiting', 'loading'].includes(p.load_state)) { %>Loading…<% } else { %><%= p.colors.length %> colors<% } %></td>
         <td class="num"><%= p.from ? money(p.from.each) : '' %></td>
@@ -69,6 +69,7 @@
               <label>Brand <input name="brand" value="<%= p.brand %>" required></label>
               <label>Category <select name="category"><% Object.entries(CATS).forEach(([k, v]) => { %><option value="<%= k %>" <%= p.category === k ? 'selected' : '' %>><%= v %></option><% }) %></select></label>
               <label>Print template <select name="template"><% TEMPLATES.forEach(t => { %><option <%= p.template === t ? 'selected' : '' %>><%= t %></option><% }) %></select></label>
+              <label>Minimum pieces <input type="number" name="min_qty" min="1" max="1000" value="<%= p.min_qty || '' %>" placeholder="<%= shopSet.minQty || 12 %> (shop default)" style="width:150px"></label>
               <div class="row"><% Object.entries(METHODS).forEach(([k, v]) => { %><label class="check"><input type="checkbox" name="methods" value="<%= k %>" <%= p.methods.includes(k) ? 'checked' : '' %>> <%= v %></label><% }) %></div>
               <label>Supplier <select name="supplier"><option value="ss" <%= p.supplier === 'ss' ? 'selected' : '' %>>S&amp;S</option><option value="sanmar" <%= p.supplier === 'sanmar' ? 'selected' : '' %>>SanMar</option></select></label>
               <label>Description (optional; otherwise the supplier's) <textarea name="description" rows="2"><%= p.description || '' %></textarea></label>

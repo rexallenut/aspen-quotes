@@ -65,9 +65,10 @@
       </div>
       <% } %>
       <button type="button" class="btn small" id="addItem">+ Add another item</button>
+      <style>#addItem[hidden] { display: none; }</style>
       <noscript><style>.reqitem[hidden] { display: block; } #addItem { display: none; }</style></noscript>
 
-      <label style="margin-top:12px">Qty <input name="quantity" value="<%= form.quantity || '' %>" placeholder="e.g. 48" inputmode="text"></label>
+      <label style="margin-top:12px">How many pieces in all? <input name="quantity" value="<%= form.quantity || '' %>" placeholder="e.g. 48, or 24 shirts + 12 hats" inputmode="text"></label>
 
       <div class="label" style="margin-top:16px">Where should the design go?</div>
       <div class="chips">

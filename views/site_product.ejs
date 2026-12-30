@@ -42,7 +42,7 @@
         <h1><%= p.name %></h1>
         <% if (p.description || p.title) { %><p class="lead" style="font-size: 17px; margin: 10px 0 0"><%= p.description || p.title %></p><% } %>
       </div>
-      <% if (from) { %><div class="fromprice">From <strong><%= money(from.each) %></strong> each for <%= from.qty %> with a <%= from.method %>. More pieces cost less.</div><% } %>
+      <% if (from) { %><div class="fromprice">From <strong><%= money(from.each) %></strong> each for <%= from.qty %> with <%= /^[aeiou]/i.test(from.method) ? 'an' : 'a' %> <%= from.method %>, setup included. More pieces cost less.</div><% } %>
 
       <% if (p.colors.length) { %>
       <div>
@@ -68,7 +68,7 @@
       </div>
 
       <div>
-        <div class="label">3. Where it goes <span><%= designer.locs.filter(l => l.group === 'front').length > 1 ? 'Full front or left chest, plus the back' : 'Up to 3 spots' %></span></div>
+        <div class="label">3. Where it goes <span><% const fronts = designer.locs.filter(l => l.group === 'front').length, spots = Math.min(3, designer.locs.length - Math.max(0, fronts - 1)); %><%= fronts > 1 ? 'Full front or left chest, plus the back' : spots === 1 ? 'One spot' : 'Up to ' + spots + ' spots' %></span></div>
         <div class="locs" id="locs"></div>
         <p class="hint" id="locnote" role="status"></p>
       </div>
@@ -76,7 +76,8 @@
       <div>
         <div class="label">4. Sizes and quantities <span id="qtytotal"></span></div>
         <div class="sizegrid" id="sizegrid"></div>
-        <p class="muted" style="font-size: 13px; margin: 8px 0 0">Minimum <%= designer.minQty %> pieces. You can mix sizes. 2XL and up cost a little more.</p>
+        <% const multi = designer.colors.some(c => (c.sizes || []).length > 1), big = designer.colors.some(c => (c.sizes || []).some(z => /^[2-6]X/i.test(z) || /^XXL|^XXXL/i.test(z))); %>
+        <p class="muted" style="font-size: 13px; margin: 8px 0 0">Minimum <%= designer.minQty %> pieces.<%= multi ? ' You can mix sizes.' : '' %><%= big ? ' 2XL and up cost a little more.' : '' %></p>
       </div>
 
       <div>
@@ -87,6 +88,7 @@
       <div class="buybox pricebox" id="pricebox" aria-live="polite">
         <div class="pricerow"><div><div class="muted" style="font-size: 14px">Your price</div><div class="bigprice" id="price">—</div></div><div class="each" id="each"></div></div>
         <div class="breakdown" id="breakdown"></div>
+        <div class="moretip" id="moretip" aria-live="polite"></div>
         <p class="hint err" id="problem"></p>
         <button type="button" class="pill dark big" id="addcart" disabled>Add to cart</button>
         <p class="note">Prices include setup. We check your artwork and email a proof before anything is made. Prefer to talk it through? <a id="quotebtn" href="<%= quoteLink(styleName, color && color.name) %>" style="text-decoration: underline">Request a quote instead</a>.</p>
@@ -118,5 +120,5 @@
   </section>
   <% } %>
 </div>
-<% if (canDesign) { %><script src="/static/designer.js?v=8" defer></script><% } %>
+<% if (canDesign) { %><script src="/static/designer.js?v=9" defer></script><% } %>
 <%- include('partials/site_foot') %>

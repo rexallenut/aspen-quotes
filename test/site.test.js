@@ -128,7 +128,16 @@ test('search all apparel: our favorites, supplier styles and colors, each linkin
   assert.match(html, /Matching styles/);
   assert.match(html, /Next Level 6210/);
   html = await (await fetch(B + '/site/search?q=zzzz9')).text();
-  assert.match(html, /No style (&#34;|")ZZZZ9/);
+  assert.match(html, /couldn(&#39;|')t find that one here/);
+  assert.doesNotMatch(html, /SanMar|S&amp;S|connected/i, 'no supplier names or setup messages for customers');
+  // Our own products: any word order, spaces/dashes/plus ignored, product words.
+  for (const [q, want] of [['gildan heavy', /Heavy Cotton/], ['next level', /6210/], ['heavy-cotton', /Heavy Cotton/]]) {
+    assert.match(await (await fetch(B + '/site/search?q=' + encodeURIComponent(q))).text(), want, q);
+  }
+  // Team stores are private: no page, no menu link.
+  const home = await (await fetch(B + '/site')).text();
+  assert.doesNotMatch(home, /team-stores|Team stores/);
+  assert.strictEqual((await fetch(B + '/site/team-stores', { redirect: 'manual' })).status, 301);
 });
 
 test('photo proxy only fetches supplier photos', async () => {
