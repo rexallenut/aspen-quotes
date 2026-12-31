@@ -35,7 +35,7 @@ test.before(async () => {
 test.after(() => { proc.kill('SIGTERM'); fs.rmSync(tmp, { recursive: true, force: true }); });
 const owner = client('198.51.100.1'), v = client('203.0.113.40');
 
-test('Stickers replace Signs; unpriced kinds ask for a quote', async () => {
+test('Stickers replace Signs; prices from the pricing sheet are there from the start', async () => {
   await owner.post('/setup', { shop_name: 'Aspen Brand Works', name: 'Rex', email: 'rex@example.com', password: 'correct-horse-1' });
   const home = await v.html('/site');
   assert.match(home, /href="\/site\/stickers">Stickers<\/a>/);
@@ -43,40 +43,67 @@ test('Stickers replace Signs; unpriced kinds ask for a quote', async () => {
   assert.strictEqual((await v.get('/site/signs')).headers.get('location'), '/site/stickers');
   const list = await v.html('/site/stickers');
   for (const n of ['Custom cut stickers', 'Rectangle / square stickers', 'Circle stickers', 'Clear stickers', 'Bumper stickers', 'Transfer stickers']) assert.ok(list.includes(n), n);
-  const page = await v.html('/site/stickers/clear');
-  assert.match(page, /coming soon/);
-  assert.match(page, /Ask for a free quote/);
-});
-
-test('the owner pastes prices from a spreadsheet; the template downloads', async () => {
-  const csv = await (await owner.get('/website/stickers.csv')).text();
-  assert.match(csv, /^Sticker \(dollars per square foot\),25,50,100,250,500,1000\r\n"Custom cut stickers",/);
-  await owner.post('/website/stickers/paste', { paste: 'Sticker\t25\t50\t100\t250\t500\t1000\nCustom cut stickers\t$12\t10\t8\t6.50\t5\t4\nClear\t14\t12\t10\t8\t6\t5\nRainbow\t1\t1\t1\t1\t1\t1' });
-  assert.match(await owner.flash('/website'), /Prices pasted for 2 kinds of sticker\. Didn(&#39;|')t recognise: Rainbow/);
-  const s = JSON.parse(sql("SELECT value FROM settings WHERE key = 'stickers'")[0].value);
-  assert.deepStrictEqual(s.rates['custom-cut'], { 25: 12, 50: 10, 100: 8, 250: 6.5, 500: 5, 1000: 4 });
-  assert.strictEqual(s.rates.clear[1000], 5);
-  const page = await owner.html('/website');
-  assert.match(page, /name="rate_custom-cut_250" value="6.5"/);
-});
-
-test('prices: square feet × quantity × the rate for that break; custom sizes and amounts', async () => {
-  // 3×3 = 0.0625 sq ft. 100 at $8 = $50.00. 2×2 × 25 at $12 = 0.02778 × 25 × 12 = $8.33.
+  // Custom cut 2×2: the sheet's matched totals.
   const page = await v.html('/site/stickers/custom-cut');
-  assert.match(page, /<td><strong>25<\/strong><\/td><td>\$0\.33<\/td><td>\$8\.33<\/td>/);
+  assert.match(page, /<td><strong>25<\/strong><\/td><td>\$1\.41<\/td><td>\$35\.21<\/td>/);
+  assert.match(page, /<td><strong>1,000<\/strong><\/td><td>\$0\.24<\/td><td>\$235\.38<\/td>/);
   assert.match(page, /2″ × 2″<\/button>[\s\S]*5″ × 5″<\/button>[\s\S]*Custom<\/button>/);
-  assert.deepStrictEqual(await v.json('/site/stickers/price', { type: 'custom-cut', w: 3, h: 3, qty: 100 }), { total: 50, each: 0.5, minimum: false });
-  // 750 uses the 500 break ($5): 4×2.5 = 0.06944 × 750 × 5 = $260.42.
-  assert.strictEqual((await v.json('/site/stickers/price', { type: 'custom-cut', w: 4, h: 2.5, qty: 750 })).total, 260.42);
+  // Bumpers have their own sizes.
+  assert.match(await v.html('/site/stickers/bumper'), /7\.5″ × 3\.75″<\/button>[\s\S]*11\.5″ × 3″<\/button>[\s\S]*15″ × 3\.75″<\/button>/);
+});
+
+test('prices match the sheet: fixed charge + area bands, lower break, capped by bigger breaks', async () => {
+  const P = async (type, w, h, qty) => (await v.json('/site/stickers/price', { type, w, h, qty })).total;
+  assert.strictEqual(await P('custom-cut', 3, 3, 100), 92.7);
+  assert.strictEqual(await P('custom-cut', 3.5, 2.75, 100), 95.02);       // the sheet's Custom Calculator example
+  assert.strictEqual(await P('rectangle', 2, 2, 25), 33.98);
+  assert.strictEqual(await P('circle', 5, 5, 1000), 620.89);
+  assert.strictEqual(await P('clear', 4, 4, 500), 359.46);
+  assert.strictEqual(await P('clear', 2, 2, 30), 37.93);                  // exactly x.xx5: rounds up like Excel
+  assert.strictEqual(await P('bumper', 7.5, 3.75, 100), 143.39);
+  assert.strictEqual(await P('transfer', 5, 5, 1000), 1577.13);
+  assert.strictEqual(await P('custom-cut', 8, 8, 250), 514.31);           // above 25 sq in
+  // Between breaks: never more than the next break.
+  const at45 = await P('custom-cut', 2, 2, 45), at50 = await P('custom-cut', 2, 2, 50);
+  assert.ok(at45 <= at50);
+  // Limits from the sheet.
   assert.match((await v.json('/site/stickers/price', { type: 'custom-cut', w: 3, h: 3, qty: 10 })).error, /smallest order is 25/);
-  assert.match((await v.json('/site/stickers/price', { type: 'custom-cut', w: 30, h: 3, qty: 100 })).error, /1″ to 24″/);
+  assert.match((await v.json('/site/stickers/price', { type: 'custom-cut', w: 30, h: 30, qty: 100 })).error, /up to 36″ × 24″/);
+  assert.strictEqual(await P('custom-cut', 30, 20, 25) > 0, true);
+  assert.match((await v.json('/site/stickers/price', { type: 'transfer', w: 16, h: 3, qty: 100 })).error, /up to 15″ on each side/);
+  assert.match((await v.json('/site/stickers/price', { type: 'circle', w: 0.5, h: 0.5, qty: 100 })).error, /from 0\.75″/);
   assert.match((await v.json('/site/stickers/price', { type: 'custom-cut', w: 3.1, h: 3, qty: 100 })).error, /quarter inch/);
-  assert.match((await v.json('/site/stickers/price', { type: 'circle', w: 3, h: 3, qty: 100 })).error, /need a quote/);
-  // Minimum order.
-  await owner.post('/website/stickers', { sizes: '2x2, 3x3, 4x4, 5x5', qtys: '25, 50, 100, 250, 500, 1000', minIn: '1', maxIn: '24', minOrder: '25',
-    'on_custom-cut': '1', on_rectangle: '1', on_circle: '1', on_clear: '1', on_bumper: '1', on_transfer: '1',
-    'rate_custom-cut_25': '12', 'rate_custom-cut_50': '10', 'rate_custom-cut_100': '8', 'rate_custom-cut_250': '6.5', 'rate_custom-cut_500': '5', 'rate_custom-cut_1000': '4', rate_clear_25: '14' });
-  assert.deepStrictEqual(await v.json('/site/stickers/price', { type: 'custom-cut', w: 2, h: 2, qty: 25 }), { total: 25, each: 1, minimum: true });
+});
+
+test('the owner pastes rows from the Rates tab; adjust % and minimum; old-style prices are replaced', async () => {
+  await owner.post('/website/stickers/paste', { paste: 'Pricing group\tFrom quantity\tTo quantity\tFixed charge\tFirst 4\tTo 25\tAbove 25\nCustom cut\t25\t49\t30\t10\t7\t5\nRectangle/Square/Circle\t25\t49\t31\t8\t6\t4\nRainbow\t25\t49\t1\t1\t1\t1' });
+  assert.match(await owner.flash('/website'), /Pasted 2 price rows\. Didn(&#39;|')t recognise: Rainbow/);
+  const s = JSON.parse(sql("SELECT value FROM settings WHERE key = 'stickers'")[0].value);
+  assert.deepStrictEqual(s.rates['custom-cut'][25], [30, 10, 7, 5]);
+  assert.deepStrictEqual([s.rates.rectangle[25], s.rates.circle[25]], [[31, 8, 6, 4], [31, 8, 6, 4]]);
+  assert.deepStrictEqual(s.rates['custom-cut'][50], [47.77, 9.29, 6.04, 4.78], 'other breaks kept');
+  // 2×2 × 25 = 30 + 25/144 × 40 = 36.94.
+  assert.strictEqual((await v.json('/site/stickers/price', { type: 'custom-cut', w: 2, h: 2, qty: 25 })).total, 36.94);
+  const csv = await (await owner.get('/website/stickers.csv')).text();
+  assert.match(csv, /^Sticker,From quantity,To quantity,Fixed charge per order \(USD\),First 4 sq in/);
+  assert.match(csv, /"Custom cut stickers",25,49,30,10,7,5\r\n/);
+  // Save the form with a -10% adjustment and a $40 minimum.
+  const page = await owner.html('/website');
+  const form = {};
+  for (const m of page.matchAll(/name="((?:rate|lim|name|blurb|sizes)_[^"]+|sizes|qtys)" value="([^"]*)"/g)) form[m[1]] = m[2].replace(/&#34;/g, '"').replace(/&amp;/g, '&');
+  for (const k of ['custom-cut', 'rectangle', 'circle', 'clear', 'bumper', 'transfer']) form[`on_${k}`] = '1';
+  await owner.post('/website/stickers', { ...form, adjustPct: '-10', minOrder: '40' });
+  assert.strictEqual((await v.json('/site/stickers/price', { type: 'custom-cut', w: 3, h: 3, qty: 100 })).total, 83.43);   // 92.70 − 10%
+  assert.deepStrictEqual(await v.json('/site/stickers/price', { type: 'custom-cut', w: 2, h: 2, qty: 25 }), { total: 40, each: 1.6, minimum: true });
+  await owner.post('/website/stickers', { ...form, adjustPct: '0', minOrder: '' });
+  // Prices saved by 16.6.0 (one number per break) fall back to the sheet.
+  sql("UPDATE settings SET value = ? WHERE key = 'stickers'", JSON.stringify({ rates: { 'custom-cut': { 25: 12 }, transfer: {} }, qtys: [25, 50, 100, 250, 500, 1000] }));
+  assert.strictEqual((await v.json('/site/stickers/price', { type: 'custom-cut', w: 3, h: 3, qty: 100 })).total, 92.7);
+  assert.strictEqual((await v.json('/site/stickers/price', { type: 'transfer', w: 5, h: 5, qty: 1000 })).total, 1577.13);
+  // 16.6.0 saved with no prices typed in (every kind empty): still the sheet's prices.
+  sql("UPDATE settings SET value = ? WHERE key = 'stickers'", JSON.stringify({ rates: { 'custom-cut': {}, rectangle: {}, circle: {}, clear: {}, bumper: {}, transfer: {} }, qtys: [25, 50, 100, 250, 500, 1000], minIn: 1, maxIn: 24 }));
+  assert.strictEqual((await v.json('/site/stickers/price', { type: 'custom-cut', w: 3, h: 3, qty: 100 })).total, 92.7);
+  assert.strictEqual((await v.json('/site/stickers/price', { type: 'bumper', w: 7.5, h: 3.75, qty: 100 })).total, 143.39);
 });
 
 test('artwork is required; the line goes in the same cart and becomes a quote with the art', async () => {
@@ -86,27 +113,28 @@ test('artwork is required; the line goes in the same cart and becomes a quote wi
   // The browser can't set the price.
   assert.deepStrictEqual(await v.json('/site/stickers/add', { type: 'custom-cut', w: 3, h: 3, qty: 100, art: art.id, artName: 'mylogo.png', notes: 'White border', total: 1 }), { ok: true, count: 1 });
   const cart = await v.html('/site/cart');
-  assert.match(cart, /Custom cut stickers<\/strong><br>\s*3″ × 3″ · 100 stickers \(\$0\.50 each\)/);
+  assert.match(cart, /Custom cut stickers<\/strong><br>\s*3″ × 3″ · 100 stickers \(\$0\.93 each\)/);
   assert.match(cart, /Artwork: mylogo\.png/);
-  assert.match(cart, /<span>Subtotal<\/span><span>\$50\.00<\/span>/);
+  assert.match(cart, /<span>Subtotal<\/span><span>\$92\.70<\/span>/);
   assert.strictEqual((await v.get(`/site/art/${art.id}/thumb`)).status, 200);
   const co = await v.html('/site/checkout');
-  assert.match(co, /Custom cut stickers, 3″ × 3″ × 100<\/span><span>\$50\.00/);
+  assert.match(co, /Custom cut stickers, 3″ × 3″ × 100<\/span><span>\$92\.70/);
   // Without online payment set up the order comes in as a request quote.
   const wk = new Date(); wk.setDate(wk.getDate() + 10);
   const r = await v.post('/site/checkout', { name: 'Sue Sticker', email: 'sue@example.com', phone: '', delivery: 'pickup', need_by: wk.toLocaleDateString('en-CA') });
   assert.strictEqual(r.status, 302);
   const q = sql("SELECT * FROM quotes WHERE title LIKE 'Website order: Custom cut stickers%'")[0];
   assert.ok(q);
-  assert.strictEqual(q.total, 50);
+  assert.strictEqual(q.total, 92.7);
   const ch = sql('SELECT description, qty, unit_price FROM charges WHERE quote_id = ?', q.id);
-  assert.deepStrictEqual(ch.map(c => [c.description, c.qty, c.unit_price]), [['100 × Custom cut stickers, 3″ × 3″ (notes: White border)', 1, 50]]);
+  assert.deepStrictEqual(ch.map(c => [c.description, c.qty, c.unit_price]), [['100 × Custom cut stickers, 3″ × 3″ (notes: White border)', 1, 92.7]]);
   const f = sql('SELECT original_name FROM request_files WHERE quote_id = ?', q.id);
   assert.deepStrictEqual(f.map(x => x.original_name), ['Custom cut stickers 3″ × 3″ - mylogo.png']);
 });
 
 test('turning a kind off hides it', async () => {
-  await owner.post('/website/stickers', { sizes: '2x2, 3x3', qtys: '25, 50', minIn: '1', maxIn: '24', 'on_custom-cut': '1', 'rate_custom-cut_25': '12' });
+  await owner.post('/website/stickers', { sizes: '2x2, 3x3', qtys: '25, 50, 100, 250, 500, 1000', 'on_custom-cut': '1', 'rate_custom-cut_25_0': '28.27', 'rate_custom-cut_25_1': '9.99', 'rate_custom-cut_25_2': '6.94', 'rate_custom-cut_25_3': '5.31' });
   assert.doesNotMatch(await v.html('/site/stickers'), /Bumper stickers/);
   assert.strictEqual((await v.get('/site/stickers/bumper')).status, 404);
+  assert.strictEqual((await v.json('/site/stickers/price', { type: 'custom-cut', w: 2, h: 2, qty: 25 })).total, 35.21);
 });
