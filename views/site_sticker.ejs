@@ -18,10 +18,10 @@
         <button type="button" class="chip" role="radio" aria-checked="false" data-custom="1">Custom</button>
       </div>
       <div class="customsize" id="customsize" hidden>
-        <label>Width <input type="number" id="cw" min="<%= init.minIn %>" max="<%= init.maxIn %>" step="0.25" inputmode="decimal" value="<%= first.w %>"></label>
+        <label>Width <input type="number" id="cw" min="<%= init.minIn %>" max="<%= init.maxLong %>" step="0.25" inputmode="decimal" value="<%= first.w %>"></label>
         <span aria-hidden="true">×</span>
-        <label>Height <input type="number" id="ch" min="<%= init.minIn %>" max="<%= init.maxIn %>" step="0.25" inputmode="decimal" value="<%= first.h %>"></label>
-        <span class="muted small"><%= init.minIn %>″ to <%= init.maxIn %>″, quarter inches</span>
+        <label>Height <input type="number" id="ch" min="<%= init.minIn %>" max="<%= init.maxLong %>" step="0.25" inputmode="decimal" value="<%= first.h %>"></label>
+        <span class="muted small"><%= init.minIn %>″ up to <%= init.maxLong === init.maxShort ? init.maxLong + '″ each side' : init.maxLong + '″ × ' + init.maxShort + '″' %>, quarter inches</span>
       </div>
 
       <h2 class="stepnum">2. Quantity</h2>
@@ -69,14 +69,19 @@
   const $ = id => document.getElementById(id), money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let w = <%= first.w %>, h = <%= first.h %>, qty = D.qtys[0], art = null, artName = '';
   const qs = [...D.qtys].sort((a, b) => a - b);
-  // Same math as the server (lib/stickers.js); the server checks it again.
+  // Same math as the server (lib/stickers.js); the server works it out again.
+  const ok = t => Array.isArray(t) && t.length === 4;
+  const at = (t, q, area) => { const [f, a, b, c] = t.map(Number), [b1, b2] = D.bands; return f + q / 144 * (a * Math.min(area, b1) + b * Math.max(0, Math.min(area, b2) - b1) + c * Math.max(0, area - b2)); };
+  const r2 = n => Math.round(n * 100 + 1e-6) / 100;
   function price(q) {
-    let rate = 0; for (const b of qs) if (q >= b && Number(D.rates[b]) > 0) rate = Number(D.rates[b]);
-    if (!rate) return null;
-    const raw = w * h / 144 * q * rate, total = Math.round(Math.max(D.minOrder, raw) * 100) / 100;
-    return { total, each: Math.round(total / q * 100) / 100 };
+    const area = w * h, lower = qs.filter(x => x <= q && ok(D.rates[x])).pop();
+    if (lower == null) return null;
+    let raw = at(D.rates[lower], q, area);
+    for (const x of qs) if (x > q && ok(D.rates[x])) raw = Math.min(raw, at(D.rates[x], x, area));
+    const total = r2(Math.max(D.minOrder, r2(raw * (1 + D.adjustPct / 100))));
+    return { total, each: r2(total / q) };
   }
-  const sizeOk = () => w >= D.minIn && h >= D.minIn && w <= D.maxIn && h <= D.maxIn && Math.round(w * 4) === w * 4 && Math.round(h * 4) === h * 4;
+  const sizeOk = () => { const L = Math.max(w, h), S = Math.min(w, h); return S >= D.minIn && L <= D.maxLong && S <= D.maxShort && Math.round(w * 4) === w * 4 && Math.round(h * 4) === h * 4; };
   function draw() {
     $('err').textContent = '';
     document.querySelectorAll('#qtytable tbody tr[data-qty]').forEach(tr => {
@@ -86,7 +91,7 @@
       tr.children[2].textContent = p ? money(p.total) : (sizeOk() ? 'Ask us' : '');
     });
     const p = sizeOk() && qty >= qs[0] ? price(qty) : null;
-    $('sumtext').textContent = sizeOk() ? `${qty ? qty.toLocaleString() : '—'} × ${w}″ × ${h}″` : `Sizes run from ${D.minIn}″ to ${D.maxIn}″ in quarter inches`;
+    $('sumtext').textContent = sizeOk() ? `${qty ? qty.toLocaleString() : '—'} × ${w}″ × ${h}″` : `Sizes run from ${D.minIn}″ up to ${D.maxLong}″ × ${D.maxShort}″, in quarter inches`;
     $('sumtotal').textContent = p ? money(p.total) : '';
   }
   document.querySelectorAll('.chips .chip').forEach(b => b.addEventListener('click', () => {
@@ -129,7 +134,7 @@
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
   drop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) { $('file').files = e.dataTransfer.files; $('file').dispatchEvent(new Event('change')); } });
   $('add').addEventListener('click', async () => {
-    if (!sizeOk()) { $('err').textContent = `Enter a size from ${D.minIn}″ to ${D.maxIn}″.`; return; }
+    if (!sizeOk()) { $('err').textContent = `Enter a size from ${D.minIn}″ up to ${D.maxLong}″ × ${D.maxShort}″.`; return; }
     if (!(qty >= qs[0])) { $('err').textContent = `The smallest order is ${qs[0]} stickers.`; return; }
     if (!art) { $('err').textContent = 'Upload your artwork first.'; drop.focus(); return; }
     $('add').disabled = true;
