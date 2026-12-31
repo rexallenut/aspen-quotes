@@ -44,6 +44,11 @@ test('car magnets and banners are listed with their prices', async () => {
   const mag = await v.html('/site/promo/car-magnets-12x24');
   assert.match(mag, /\$69\.00 <span class="muted">per set of 2/);
   assert.match(mag, /How many sets/);
+  const img = sql("SELECT image FROM site_promo WHERE slug = 'car-magnets-12x24'")[0].image;
+  assert.strictEqual(img, 'promo-ca7a91e7c0ffee01.jpg', 'starting photo: a car with a magnet');
+  const r = await v.get('/site/promo-img/' + img);
+  assert.strictEqual(r.status, 200); assert.ok((await r.arrayBuffer()).byteLength > 20000);
+  assert.match(page, new RegExp(`promo-img/${img}`));
   assert.match(mag, /class="promostage blank"/);
   const ban = await v.html('/site/promo/vinyl-banner');
   assert.match(ban, /\$5\.00 <span class="muted">per sq ft/);

@@ -456,6 +456,10 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.16.3: Car magnet photo
+
+- The car magnet gets a starting photo: a drawing of a car (no brand) with a white magnet on the front door carrying a sample logo. It's added once, only if the item has no photo; upload your own on Website → Promo products to replace it.
+
 ## Version 16.16.2: Banner grommets with pole pockets
 
 - Grommets are only drawn on the sides chosen (Top only no longer shows grommets in the bottom corners). Four corners only still puts one in each corner.
