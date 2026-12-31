@@ -288,3 +288,38 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .needby-err { color: #b42318; font-weight: 600; }
 .needby-note { margin-top: 6px; color: var(--ink); }
 .needby-note a { text-decoration: underline; font-weight: 600; }
+/* Stickers (16.6) */
+.stickertiles .tile { align-items: flex-start; }
+.stickertiles .stickicon { width: 100%; height: 110px; }
+.stickertiles.small .tile { min-height: 150px; }
+.stickertiles.small .stickicon { height: 70px; }
+.crumbs { margin: 22px 0 0; font-size: 14px; color: var(--mute); }
+.crumbs a { text-decoration: underline; }
+.stickerpage { display: grid; grid-template-columns: 1fr; gap: 28px; margin: 18px 0 40px; }
+.stickershow { background: var(--tint); border-radius: 22px; padding: 28px; text-align: center; }
+.stickershow .stickicon { width: 100%; max-width: 360px; height: auto; }
+.stickerform h1 { margin: 0 0 6px; }
+.stepnum { font-size: 17px; margin: 22px 0 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #d6d8dd; background: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.chip.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+.customsize { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.customsize label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.customsize input { width: 96px; min-height: 44px; border: 1.5px solid #d6d8dd; border-radius: 10px; padding: 0 10px; font: inherit; }
+.qtytable { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
+.qtytable th { text-align: left; font-size: 13px; color: var(--mute); font-weight: 600; padding: 0 12px; }
+.qtytable td { padding: 11px 12px; background: #fff; border-top: 1.5px solid #e3e5e9; border-bottom: 1.5px solid #e3e5e9; }
+.qtytable td:first-child { border-left: 1.5px solid #e3e5e9; border-radius: 12px 0 0 12px; }
+.qtytable td:last-child { border-right: 1.5px solid #e3e5e9; border-radius: 0 12px 12px 0; text-align: right; font-weight: 650; }
+.qtytable th:last-child { text-align: right; }
+.qtytable tr[data-qty] { cursor: pointer; }
+.qtytable tr.on td { border-color: var(--ink); background: #fbf6ea; }
+.qtytable input { width: 100%; min-height: 38px; border: 1.5px solid #d6d8dd; border-radius: 8px; padding: 0 10px; font: inherit; text-align: right; }
+.dropzone { display: block; border: 2px dashed #c9ccd3; border-radius: 16px; padding: 22px; text-align: center; cursor: pointer; background: #fff; }
+.dropzone.over, .dropzone:hover { border-color: var(--ink); background: #fbf6ea; }
+.stickerform .notes { display: grid; gap: 6px; font-weight: 600; font-size: 14px; margin-top: 14px; }
+.stickerform textarea { border: 1.5px solid #d6d8dd; border-radius: 10px; padding: 10px; font: inherit; font-weight: 400; }
+.stickertotal { display: flex; justify-content: space-between; align-items: baseline; margin: 20px 0 6px; font-size: 16px; }
+.stickertotal strong { font-size: 26px; }
+@media (min-width: 900px) { .stickerpage { grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; } .stickershow { position: sticky; top: 90px; } }
+.customsize[hidden] { display: none; }

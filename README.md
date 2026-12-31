@@ -456,6 +456,17 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.6.0: Stickers on the website
+
+- **Signs became Stickers** in the website menu, home page and footer (old /signs links go to /stickers).
+- **Six kinds:** custom cut, rectangle/square, circle, clear, bumper and transfer stickers, each with its own page.
+- **Sizes:** 2″×2″, 3″×3″, 4″×4″, 5″×5″ or a custom size (quarter inches, 1″ to 24″). The same sizes for every kind.
+- **Price list on each page:** pick a size and the page shows the price for 25, 50, 100, 250, 500 and 1,000 (and any other amount), with the price each.
+- **Pricing:** dollars per square foot, per kind and per quantity break: width × height ÷ 144 × quantity × rate. An amount between breaks uses the break below. Optional minimum order. The server works out every price; the browser can't change it.
+- **Artwork upload is required** before adding to the cart. The file goes on the order for the art team, with any notes.
+- **Same cart and checkout** as apparel (Stripe or North). The order becomes a quote with the stickers as a charge line.
+- **Owner/manager:** Website → Stickers. Type prices in the table, or paste them straight from a spreadsheet (there's a download to fill in). Turn kinds on or off, rename them, change sizes, quantity breaks, the custom size range and the minimum. A kind without prices shows "Ask for a free quote".
+
 ## Version 16.5.0: North card payments (next to Stripe)
 
 - **Pick the card processor** under Admin → Payments & deposits: **Stripe** or **North** (Embedded Checkout, "Fields"). Website orders, quote deposits, invoices, in-shop card payments and webstores all use the one picked. Payments already started finish where they started, so switching is safe; Stripe stays the default until you switch.
