@@ -425,12 +425,18 @@ db.exec(`CREATE TABLE IF NOT EXISTS site_promo (
   min_qty INTEGER NOT NULL DEFAULT 1, box_qty INTEGER, needs_art INTEGER NOT NULL DEFAULT 1, art_note TEXT, image TEXT,
   active INTEGER NOT NULL DEFAULT 1, position INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'manual', source_id TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+// 16.10: where the logo goes on the photo (fractions of the photo), volume prices, and how the preview looks.
+addColumn('site_promo', 'area', 'TEXT');              // {"x":0.3,"y":0.35,"w":0.4,"h":0.3}
+addColumn('site_promo', 'price_breaks', 'TEXT');      // [[25, 35], [100, 32]]: from that many pieces, that price each
+addColumn('site_promo', 'preview', "TEXT NOT NULL DEFAULT 'color'");   // 'color' or 'engrave' (one color, like laser engraving)
 if (!db.prepare('SELECT COUNT(*) AS n FROM site_promo').get().n && !db.prepare("SELECT 1 FROM settings WHERE key = 'promoSeeded'").get()) {
   const add = db.prepare('INSERT INTO site_promo (slug, name, description, price, min_qty, box_qty, art_note, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   add.run('engraved-magnetic-phone-charger', 'Engraved magnetic phone charger', 'A Lion Energy magnetic phone charger, laser engraved with your logo or name.', 39, 1, 20, 'Upload your logo. A one-color vector file (AI, EPS, SVG or PDF) engraves sharpest.', 0);
   add.run('pull-up-banner-33x87', 'Pull-up banner, 33″ × 87″', 'A retractable pull-up banner stand with your full-color print, 33″ wide × 87″ tall.', 149, 1, 1, 'Upload your print-ready artwork at 33″ × 87″. We\'ll check it\'s sharp enough to print.', 1);
   db.prepare("INSERT INTO settings (key, value) VALUES ('promoSeeded', '1')").run();
-}   // pieces per shipping box for this product (16.7); empty = its category's number
+}
+db.prepare("UPDATE site_promo SET preview = 'engrave' WHERE slug = 'engraved-magnetic-phone-charger' AND area IS NULL AND preview = 'color' AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'promoPreviewSeeded')").run();
+db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('promoPreviewSeeded', '1')").run();   // pieces per shipping box for this product (16.7); empty = its category's number
 addColumn('site_carts', 'form', 'TEXT');           // checkout details, kept if they go back from the payment page
 // Card fees (16.2): a % added when chosen customer types pay by credit card; refunded for debit/prepaid cards.
 addColumn('online_payments', 'fee', 'REAL NOT NULL DEFAULT 0');
