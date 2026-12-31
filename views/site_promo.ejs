@@ -1,0 +1,26 @@
+<%- include('partials/site_head') %>
+<div class="wrap">
+  <section class="pagehero">
+    <h1>Promo products</h1>
+    <p class="lead">Branded gear and giveaways, made with your logo. Pick an item, upload your art, and we'll send a proof before anything is made.</p>
+  </section>
+  <section class="section" style="padding-top: 8px">
+    <% if (items.length) { %>
+    <div class="promogrid">
+      <% items.forEach(p => { %>
+        <a class="promocard" href="<%= siteBase %>/promo/<%= p.slug %>">
+          <span class="promoimg"><% if (p.image) { %><img src="<%= siteBase %>/promo-img/<%= p.image %>" alt=""><% } else { %><svg viewBox="0 0 80 60" width="90" aria-hidden="true"><rect x="10" y="8" width="60" height="44" rx="8" fill="#E3A93B"/><circle cx="40" cy="30" r="10" fill="#fff"/></svg><% } %></span>
+          <span class="promoname"><%= p.name %></span>
+          <span class="promoprice"><%= money(p.price) %> each<%= p.min_qty > 1 ? ` · min ${p.min_qty}` : '' %></span>
+        </a>
+      <% }) %>
+    </div>
+    <% } %>
+    <div class="okbox promosoon">
+      <p class="lead" style="margin: 0 0 6px"><strong>More items are coming soon.</strong></p>
+      <p style="margin: 0 0 16px">Pens, tumblers, koozies, notebooks and thousands more. Don't see what you need? Tell us what you have in mind and we'll quote it with a mockup.</p>
+      <a class="pill dark big" href="/request">Ask for a free quote</a>
+    </div>
+  </section>
+</div>
+<%- include('partials/site_foot') %>

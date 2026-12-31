@@ -88,6 +88,32 @@
   <% } %>
 </section>
 
+<section class="card" id="promo">
+  <% const promos = promoItems(); %>
+  <h2>Promo products</h2>
+  <p class="muted small" style="max-width: 820px">Items customers can order on the website's Promo products page: a price each, a minimum, a photo, and whether they have to upload artwork. Each one becomes a promo product line on the order's quote, so the job goes to the Promo department. The page also says more items are coming soon. (A supplier catalog such as SAGE can fill this list later.)</p>
+  <% promos.forEach(p => { %>
+  <details class="stickerset" id="promo-<%= p.id %>">
+    <summary><strong><%= p.name %></strong> <span class="muted small">· <%= money(p.price) %> each<%= p.active ? '' : ' · hidden' %><%= p.image ? '' : ' · no photo yet' %></span></summary>
+    <form method="post" action="/website/promo/<%= p.id %>" enctype="multipart/form-data" class="stack" style="margin-top: 8px">
+      <%- include('partials/promo_fields', { p }) %>
+      <div class="row">
+        <button class="btn primary">Save</button>
+        <a class="btn" href="/site/promo/<%= p.slug %>" target="_blank" rel="noopener">View on the website</a>
+        <button class="btn danger" name="delete" value="1" onclick="return confirm('Remove <%= p.name.replace(/'/g, '') %> from the website?')">Remove</button>
+      </div>
+    </form>
+  </details>
+  <% }) %>
+  <details class="stickerset" style="margin-top: 10px">
+    <summary><strong>+ Add a promo product</strong></summary>
+    <form method="post" action="/website/promo" enctype="multipart/form-data" class="stack" style="margin-top: 8px">
+      <%- include('partials/promo_fields', { p: { name: '', description: '', price: '', min_qty: 1, box_qty: 10, needs_art: 1, art_note: '', active: 1, position: promos.length, source_id: '' } }) %>
+      <div><button class="btn primary">Add product</button></div>
+    </form>
+  </details>
+</section>
+
 <section class="card" id="stickers">
   <% const ss = stickerSettings(), stt = stickerTypes(), qq = [...ss.qtys].sort((x, y) => x - y); %>
   <h2>Stickers</h2>

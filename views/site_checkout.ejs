@@ -24,7 +24,7 @@
     </form>
     <aside aria-label="Order summary">
       <% pc.lines.forEach(({ priced }) => { if (priced.error) return; %>
-        <div class="sumrow"><span><%= priced.kind === 'sticker' ? `${priced.title}, ${priced.size}` : priced.p.name %> × <%= priced.qty %></span><span><%= money(priced.total) %></span></div>
+        <div class="sumrow"><span><%= priced.kind === 'sticker' ? `${priced.title}, ${priced.size}` : priced.kind === 'promo' ? priced.title : priced.p.name %> × <%= priced.qty %></span><span><%= money(priced.total) %></span></div>
       <% }) %>
       <% if (totals.shipping) { %><div class="sumrow"><span>Shipping</span><span><%= money(totals.shipping) %></span></div><% } %>
       <% if (totals.tax) { %><div class="sumrow"><span>Sales tax (<%= totals.taxRate %>%)</span><span><%= money(totals.tax) %></span></div><% } %>

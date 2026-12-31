@@ -1,0 +1,19 @@
+<%# The fields for one promo product (Website → Promo products). Param: p %>
+<div class="row" style="flex-wrap: wrap; align-items: end">
+  <label>Name <input name="name" value="<%= p.name %>" required maxlength="120" style="width: 300px"></label>
+  <label>Price each ($) <input name="price" value="<%= p.price %>" required inputmode="decimal" style="width: 100px"></label>
+  <label>Minimum <input name="min_qty" type="number" min="1" value="<%= p.min_qty %>" style="width: 90px"></label>
+  <label>Per shipping box <input name="box_qty" type="number" min="1" value="<%= p.box_qty || '' %>" placeholder="10" style="width: 100px"></label>
+  <label>Order on page <input name="position" type="number" value="<%= p.position %>" style="width: 80px"></label>
+</div>
+<label>Description <textarea name="description" rows="2" maxlength="1500"><%= p.description || '' %></textarea></label>
+<div class="row" style="flex-wrap: wrap; align-items: end">
+  <label class="check"><input type="checkbox" name="needs_art" value="1" <%= p.needs_art ? 'checked' : '' %>> Customer must upload artwork</label>
+  <label style="flex: 1; min-width: 280px">Artwork note for the customer <input name="art_note" value="<%= p.art_note || '' %>" maxlength="300" placeholder="e.g. One-color vector logo engraves sharpest"></label>
+</div>
+<div class="row" style="flex-wrap: wrap; align-items: end">
+  <label>Photo <span class="muted">(PNG, JPG or WebP)</span> <input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
+  <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_image" value="1"> Remove photo</label><% } %>
+  <label>Supplier item number <span class="muted">(optional)</span> <input name="source_id" value="<%= p.source_id || '' %>" maxlength="60" style="width: 160px"></label>
+  <label class="check"><input type="checkbox" name="active" value="1" <%= p.active ? 'checked' : '' %>> Show on the website</label>
+</div>

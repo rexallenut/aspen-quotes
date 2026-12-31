@@ -30,7 +30,7 @@
     <thead><tr><th>Department</th><th>Status</th><th>Production date</th><th>Person</th><% if (floor) { %><th></th><% } %></tr></thead>
     <% P.depts.forEach(d => { const fid = `dept-${d.department_id}`; %>
       <tr class="<%= d.status === 'issue' ? 'issue-row' : d.status === 'done' ? 'done-row' : '' %>">
-        <td><strong><%= d.name %></strong></td>
+        <td><strong><%= d.name %></strong><% if (P.promoDept && d.department_id === P.promoDept) { %><br><span class="small muted">Ordered in: no production time. Date = order date.</span><% } %></td>
         <td>
           <% if (floor) { %>
             <select name="status" form="<%= fid %>" onchange="this.closest('tr').querySelector('.issuebox').hidden = this.value !== 'issue'">

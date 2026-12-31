@@ -1,0 +1,88 @@
+<%- include('partials/site_head') %>
+<div class="wrap">
+  <p class="crumbs"><a href="<%= siteBase %>/promo">Promo products</a> / <%= p.name %></p>
+  <div class="stickerpage">
+    <div class="stickershow promoshow">
+      <% if (p.image) { %><img src="<%= siteBase %>/promo-img/<%= p.image %>" alt="<%= p.name %>"><% } else { %><svg viewBox="0 0 80 60" width="220" aria-hidden="true"><rect x="10" y="8" width="60" height="44" rx="8" fill="#E3A93B"/><circle cx="40" cy="30" r="10" fill="#fff"/></svg><% } %>
+    </div>
+    <div class="stickerform">
+      <h1><%= p.name %></h1>
+      <p class="promobig"><%= money(p.price) %> <span class="muted">each</span></p>
+      <% if (p.description) { %><p class="lead" style="font-size: 17px"><%= p.description %></p><% } %>
+      <h2 class="stepnum">1. Quantity</h2>
+      <div class="customsize" style="margin-top: 0">
+        <label>How many <input type="number" id="qty" min="<%= p.min_qty %>" step="1" inputmode="numeric" value="<%= p.min_qty %>"></label>
+        <% if (p.min_qty > 1) { %><span class="muted small">Minimum <%= p.min_qty %></span><% } %>
+      </div>
+      <h2 class="stepnum">2. Your artwork<%- p.needs_art ? '' : ' <span class="muted">(optional)</span>' %></h2>
+      <label class="dropzone" id="drop">
+        <input type="file" id="file" accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff" hidden>
+        <span id="droptext"><strong>Upload your art</strong><br><span class="muted small"><%= p.art_note || 'PNG, JPG, PDF, AI, EPS, SVG, PSD or TIF, up to 25 MB.' %></span></span>
+      </label>
+      <p class="hint" id="artmsg" role="status"></p>
+      <label class="notes">Notes for our team <span class="muted">(optional)</span>
+        <textarea id="notes" maxlength="500" rows="2" placeholder="Names, colors, where the logo goes, anything we should know"></textarea></label>
+      <div class="stickertotal" aria-live="polite"><span id="sumtext"></span><strong id="sumtotal"></strong></div>
+      <p class="hint err" id="err" role="alert"></p>
+      <button class="pill dark big" id="add" style="width: 100%">Add to cart</button>
+      <p class="muted small" style="text-align: center">Nothing is made until you approve your proof. Need something different? <a href="/request" style="text-decoration: underline">Ask for a free quote</a>.</p>
+    </div>
+  </div>
+  <% if (others.length) { %>
+  <section class="section">
+    <h2 class="h2">More promo products</h2>
+    <div class="promogrid">
+      <% others.forEach(o => { %><a class="promocard" href="<%= siteBase %>/promo/<%= o.slug %>"><span class="promoimg"><% if (o.image) { %><img src="<%= siteBase %>/promo-img/<%= o.image %>" alt=""><% } %></span><span class="promoname"><%= o.name %></span><span class="promoprice"><%= money(o.price) %> each</span></a><% }) %>
+    </div>
+  </section>
+  <% } %>
+</div>
+<script>
+(function () {
+  const D = <%- JSON.stringify({ id: p.id, price: p.price, min: p.min_qty, needsArt: !!p.needs_art }) %>, base = <%- JSON.stringify(siteBase) %>;
+  const $ = id => document.getElementById(id), money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let art = null, artName = '';
+  const qty = () => Math.floor(Number($('qty').value)) || 0;
+  function draw() {
+    const q = qty();
+    $('sumtext').textContent = q >= D.min ? `${q.toLocaleString()} × ${money(D.price)}` : `Minimum ${D.min}`;
+    $('sumtotal').textContent = q >= D.min ? money(Math.round(q * D.price * 100) / 100) : '';
+    $('err').textContent = '';
+  }
+  $('qty').addEventListener('input', draw);
+  $('file').addEventListener('change', async () => {
+    const f = $('file').files[0]; if (!f) return;
+    const msg = $('artmsg');
+    if (f.size > 25 * 1024 * 1024) { msg.className = 'hint err'; msg.textContent = 'That file is over 25 MB. Email it to us instead.'; return; }
+    msg.className = 'hint'; msg.textContent = `Uploading ${f.name}…`; art = null;
+    const fd = new FormData(); fd.append('file', f);
+    try {
+      const r = await fetch(base + '/art', { method: 'POST', body: fd, credentials: 'same-origin' }), j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || 'That upload didn\'t work.');
+      art = j.id; artName = f.name;
+      $('droptext').textContent = '';
+      const s = document.createElement('strong'); s.textContent = f.name; $('droptext').append(s, document.createElement('br'));
+      const m = document.createElement('span'); m.className = 'muted small'; m.textContent = 'Uploaded. Click to choose a different file.'; $('droptext').append(m);
+      msg.textContent = '';
+    } catch (e) { msg.className = 'hint err'; msg.textContent = e.message; }
+  });
+  const drop = $('drop');
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) { $('file').files = e.dataTransfer.files; $('file').dispatchEvent(new Event('change')); } });
+  $('add').addEventListener('click', async () => {
+    if (qty() < D.min) { $('err').textContent = `The minimum is ${D.min}.`; return; }
+    if (D.needsArt && !art) { $('err').textContent = 'Upload your artwork first.'; drop.focus(); return; }
+    $('add').disabled = true;
+    try {
+      const r = await fetch(base + '/promo/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+        body: JSON.stringify({ promoId: D.id, qty: qty(), art, artName, notes: $('notes').value }) });
+      const j = await r.json();
+      if (j.error) throw new Error(j.error);
+      location.href = base + '/cart';
+    } catch (e) { $('err').textContent = e.message; $('add').disabled = false; }
+  });
+  draw();
+})();
+</script>
+<%- include('partials/site_foot') %>

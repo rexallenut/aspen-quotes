@@ -12,10 +12,15 @@
     <div class="lines">
       <% pc.lines.forEach(({ line, priced }) => { %>
         <div class="cline">
-          <div class="thumb"><% if (line.kind === 'sticker') { %><img src="<%= siteBase %>/art/<%= line.art %>/thumb" alt="" onerror="this.remove()"><% } else if (line.mockup) { %><img src="<%= siteBase %>/mockup/<%= line.mockup %>" alt="Your design"><% } else if (!priced.error && priced.color.front) { %><img src="<%= img(priced.color.front) %>" alt=""><% } %></div>
+          <div class="thumb"><% if (line.kind === 'promo' && !priced.error && priced.p.image) { %><img src="<%= siteBase %>/promo-img/<%= priced.p.image %>" alt=""><% } else if ((line.kind === 'sticker' || line.kind === 'promo') && line.art) { %><img src="<%= siteBase %>/art/<%= line.art %>/thumb" alt="" onerror="this.remove()"><% } else if (line.mockup) { %><img src="<%= siteBase %>/mockup/<%= line.mockup %>" alt="Your design"><% } else if (!priced.error && priced.color && priced.color.front) { %><img src="<%= img(priced.color.front) %>" alt=""><% } %></div>
           <div class="info">
             <% if (priced.error) { %>
               <strong>This item needs attention</strong><br><span class="hint err"><%= priced.error %></span>
+            <% } else if (priced.kind === 'promo') { %>
+              <strong><%= priced.title %></strong><br>
+              <%= priced.qty.toLocaleString() %> × <%= money(priced.each) %><br>
+              <% if (line.artName) { %>Artwork: <%= line.artName %><% } %>
+              <% if (line.notes) { %><br>Notes: <%= line.notes %><% } %>
             <% } else if (priced.kind === 'sticker') { %>
               <strong><%= priced.title %></strong><br>
               <%= priced.size %> · <%= priced.qty.toLocaleString() %> stickers (<%= money(priced.each) %> each)<br>

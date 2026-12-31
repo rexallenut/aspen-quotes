@@ -9,11 +9,26 @@
         <label><%= label %> <input type="number" name="<%= k %>" value="<%= rates[k] %>" min="<%= min %>" max="<%= max %>" step="<%= step %>" required style="width:110px"></label>
       <% }) %>
       <h3>Screen printing</h3>
-      <% FIELDS.slice(3).forEach(([k, label, min, max, step]) => { %>
+      <% FIELDS.slice(3, 5).forEach(([k, label, min, max, step]) => { %>
+        <label><%= label %> <input type="number" name="<%= k %>" value="<%= rates[k] %>" min="<%= min %>" max="<%= max %>" step="<%= step %>" required style="width:110px"></label>
+      <% }) %>
+      <h3>Heat press</h3>
+      <% FIELDS.slice(5).forEach(([k, label, min, max, step]) => { %>
         <label><%= label %> <input type="number" name="<%= k %>" value="<%= rates[k] %>" min="<%= min %>" max="<%= max %>" step="<%= step %>" required style="width:110px"></label>
       <% }) %>
       <div class="row"><button class="btn primary">Save and recalculate</button>
         <button class="btn" name="reset" value="1" formnovalidate onclick="return confirm('Go back to the starting numbers?')">Reset to starting numbers</button></div>
+    </form>
+    <h3 style="margin-top: 22px">Promo products and stickers</h3>
+    <form method="post" action="/settings/production/promo" class="stack">
+      <label>Order date: days before the customer's due date <input type="number" name="promoLeadDays" min="0" max="60" value="<%= promoLead %>" style="width:110px"></label>
+      <label>Promo and sticker jobs go to
+        <select name="promoPerson">
+          <% staff.forEach(u => { %><option value="<%= u.id %>" <%= !promoNobody && promoPerson && promoPerson.id === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %>
+          <option value="-1" <%= promoNobody || !promoPerson ? 'selected' : '' %>>Nobody (assign by hand)</option>
+        </select></label>
+      <% if (!promoPerson && !promoNobody) { %><p class="small muted" style="margin:0">No one named Melody on the team yet. Pick who gets promo and sticker jobs.</p><% } %>
+      <div><button class="btn">Save promo settings</button></div>
     </form>
   </section>
   <section class="card small">
@@ -26,7 +41,11 @@
     <p><strong>Screen printing</strong>, for each print location:<br>
       screens × setup time + pieces × seconds per piece.</p>
     <p class="muted">Example: 144 shirts, 3-color front = 3 × <%= rates.screenSetupMin %> min + 144 × <%= rates.screenSecPerPiece %> sec = <%= Math.round(3 * rates.screenSetupMin + 144 * rates.screenSecPerPiece / 60) %> min.</p>
-    <p><strong>DTF, vinyl, heat transfers, laser and promo items</strong> have no calculation yet. Type the hours on those jobs.</p>
+    <p><strong>Heat press</strong> (DTF, vinyl and screen print transfers), for each print location:<br>
+      pieces × <%= rates.heatMinPerPress %> min. A shirt with a front and a back is pressed twice.</p>
+    <p class="muted">Example: 48 shirts, front and back = 2 × 48 × <%= rates.heatMinPerPress %> = <%= Math.round(2 * 48 * rates.heatMinPerPress) %> min.</p>
+    <p><strong>Promo products and stickers</strong> have no production time: they get an order date (<%= locals.promoLead || 7 %> days before the customer's due date) and go on the Promo calendar on that day.</p>
+    <p><strong>Laser engraving</strong> has no calculation yet. Type the hours on those jobs.</p>
   </section>
 </div>
 <%- include('partials/footer') %>
