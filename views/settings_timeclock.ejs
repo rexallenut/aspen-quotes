@@ -24,6 +24,12 @@
       <small class="muted">800 ft covers the building and parking lot. Phone locations can be off by a few hundred feet indoors.</small></label>
     <% if (s.shopLat !== null) { %><label class="check"><input type="checkbox" name="clearShop" value="1"> <span>Remove the shop location</span></label><% } %>
   </section>
+  <section class="card stack">
+    <h2>PIN clock at the shop</h2>
+    <label class="check"><input type="checkbox" name="pinClock" value="1" <%= s.pinClock !== false ? 'checked' : '' %>>
+      <span><strong>Let people clock in and out with a 4-digit PIN</strong> on signed-in computers at the shop.</span></label>
+    <p class="small muted">"At the shop" means the shop's internet connection, set under <a href="/settings/security">Admin → Sign-in security</a>. Anywhere else, the PIN does nothing and people sign in with their username and password. Make PINs on the Team page, or each person can get one under My account.</p>
+  </section>
   <div><button class="btn primary">Save</button></div>
 </form>
 <script>

@@ -64,5 +64,11 @@
     <form method="post" action="/account/devices/forget-all" style="margin-top:8px"><button class="btn small">Forget all devices</button></form>
   <% } else { %><p class="small muted">None.</p><% } %>
 </div>
+<div class="card" id="clockpin">
+  <h2>Time clock PIN</h2>
+  <p class="small">On a computer at the shop, click <strong>🕒 Time clock</strong>, then Clock in or Clock out, and type this 4-digit PIN. No username or password needed. Away from the shop, sign in as usual.</p>
+  <p class="small"><%= locals.hasClockPin ? 'You have a PIN.' : 'You don\'t have a PIN yet.' %> The app picks the PIN and shows it once.</p>
+  <form method="post" action="/account/clock-pin" <% if (locals.hasClockPin) { %>onsubmit="return confirm('Make a new PIN? Your old one will stop working.')"<% } %>><button class="btn"><%= locals.hasClockPin ? 'Make a new PIN' : 'Get my PIN' %></button></form>
+</div>
 </div>
 <%- include('partials/footer') %>

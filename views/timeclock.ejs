@@ -1,0 +1,86 @@
+<%- include('partials/header') %>
+<div class="tc">
+  <h1>Time clock</h1>
+  <% if (!atShop) { %>
+    <div class="card stack" style="text-align:left">
+      <% if (pinOff) { %>
+        <p>The PIN clock is turned off<%= isOwner ? '' : ' by the owner' %>.<% if (isOwner) { %> Turn it on under <a href="/settings/timeclock">Admin → Time clock location</a>.<% } %></p>
+      <% } else if (noNetworks) { %>
+        <p>The PIN clock works only on the shop's internet, and the shop's internet address isn't set yet.</p>
+        <% if (isOwner) { %><p>While you're at the shop, open <a href="/settings/security">Admin → Sign-in security</a> and add this connection as a shop network.</p><% } else { %><p>Ask the owner to set it under Admin → Sign-in security.</p><% } %>
+      <% } else { %>
+        <p>This computer isn't on the shop's internet, so the PIN clock doesn't work here. Away from the shop, use the Clock in button at the top while signed in as yourself.</p>
+      <% } %>
+      <form method="post" action="/clock/<%= meIn ? 'out' : 'in' %>"><button class="btn primary"><%= meIn ? 'Clock out' : 'Clock in' %> as <%= user.name %></button></form>
+    </div>
+  <% } else { %>
+    <div id="step1">
+      <p class="muted">Pick one, then type your PIN.</p>
+      <div class="big2">
+        <button type="button" class="bin" data-act="in">Clock in</button>
+        <button type="button" class="bout" data-act="out">Clock out</button>
+      </div>
+    </div>
+    <div id="step2" hidden>
+      <h2 id="acttitle">Clock in</h2>
+      <p class="muted" style="margin:0">Type your 4-digit PIN</p>
+      <div class="pinshow" id="pinshow" aria-live="polite"></div>
+      <p class="small" id="pinerr" style="color:#b91c1c;min-height:1.2em;margin:0 0 8px"></p>
+      <div class="pad">
+        <% [1,2,3,4,5,6,7,8,9].forEach(n => { %><button type="button" data-d="<%= n %>"><%= n %></button><% }) %>
+        <button type="button" data-k="cancel" style="font-size:16px">Cancel</button>
+        <button type="button" data-d="0">0</button>
+        <button type="button" data-k="back" aria-label="Delete">⌫</button>
+      </div>
+    </div>
+    <div id="step3" hidden><div class="result" id="result"></div></div>
+    <p class="small muted" style="margin-top:28px">Signed in here as <%= user.name %>.
+      <% if (meIn) { %>You're clocked in since <%= meIn %>.<% } %>
+      <form method="post" action="/clock/<%= meIn ? 'out' : 'in' %>" style="display:inline"><button class="link"><%= meIn ? 'Clock out' : 'Clock in' %> as <%= user.name %> without a PIN</button></form></p>
+    <p class="small muted">No PIN yet? Get one under <a href="/account#clockpin">My account</a> (signed in as yourself), or ask a manager.</p>
+  <% } %>
+</div>
+<% if (atShop) { %>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let act = 'in', pin = '', busy = false, timer;
+  const csrf = document.querySelector('meta[name="csrf-token"]');
+  function show(n) { ['step1', 'step2', 'step3'].forEach((s, i) => $(s).hidden = i !== n - 1); }
+  function reset() { clearTimeout(timer); pin = ''; draw(); $('pinerr').textContent = ''; show(1); }
+  function draw() { $('pinshow').textContent = '●'.repeat(pin.length) + '○'.repeat(4 - pin.length); }
+  document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+    act = b.dataset.act; $('acttitle').textContent = act === 'in' ? 'Clock in' : 'Clock out'; pin = ''; draw(); $('pinerr').textContent = ''; show(2);
+    timer = setTimeout(reset, 60000);
+  }));
+  async function send() {
+    busy = true;
+    try {
+      const body = new URLSearchParams({ action: act, pin });
+      if (csrf) body.set('_csrf', csrf.content);
+      const r = await fetch('/timeclock', { method: 'POST', body, headers: csrf ? { 'X-CSRF-Token': csrf.content } : {} });
+      const j = await r.json().catch(() => ({ error: 'Something went wrong. Try again.' }));
+      if (j.error) { pin = ''; draw(); $('pinerr').textContent = j.error; return; }
+      $('result').textContent = j.msg; $('result').className = 'result ' + (j.ok ? 'ok' : 'no'); show(3);
+      clearTimeout(timer); timer = setTimeout(reset, 5000);
+    } catch { pin = ''; draw(); $('pinerr').textContent = 'Couldn\'t reach the app. Check the internet and try again.'; }
+    finally { busy = false; }
+  }
+  function key(k) {
+    if (busy || $('step2').hidden) return;
+    if (k === 'cancel') return reset();
+    if (k === 'back') { pin = pin.slice(0, -1); return draw(); }
+    if (/^\d$/.test(k) && pin.length < 4) { pin += k; $('pinerr').textContent = ''; draw(); if (pin.length === 4) send(); }
+  }
+  document.querySelectorAll('.pad button').forEach(b => b.addEventListener('click', () => key(b.dataset.d || b.dataset.k)));
+  document.addEventListener('keydown', e => {
+    if (/^\d$/.test(e.key)) key(e.key);
+    else if (e.key === 'Backspace') key('back');
+    else if (e.key === 'Escape') key('cancel');
+  });
+  $('step3').addEventListener('click', reset);
+  draw();
+})();
+</script>
+<% } %>
+<%- include('partials/footer') %>
