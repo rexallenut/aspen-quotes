@@ -52,6 +52,21 @@ function pricingConfig(type) {
   type = validType(type);
   return getSetting(`pricing_${type}`) || PRICE_SHEETS[type];
 }
+// One-time price sheet fixes (16.11): the saved copies the Pricing page edits get the same corrections as the defaults,
+// cell by cell, only where a cell still has the old value. Logged in the activity log.
+(function priceFixes() {
+  if (getSetting('priceFixes20261231')) return;
+  const { apply } = require('./lib/pricefixes');
+  const all = [];
+  for (const type of ['retail', 'wholesale', 'byu']) {
+    const saved = getSetting(`pricing_${type}`);
+    if (!saved) continue;                      // not edited yet: uses the (fixed) defaults
+    const done = apply(type, saved);
+    if (done.length) { setSetting(`pricing_${type}`, saved); all.push(...done.map(d => `${type}: ${d}`)); }
+  }
+  setSetting('priceFixes20261231', { at: new Date().toISOString(), changed: all });
+  if (all.length) logEvent(null, 'System', 'Price sheet fixes', all.join('; '), null);
+})();
 function shopInfo() {
   const s = getSetting('shop', { name: 'Your Shop', email: '', phone: '', address: '', defaultTaxRate: 0, terms: '' });
   if (s.logo === undefined) s.logo = ''; // '' = no logo, otherwise an uploaded file in uploads

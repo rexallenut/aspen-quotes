@@ -459,7 +459,7 @@
     // Price-break tip: a few more pieces would cost less in total.
     const tip = $('moretip');
     if (j.more && !j.error && !j.problem) {
-      tip.innerHTML = `💡 Add <strong>${j.more.add} more</strong> (${esc(j.more.size)}) and pay <strong>${money(j.more.save)} less</strong> in total: ${money(j.more.total)} for ${j.qty + j.more.add} pieces. <button type="button" class="linklike" id="addmore">Add ${j.more.add}</button>`;
+      tip.innerHTML = `💡 Add <strong>${j.more.add} more</strong> and pay <strong>${money(j.more.save)} less</strong> in total: ${money(j.more.total)} for ${j.qty + j.more.add} pieces. <button type="button" class="linklike" id="addmore">Add ${j.more.add}</button>`;
       $('addmore').addEventListener('click', () => {
         state.qty[j.more.size] = (state.qty[j.more.size] || 0) + j.more.add;
         const inp = document.querySelector(`#sizegrid input[data-size="${CSS.escape(j.more.size)}"]`);

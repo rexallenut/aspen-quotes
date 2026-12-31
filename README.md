@@ -456,6 +456,20 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.11.1: Simpler "add more" tip
+
+- The designer's price tip no longer names a size: "Add 4 more and pay $12.00 less in total" (the Add button still adds them to a size already picked, which the customer can change).
+
+## Version 16.11.0: Price sheet fixes
+
+Sixteen prices that broke the pattern of the 2026 price sheets, checked with Rex (lib/pricefixes.js):
+
+- **Retail:** screen print 6 colors at 50+ $6.70 → $5.70; DTF 10×10 at 25+ $5.75 → $7.75; DTF 14×14 at 25+ / 50+ $9.55 / $8.80 → $9.75 / $9.00 (wholesale + $0.20); vinyl 12×6 at 25+ $9.25 → $8.00; vinyl 12×12 at 25+ $11.25 → $10.00 and at 250+ / 500+ / 1000+ $7.00 / $6.75 / $6.25 → $8.00 / $7.75 / $7.25; patch up to 1″ at 500+ $2.55 → $1.55; patch 3.51–4″ at 50+ $12.35 → $10.35.
+- **Contract wholesale:** screen print 6 colors at 6+ $14.00 → $13.90; vinyl 12×12 at 1+ $13.20 → $11.50.
+- **BYU:** vinyl 12×12 at 1+ $13.20 → $11.50; screen print 1 color at 76+ / 100+ $1.30 / $1.15 → $1.28 / $1.11.
+- The saved sheets on the Pricing page get the same fixes once, on the first start, only for cells that still have the old price (anything edited by hand is kept). The changes are listed in the activity log. Quotes already made keep their prices.
+- Every sheet now passes the checks: more pieces never cost more each, bigger options never cost less, wholesale and BYU never above retail.
+
 ## Version 16.10.0: Promo products: logo preview and volume pricing
 
 - **See it before ordering:** each promo product's page shows its photo with a dashed imprint area. Customers upload their logo (PNG, JPG, SVG, PDF or AI), see it on the product, drag it inside the area and size it. A solid background can be removed. Engraved items (the charger) preview in one color, the way they engrave.

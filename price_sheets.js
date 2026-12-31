@@ -279,4 +279,8 @@ const byu = build({
   nonStd: { each: 0.50 }
 });
 
+// Cells corrected on Dec 31, 2026 (typos and prices out of line with the rest of the sheet): lib/pricefixes.js.
+const { apply } = require('./lib/pricefixes');
+apply('retail', retail); apply('wholesale', wholesale); apply('byu', byu);
+
 module.exports = { retail, wholesale, byu };
