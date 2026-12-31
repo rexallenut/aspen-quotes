@@ -45,10 +45,13 @@
           </form>
           <p class="small muted" style="margin:4px 0 0">Their sign-in codes go to this number. Leave blank to turn off.</p>
         </details>
-        <% if (u.active) { %><details class="inline"><summary class="btn small" title="4-digit PIN for the shop time clock">🕒 <%= u.clock_pin ? 'PIN set' : 'Clock PIN' %></summary>
-          <form method="post" action="/team/<%= u.id %>/clock-pin" class="row" <% if (u.clock_pin) { %>onsubmit="return confirm('Make a new PIN for <%= u.name.replace(/['\\]/g, '') %>? The old one will stop working.')"<% } %>><button class="btn small primary"><%= u.clock_pin ? 'Make a new PIN' : 'Make a PIN' %></button></form>
+        <% if (u.active) { %><details class="inline"><summary class="btn small" title="6-digit PIN for the shop time clock">🕒 <%= u.clock_pin ? 'PIN set' : 'Clock PIN' %></summary>
+          <form method="post" action="/team/<%= u.id %>/clock-pin" class="row" autocomplete="off">
+            <input type="password" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" minlength="6" required placeholder="6-digit PIN they picked" style="width:190px" autocomplete="new-password">
+            <button class="btn small primary">Save</button>
+          </form>
           <% if (u.clock_pin) { %><form method="post" action="/team/<%= u.id %>/clock-pin" class="row"><input type="hidden" name="remove" value="1"><button class="btn small">Turn off PIN</button></form><% } %>
-          <p class="small muted" style="margin:4px 0 0">The app picks the PIN and shows it once, for you to give them.</p>
+          <p class="small muted" style="margin:4px 0 0">Best: they pick their own under My account. Use this for someone who doesn't sign in.</p>
         </details><% } %>
         <form method="post" action="/team/<%= u.id %>/reset-2fa" class="inline" onsubmit="return confirm('Clear <%= u.name %>\'s authenticator app and remembered devices, and sign them out?')"><button class="btn small" title="For a lost or new phone">Reset 2-step</button></form><% } %>
       </td>

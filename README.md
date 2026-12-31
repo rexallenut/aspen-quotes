@@ -456,6 +456,13 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.13.0: Simpler PIN clock, 6-digit PINs people pick
+
+- At the shop, the top bar has one **🕒 Clock in/out** button. It opens the number pad; the person types their PIN and the app clocks *them* in, or out if they're already in, no matter who is signed in on that computer.
+- PINs are now **6 digits** and each person picks their own under My account (typed twice, plus their password, so nobody can set a PIN on a computer someone left signed in). Easy PINs are refused: fewer than 3 different digits, straight runs (123456, 135791), repeating patterns (123123, 112233), common PINs and dates like birthdays. A PIN someone else already has can't be used.
+- A manager can type in a PIN for someone who doesn't sign in (Team page → 🕒 Clock PIN), or turn a PIN off. Picking a PIN is limited to 5 tries an hour.
+- 4-digit PINs from 16.12.0 no longer work; pick a new 6-digit one.
+
 ## Version 16.12.0: PIN time clock at the shop
 
 - On a computer at the shop that's already signed in, the top bar shows **🕒 Time clock**. Click it, click **Clock in** or **Clock out**, and type a 4-digit PIN. No username or password. The screen says "Melody, you're clocked in at 8:02 AM" and resets for the next person.

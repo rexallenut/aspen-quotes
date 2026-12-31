@@ -66,9 +66,15 @@
 </div>
 <div class="card" id="clockpin">
   <h2>Time clock PIN</h2>
-  <p class="small">On a computer at the shop, click <strong>🕒 Time clock</strong>, then Clock in or Clock out, and type this 4-digit PIN. No username or password needed. Away from the shop, sign in as usual.</p>
-  <p class="small"><%= locals.hasClockPin ? 'You have a PIN.' : 'You don\'t have a PIN yet.' %> The app picks the PIN and shows it once.</p>
-  <form method="post" action="/account/clock-pin" <% if (locals.hasClockPin) { %>onsubmit="return confirm('Make a new PIN? Your old one will stop working.')"<% } %>><button class="btn"><%= locals.hasClockPin ? 'Make a new PIN' : 'Get my PIN' %></button></form>
+  <p class="small">At the shop, click <strong>🕒 Clock in/out</strong> on any computer and type your PIN. It clocks you in, or out if you're already in. Away from the shop, sign in as usual.</p>
+  <p class="small"><strong><%= locals.hasClockPin ? 'You have a PIN.' : 'You don\'t have a PIN yet.' %></strong> Pick 6 digits that are easy for you to remember but hard to guess: no 123456, 112233, repeats or birthdays.</p>
+  <form method="post" action="/account/clock-pin" class="stack" autocomplete="off">
+    <label><%= locals.hasClockPin ? 'New PIN' : 'PIN' %> (6 digits) <input type="password" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" minlength="6" required autocomplete="new-password"></label>
+    <label>Type it again <input type="password" name="pin2" inputmode="numeric" pattern="\d{6}" maxlength="6" minlength="6" required autocomplete="new-password"></label>
+    <label>Your password <input type="password" name="password" required autocomplete="current-password"></label>
+    <button class="btn primary"><%= locals.hasClockPin ? 'Change my PIN' : 'Save my PIN' %></button>
+  </form>
+  <% if (locals.hasClockPin) { %><form method="post" action="/account/clock-pin" style="margin-top:8px"><input type="hidden" name="remove" value="1"><button class="link">Turn off my PIN</button></form><% } %>
 </div>
 </div>
 <%- include('partials/footer') %>
