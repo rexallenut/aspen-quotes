@@ -13,7 +13,8 @@
 <div class="row" style="flex-wrap: wrap; align-items: end">
   <label>Upgrade name <input name="upgrade_name" value="<%= up.name || '18 oz heavy-duty vinyl' %>" maxlength="60" style="width: 220px"></label>
   <label>Upgrade price per sq ft ($) <input name="upgrade_rate" value="<%= up.perSqFt || '' %>" inputmode="decimal" style="width: 100px" placeholder="blank = no upgrade"></label>
-  <label>Biggest side (ft) <input name="max_ft" type="number" min="1" max="500" value="<%= pcfg.maxFt || 50 %>" style="width: 90px"></label>
+  <label>Short side up to (ft) <input name="max_ft" type="number" min="1" max="500" value="<%= pcfg.maxFt || 50 %>" style="width: 90px"></label>
+  <label>Long side up to (ft) <input name="max_long_ft" type="number" min="1" max="1000" value="<%= pcfg.maxLongFt || 150 %>" style="width: 90px"></label>
 </div>
 <% } else if (kind === 'panel') { %>
 <div class="row" style="flex-wrap: wrap; align-items: end">

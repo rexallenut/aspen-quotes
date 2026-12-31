@@ -456,6 +456,10 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.16.1: Banner size limit 50 ft × 150 ft
+
+- Banners can be up to 50 ft on the short side and 150 ft on the long side, either way round. The page says so under the size boxes. Both limits can be changed on Website → Promo products.
+
 ## Version 16.16.0: Car magnets, custom vinyl banners, cart icon
 
 - **Car magnets, 12″ × 24″:** $69 per set of 2. The preview is a blank white 12″ × 24″ magnet and the whole magnet is the print area. Customers upload a finished 12″ × 24″ design (it fills the magnet automatically) or a logo they move and size, with a Full size button.

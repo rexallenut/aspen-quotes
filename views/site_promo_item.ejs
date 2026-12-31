@@ -33,6 +33,7 @@
         <label>In <select id="bu"><option value="ft" selected>feet</option><option value="in">inches</option></select></label>
       </div>
       <p class="muted small" id="sqft"></p>
+      <p class="muted small" style="margin-top: -6px">Up to <%= cfg.maxFt || 50 %> ft × <%= Math.max(cfg.maxFt || 50, cfg.maxLongFt || 150) %> ft (<%= cfg.maxFt || 50 %> ft on the short side).</p>
       <h2 class="stepnum"><%= step++ %>. Material</h2>
       <div class="bannermat">
         <label class="check"><input type="radio" name="mat" value="standard" checked> <span><strong>13 oz vinyl</strong> · <%= money(p.price) %> per sq ft</span></label>
@@ -92,11 +93,11 @@
   }
   const mat = () => (document.querySelector('input[name="mat"]:checked') || {}).value || 'standard';
   const rateNow = () => (mat() === 'upgrade' && D.cfg.upgrade ? D.cfg.upgrade.perSqFt : D.rate);
-  const maxIn = () => (Number(D.cfg.maxFt) || 50) * 12;
+  const shortMax = () => (Number(D.cfg.maxFt) || 50) * 12, longMax = () => Math.max(shortMax(), (Number(D.cfg.maxLongFt) || 150) * 12);
   function bannerProblem() {
     const b = bannerIn();
     if (!(b.w >= 12 && b.h >= 12)) return 'Each side needs to be at least 1 ft (12″).';
-    if (b.w > maxIn() || b.h > maxIn()) return `Each side can be up to ${maxIn() / 12} ft. For bigger banners, ask for a free quote.`;
+    if (Math.min(b.w, b.h) > shortMax() || Math.max(b.w, b.h) > longMax()) return `Banners can be up to ${shortMax() / 12} ft × ${longMax() / 12} ft (${shortMax() / 12} ft on the short side). For bigger, ask for a free quote.`;
     return null;
   }
   // ---------- price ----------

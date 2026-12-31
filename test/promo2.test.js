@@ -63,7 +63,10 @@ test('banner price: square feet × rate; sizes checked; 18 oz upgrade', async ()
   r = await v.json('/site/promo/price', { promoId: bn, qty: 1, wIn: 40, hIn: 30 });
   assert.strictEqual(r.each, 41.67, '8.33 sq ft × $5');
   assert.match((await v.json('/site/promo/price', { promoId: bn, qty: 1, wIn: 6, hIn: 36 })).error, /at least 1 ft/);
-  assert.match((await v.json('/site/promo/price', { promoId: bn, qty: 1, wIn: 700, hIn: 36 })).error, /up to 50 ft/);
+  assert.strictEqual((await v.json('/site/promo/price', { promoId: bn, qty: 1, wIn: 1800, hIn: 600 })).each, 37500, '150 ft × 50 ft is allowed');
+  assert.strictEqual((await v.json('/site/promo/price', { promoId: bn, qty: 1, wIn: 600, hIn: 1800 })).each, 37500, 'either way round');
+  assert.match((await v.json('/site/promo/price', { promoId: bn, qty: 1, wIn: 1812, hIn: 36 })).error, /up to 50 ft × 150 ft/);
+  assert.match((await v.json('/site/promo/price', { promoId: bn, qty: 1, wIn: 612, hIn: 612 })).error, /50 ft on the short side/);
   assert.match((await v.json('/site/promo/price', { promoId: bn, qty: 0, wIn: 72, hIn: 36 })).error, /how many banners/);
 });
 
@@ -89,11 +92,12 @@ test('magnets and a banner check out; the banner choices are on the quote', asyn
 test('staff can change the banner rates and the magnet size', async () => {
   const p = sql("SELECT * FROM site_promo WHERE slug = 'vinyl-banner'")[0];
   const fd = new FormData();
-  for (const [k, val] of Object.entries({ name: p.name, price: '5.50', min_qty: '1', position: '3', description: p.description, needs_art: '1', active: '1', upgrade_name: '18 oz heavy-duty vinyl', upgrade_rate: '8.75', max_ft: '20' })) fd.append(k, val);
+  for (const [k, val] of Object.entries({ name: p.name, price: '5.50', min_qty: '1', position: '3', description: p.description, needs_art: '1', active: '1', upgrade_name: '18 oz heavy-duty vinyl', upgrade_rate: '8.75', max_ft: '20', max_long_ft: '100' })) fd.append(k, val);
   await fetch(`${B}/website/promo/${p.id}`, { method: 'POST', body: fd, headers: { cookie: owner.cookie(), origin: B, 'x-forwarded-for': '198.51.100.1' }, redirect: 'manual' });
   const after = sql('SELECT price, config, kind FROM site_promo WHERE id = ?', p.id)[0];
   assert.strictEqual(after.price, 5.5); assert.strictEqual(after.kind, 'banner');
-  assert.deepStrictEqual(JSON.parse(after.config), { upgrade: { name: '18 oz heavy-duty vinyl', perSqFt: 8.75 }, maxFt: 20 });
-  assert.match((await v.json('/site/promo/price', { promoId: p.id, qty: 1, wIn: 300, hIn: 36 })).error, /up to 20 ft/);
+  assert.deepStrictEqual(JSON.parse(after.config), { upgrade: { name: '18 oz heavy-duty vinyl', perSqFt: 8.75 }, maxFt: 20, maxLongFt: 100 });
+  assert.match((await v.json('/site/promo/price', { promoId: p.id, qty: 1, wIn: 300, hIn: 300 })).error, /up to 20 ft × 100 ft/);
+  assert.ok((await v.json('/site/promo/price', { promoId: p.id, qty: 1, wIn: 1200, hIn: 36 })).each > 0, '100 ft long is fine');
   assert.match(await owner.html('/website'), /Upgrade price per sq ft/);
 });
