@@ -436,7 +436,20 @@ if (!db.prepare('SELECT COUNT(*) AS n FROM site_promo').get().n && !db.prepare("
   db.prepare("INSERT INTO settings (key, value) VALUES ('promoSeeded', '1')").run();
 }
 db.prepare("UPDATE site_promo SET preview = 'engrave' WHERE slug = 'engraved-magnetic-phone-charger' AND area IS NULL AND preview = 'color' AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'promoPreviewSeeded')").run();
-db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('promoPreviewSeeded', '1')").run();   // pieces per shipping box for this product (16.7); empty = its category's number
+db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('promoPreviewSeeded', '1')").run();
+// Promo kinds (16.16): 'standard' (photo + logo area), 'panel' (a blank print panel of a set size, the whole panel
+// printable, e.g. car magnets) and 'banner' (the customer types the size; priced per square foot, with options).
+addColumn('site_promo', 'kind', "TEXT NOT NULL DEFAULT 'standard'");
+addColumn('site_promo', 'config', 'TEXT');          // panel: {"w":24,"h":12} inches; banner: {"upgrade":{"name":..,"perSqFt":8},"maxFt":50}
+addColumn('site_promo', 'unit', 'TEXT');            // how it's sold, e.g. "set of 2" (empty = each)
+if (!db.prepare("SELECT 1 FROM settings WHERE key = 'promoSeeded2'").get()) {
+  const add = db.prepare('INSERT OR IGNORE INTO site_promo (slug, name, description, price, min_qty, box_qty, needs_art, art_note, position, kind, config, unit) VALUES (?, ?, ?, ?, 1, ?, 1, ?, ?, ?, ?, ?)');
+  add.run('car-magnets-12x24', 'Car magnets, 12″ × 24″', 'A pair of full-color vehicle magnets, 12″ tall × 24″ wide. Upload a finished 12″ × 24″ design, or your logo and place it yourself.', 69, 10,
+    'Upload a 12″ × 24″ design (24″ wide), or your logo to place on the magnet.', 2, 'panel', JSON.stringify({ w: 24, h: 12 }), 'set of 2');
+  add.run('vinyl-banner', 'Custom vinyl banner', 'A full-color vinyl banner in any size you need. 13 oz vinyl, or upgrade to heavy-duty 18 oz. Choose grommets and pole pockets.', 5, 5,
+    'Upload a full-size design at the banner\'s shape, or your logo to place on it.', 3, 'banner', JSON.stringify({ upgrade: { name: '18 oz heavy-duty vinyl', perSqFt: 8 }, maxFt: 50 }), 'banner');
+  db.prepare("INSERT INTO settings (key, value) VALUES ('promoSeeded2', '1')").run();
+}   // pieces per shipping box for this product (16.7); empty = its category's number
 addColumn('site_carts', 'form', 'TEXT');           // checkout details, kept if they go back from the payment page
 // Card fees (16.2): a % added when chosen customer types pay by credit card; refunded for debit/prepaid cards.
 addColumn('online_payments', 'fee', 'REAL NOT NULL DEFAULT 0');

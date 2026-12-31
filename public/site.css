@@ -372,3 +372,13 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .heroart.real .hp-tee .ph, .heroart.real .hp-hat .ph { width: 86%; }
 .heroart.real .ph img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
 .heroart.real .samplelogo { position: absolute; overflow: visible; }
+
+/* Banners and magnets (16.16) */
+.promostage.blank { width: auto; max-width: 100%; max-height: 560px; margin: 0 auto; border: 1px solid #dfe2e6; border-radius: 8px; box-shadow: 0 6px 22px rgba(22,24,29,.10); }
+.bannersize { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.bannersize input { width: 90px; }
+.bannersize .x { padding-bottom: 10px; color: var(--mute); }
+.bannermat { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.bannerfin { display: flex; gap: 12px; flex-wrap: wrap; }
+.bannerfin label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+.bannerfin select, .bannersize select { font: inherit; font-weight: 400; padding: 9px 10px; border-radius: 10px; border: 1px solid #d4d6da; background: #fff; }

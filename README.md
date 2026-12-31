@@ -456,6 +456,14 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.16.0: Car magnets, custom vinyl banners, cart icon
+
+- **Car magnets, 12″ × 24″:** $69 per set of 2. The preview is a blank white 12″ × 24″ magnet and the whole magnet is the print area. Customers upload a finished 12″ × 24″ design (it fills the magnet automatically) or a logo they move and size, with a Full size button.
+- **Custom vinyl banner:** customers type the width and height (feet or inches, 1 ft to 50 ft a side). $5 per sq ft for 13 oz vinyl, or $8 per sq ft for 18 oz heavy-duty. Grommets: every 2 ft all sides (default), top only, top and bottom, left and right, four corners only, or none. Pole pockets: none (default), 3″ top and bottom, or top only. The preview is drawn to the banner's shape with the grommets and pole pockets on it, and the customer can place a logo or use a full-size design.
+- The size, material, grommets and pole pockets are written on the quote line (e.g. "Custom vinyl banner, 8 ft wide × 3 ft tall, 18 oz heavy-duty vinyl, grommets every 2 ft, top and bottom, 3″ pole pocket, top only").
+- Website → Promo products: a "Sold as" field (e.g. set of 2) for any item; for the banner, the 13 oz and upgrade prices per sq ft and the biggest side; for the magnet, its size.
+- The website's cart button is a shopping cart (it looked like a trash can).
+
 ## Version 16.15.1: Classic colors in the home page picture
 
 - The home page picture now prefers a navy, black or charcoal hoodie, a white, natural or grey tee and a black or navy hat, so the sample logos read clearly.

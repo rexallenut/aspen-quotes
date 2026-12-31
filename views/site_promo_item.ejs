@@ -3,31 +3,53 @@
   <p class="crumbs"><a href="<%= siteBase %>/promo">Promo products</a> / <%= p.name %></p>
   <div class="stickerpage">
     <div class="stickershow promoshow">
-      <% if (p.image) { %>
-        <canvas id="stage" class="promostage" role="img" aria-label="<%= p.name %> with your logo"></canvas>
+      <% const blank = p.kind === 'panel' || p.kind === 'banner'; %>
+      <% if (p.image || blank) { %>
+        <canvas id="stage" class="promostage<%= blank ? ' blank' : '' %>" role="img" aria-label="<%= p.name %> with your logo"></canvas>
         <div class="promotools" id="tools" hidden>
-          <label>Logo size <input type="range" id="scale" min="20" max="100" step="2" value="80" aria-label="Logo size"></label>
+          <label>Logo size <input type="range" id="scale" min="10" max="100" step="2" value="80" aria-label="Logo size"></label>
           <button type="button" class="linklike" id="center">Center it</button>
+          <% if (blank) { %><button type="button" class="linklike" id="fill">Full size</button><% } %>
         </div>
-        <p class="muted small" id="stagehint">Upload your logo to see it here. You can drag it inside the dashed area.</p>
+        <p class="muted small" id="stagehint"><%= blank ? (p.kind === 'banner' ? 'Your banner, drawn to the size you choose. Upload your design or logo to see it on it.' : 'Upload a full-size design, or your logo to place it on the magnet.') : 'Upload your logo to see it here. You can drag it inside the dashed area.' %></p>
       <% } else { %><svg viewBox="0 0 80 60" width="220" aria-hidden="true"><rect x="10" y="8" width="60" height="44" rx="8" fill="#E3A93B"/><circle cx="40" cy="30" r="10" fill="#fff"/></svg><% } %>
     </div>
     <div class="stickerform">
       <h1><%= p.name %></h1>
-      <p class="promobig"><%= tiers.length > 1 ? 'From ' + money(Math.min(...tiers.map(t => t[1]))) : money(p.price) %> <span class="muted">each</span></p>
+      <p class="promobig"><% if (p.kind === 'banner') { %><%= money(p.price) %> <span class="muted">per sq ft</span><% } else { %><%= tiers.length > 1 ? 'From ' + money(Math.min(...tiers.map(t => t[1]))) : money(p.price) %> <span class="muted"><%= p.unit ? 'per ' + p.unit : 'each' %></span><% } %></p>
       <% if (p.description) { %><p class="lead" style="font-size: 17px"><%= p.description %></p><% } %>
-      <% if (tiers.length > 1) { %>
+      <% if (tiers.length > 1 && p.kind !== 'banner') { %>
       <table class="qtytable promotiers" aria-label="Volume pricing">
         <thead><tr><th>Quantity</th><th>Each</th></tr></thead>
         <tbody><% tiers.forEach((t, i) => { const next = tiers[i + 1]; %><tr data-from="<%= t[0] %>"><td><strong><%= t[0].toLocaleString() %><%= next ? '–' + (next[0] - 1).toLocaleString() : '+' %></strong></td><td><%= money(t[1]) %></td></tr><% }) %></tbody>
       </table>
       <% } %>
-      <h2 class="stepnum">1. Quantity</h2>
+      <% let step = 1; if (p.kind === 'banner') { %>
+      <h2 class="stepnum"><%= step++ %>. Size</h2>
+      <div class="customsize bannersize" style="margin-top: 0">
+        <label>Width <input type="number" id="bw" min="1" step="0.5" inputmode="decimal" value="6"></label>
+        <span class="x">×</span>
+        <label>Height <input type="number" id="bh" min="1" step="0.5" inputmode="decimal" value="3"></label>
+        <label>In <select id="bu"><option value="ft" selected>feet</option><option value="in">inches</option></select></label>
+      </div>
+      <p class="muted small" id="sqft"></p>
+      <h2 class="stepnum"><%= step++ %>. Material</h2>
+      <div class="bannermat">
+        <label class="check"><input type="radio" name="mat" value="standard" checked> <span><strong>13 oz vinyl</strong> · <%= money(p.price) %> per sq ft</span></label>
+        <% if (cfg.upgrade && cfg.upgrade.perSqFt > 0) { %><label class="check"><input type="radio" name="mat" value="upgrade"> <span><strong><%= cfg.upgrade.name %></strong> · <%= money(cfg.upgrade.perSqFt) %> per sq ft</span></label><% } %>
+      </div>
+      <h2 class="stepnum"><%= step++ %>. Finishing</h2>
+      <div class="bannerfin">
+        <label>Grommets <select id="grom"><% GROMMETS.forEach(g => { %><option value="<%= g[0] %>" <%= g[0] === 'all' ? 'selected' : '' %>><%= g[1] %></option><% }) %></select></label>
+        <label>Pole pockets <select id="pocket"><% POCKETS.forEach(g => { %><option value="<%= g[0] %>" <%= g[0] === 'none' ? 'selected' : '' %>><%= g[1] %></option><% }) %></select></label>
+      </div>
+      <% } %>
+      <h2 class="stepnum"><%= step++ %>. Quantity</h2>
       <div class="customsize" style="margin-top: 0">
-        <label>How many <input type="number" id="qty" min="<%= p.min_qty %>" step="1" inputmode="numeric" value="<%= p.min_qty %>"></label>
+        <label><%= p.kind === 'banner' ? 'How many banners' : p.unit ? 'How many sets' : 'How many' %> <input type="number" id="qty" min="<%= p.min_qty %>" step="1" inputmode="numeric" value="<%= p.min_qty %>"></label>
         <span class="muted small"><%= p.min_qty > 1 ? `Minimum ${p.min_qty}` : '' %></span>
       </div>
-      <h2 class="stepnum">2. Your artwork<%- p.needs_art ? '' : ' <span class="muted">(optional)</span>' %></h2>
+      <h2 class="stepnum"><%= step++ %>. Your artwork<%- p.needs_art ? '' : ' <span class="muted">(optional)</span>' %></h2>
       <label class="dropzone" id="drop">
         <input type="file" id="file" accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff,.gif,.webp" hidden>
         <span id="droptext"><strong>Upload your art</strong><br><span class="muted small"><%= p.art_note || 'PNG, JPG, PDF, AI, EPS, SVG, PSD or TIF, up to 25 MB.' %></span></span>
@@ -47,7 +69,7 @@
   <section class="section">
     <h2 class="h2">More promo products</h2>
     <div class="promogrid">
-      <% others.forEach(o => { %><a class="promocard" href="<%= siteBase %>/promo/<%= o.slug %>"><span class="promoimg"><% if (o.image) { %><img src="<%= siteBase %>/promo-img/<%= o.image %>" alt=""><% } %></span><span class="promoname"><%= o.name %></span><span class="promoprice"><%= money(o.price) %> each</span></a><% }) %>
+      <% others.forEach(o => { %><a class="promocard" href="<%= siteBase %>/promo/<%= o.slug %>"><span class="promoimg"><% if (o.image) { %><img src="<%= siteBase %>/promo-img/<%= o.image %>" alt=""><% } %></span><span class="promoname"><%= o.name %></span><span class="promoprice"><%= o.label %></span></a><% }) %>
     </div>
   </section>
   <% } %>
@@ -55,16 +77,43 @@
 <script src="/static/logoprep.js?v=1"></script>
 <script>
 (function () {
-  const D = <%- JSON.stringify({ id: p.id, min: p.min_qty, needsArt: !!p.needs_art, tiers, area, engrave: p.preview === 'engrave', photo: p.image ? `${siteBase}/promo-img/${p.image}` : null }) %>, base = <%- JSON.stringify(siteBase) %>;
+  const D = <%- JSON.stringify({ id: p.id, min: p.kind === 'banner' ? 1 : p.min_qty, needsArt: !!p.needs_art, tiers, area, engrave: p.preview === 'engrave', kind: p.kind, cfg, rate: p.price, unit: p.unit || '', photo: p.image && p.kind === 'standard' ? `${siteBase}/promo-img/${p.image}` : null }) %>, base = <%- JSON.stringify(siteBase) %>;
   const $ = id => document.getElementById(id), money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let art = null, artName = '', logo = null, photo = null, pos = { fx: 0.5, fy: 0.5, scale: 0.8 };
   const qty = () => Math.floor(Number($('qty').value)) || 0;
   const eachAt = q => { let e = D.tiers[0][1]; for (const [f, v] of D.tiers) if (q >= f) e = v; return e; };
 
+  // ---------- banner size and options ----------
+  const isBanner = D.kind === 'banner', isBlank = D.kind === 'panel' || isBanner;
+  const val = id => $(id) ? $(id).value : '';
+  function bannerIn() {
+    const k = val('bu') === 'in' ? 1 : 12;
+    return { w: Math.round(Number(val('bw')) * k * 100) / 100, h: Math.round(Number(val('bh')) * k * 100) / 100 };
+  }
+  const mat = () => (document.querySelector('input[name="mat"]:checked') || {}).value || 'standard';
+  const rateNow = () => (mat() === 'upgrade' && D.cfg.upgrade ? D.cfg.upgrade.perSqFt : D.rate);
+  const maxIn = () => (Number(D.cfg.maxFt) || 50) * 12;
+  function bannerProblem() {
+    const b = bannerIn();
+    if (!(b.w >= 12 && b.h >= 12)) return 'Each side needs to be at least 1 ft (12″).';
+    if (b.w > maxIn() || b.h > maxIn()) return `Each side can be up to ${maxIn() / 12} ft. For bigger banners, ask for a free quote.`;
+    return null;
+  }
   // ---------- price ----------
   function draw() {
-    const q = qty(), ok = q >= D.min, e = eachAt(q);
-    $('sumtext').textContent = ok ? `${q.toLocaleString()} × ${money(e)}` : `Minimum ${D.min}`;
+    const q = qty();
+    if (isBanner) {
+      const b = bannerIn(), bad = bannerProblem(), sq = b.w * b.h / 144, e = Math.round(sq * rateNow() * 100) / 100;
+      $('sqft').textContent = bad || `${(Math.round(sq * 100) / 100).toLocaleString()} sq ft × ${money(rateNow())} = ${money(e)} per banner`;
+      $('sqft').className = bad ? 'hint err' : 'muted small';
+      const ok = !bad && q >= 1;
+      $('sumtext').textContent = ok ? `${q.toLocaleString()} × ${money(e)}` : '';
+      $('sumtotal').textContent = ok ? money(Math.round(q * e * 100) / 100) : '';
+      $('err').textContent = ''; $('moretip').innerHTML = '';
+      return;
+    }
+    const ok = q >= D.min, e = eachAt(q);
+    $('sumtext').textContent = ok ? `${q.toLocaleString()} ${D.unit ? (q === 1 ? 'set' : 'sets') + ' ' : ''}× ${money(e)}` : `Minimum ${D.min}`;
     $('sumtotal').textContent = ok ? money(Math.round(q * e * 100) / 100) : '';
     $('err').textContent = '';
     document.querySelectorAll('.promotiers tr[data-from]').forEach(tr => {
@@ -80,6 +129,10 @@
     }
   }
   $('qty').addEventListener('input', draw);
+  ['bw', 'bh', 'bu', 'grom', 'pocket'].forEach(id => $(id) && $(id).addEventListener(id === 'bw' || id === 'bh' ? 'input' : 'change', () => { draw(); if (isBlank) makeBlank(); }));
+  document.querySelectorAll('input[name="mat"]').forEach(r => r.addEventListener('change', draw));
+  // Switching feet/inches keeps the same size.
+  if ($('bu')) { let last = 'ft'; $('bu').addEventListener('change', () => { const k = $('bu').value === 'in' ? 12 : 1 / 12; if ($('bu').value !== last) { ['bw', 'bh'].forEach(id => { $(id).value = Math.round(Number($(id).value) * k * 100) / 100; }); last = $('bu').value; draw(); makeBlank(); } }); }
 
   // ---------- preview: the photo, the dashed area, and the logo inside it ----------
   const cv = $('stage');
@@ -105,10 +158,44 @@
     g.drawImage(photo, 0, 0, cv.width, cv.height);
     const r = logoRect();
     if (r) { g.save(); if (D.engrave) { g.globalAlpha = 0.82; g.drawImage(engraved(r.img), r.x, r.y, r.w, r.h); } else g.drawImage(r.img, r.x, r.y, r.w, r.h); g.restore(); }
-    if (!forExport) {
+    if (isBanner) finishing(g);
+    if (!forExport && !isBlank) {
       const a = A(); g.save(); g.setLineDash([8, 6]); g.lineWidth = Math.max(2, cv.width / 400); g.strokeStyle = 'rgba(217,119,6,.9)'; g.strokeRect(a.x, a.y, a.w, a.h); g.restore();
     }
   }
+  // Panels and banners: a plain white panel at the real shape; the whole panel is the print area.
+  function sizeIn() { if (isBanner) { const b = bannerIn(); return bannerProblem() ? { w: 72, h: 36 } : b; } return { w: Number(D.cfg.w) || 24, h: Number(D.cfg.h) || 12 }; }
+  function makeBlank() {
+    if (!cv || !isBlank) return;
+    const s = sizeIn(), long = 1200, W = s.w >= s.h ? long : Math.max(120, Math.round(long * s.w / s.h)), H = s.w >= s.h ? Math.max(120, Math.round(long * s.h / s.w)) : long;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    cv.width = W; cv.height = H; photo = c; render();
+  }
+  // Grommets (every 2 ft on the chosen sides) and pole pockets, drawn on the banner.
+  function finishing(g) {
+    const s = sizeIn(), k = cv.width / s.w, gr = val('grom'), pk = val('pocket');
+    const sides = { all: ['t', 'b', 'l', 'r'], top: ['t'], topbottom: ['t', 'b'], leftright: ['l', 'r'], corners: [], none: [] }[gr] || [];
+    const inset = 1 * k, dot = Math.max(3, 0.45 * k);
+    const pts = [];
+    const along = len => { const n = Math.max(1, Math.round((len - 2) / 24)); return Array.from({ length: n + 1 }, (_, i) => 1 + i * (len - 2) / n); };
+    if (gr !== 'none') { pts.push([1, 1], [s.w - 1, 1], [1, s.h - 1], [s.w - 1, s.h - 1]); }
+    if (sides.includes('t')) along(s.w).forEach(x => pts.push([x, 1]));
+    if (sides.includes('b')) along(s.w).forEach(x => pts.push([x, s.h - 1]));
+    if (sides.includes('l')) along(s.h).forEach(y => pts.push([1, y]));
+    if (sides.includes('r')) along(s.h).forEach(y => pts.push([s.w - 1, y]));
+    g.save();
+    if (pk !== 'none') {
+      g.fillStyle = 'rgba(22,24,29,.06)'; g.strokeStyle = 'rgba(22,24,29,.35)'; g.setLineDash([10, 7]); g.lineWidth = Math.max(1.5, cv.width / 700);
+      const band = 3 * k;
+      const bands = pk === 'topbottom' ? [0, cv.height - band] : [0];
+      bands.forEach(y => { g.fillRect(0, y, cv.width, band); g.beginPath(); const ly = y === 0 ? band : y; g.moveTo(0, ly); g.lineTo(cv.width, ly); g.stroke(); });
+      g.setLineDash([]);
+    }
+    for (const [x, y] of pts) { g.beginPath(); g.arc(x * k, y * k, dot, 0, Math.PI * 2); g.fillStyle = '#c7cbd1'; g.fill(); g.lineWidth = Math.max(1.5, dot / 2.4); g.strokeStyle = '#7b818b'; g.stroke(); g.beginPath(); g.arc(x * k, y * k, dot * 0.45, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill(); }
+    g.restore();
+  }
+  if (cv && isBlank) makeBlank();
   if (cv && D.photo) LogoPrep.load(D.photo).then(im => {
     if (!im) return;
     photo = im;
@@ -130,6 +217,7 @@
     ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => { drag = null; }));
     $('scale').addEventListener('input', () => { pos.scale = Number($('scale').value) / 100; render(); });
     $('center').addEventListener('click', () => { pos.fx = 0.5; pos.fy = 0.5; render(); });
+    if ($('fill')) $('fill').addEventListener('click', () => { pos.fx = 0.5; pos.fy = 0.5; pos.scale = 1; $('scale').value = 100; render(); });
   }
   $('nobg').addEventListener('change', () => { if (logo) { logo.nobg = $('nobg').checked; render(); } });
 
@@ -154,7 +242,12 @@
         fetch(`${base}/art/${encodeURIComponent(j.id)}/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
           body: JSON.stringify({ image: prep.vector ? prep.orig.canvas.toDataURL('image/png') : null, info: { colors: prep.colors, transparent: prep.transparent, solidBg: prep.bg, photo: prep.photo, width: prep.orig.canvas.width, height: prep.orig.canvas.height } }) }).catch(() => {});
         msg.textContent = cv ? 'Uploaded. Drag your logo to move it, and use the size slider to fit it.' : '';
-        if (cv) { $('tools').hidden = false; $('stagehint').textContent = D.engrave ? 'Shown in one color, the way it engraves.' : 'Drag your logo to move it inside the dashed area.'; }
+        if (cv && isBlank) {
+          const s = sizeIn(), a = prep.orig.aspect, want = s.w / s.h;
+          if (Math.abs(a - want) / want < 0.04) { pos = { fx: 0.5, fy: 0.5, scale: 1 }; $('scale').value = 100; msg.textContent = 'Your file matches the full size, so it fills the whole ' + (isBanner ? 'banner' : 'magnet') + '. You can still make it smaller or move it.'; }
+          else { pos = { fx: 0.5, fy: 0.5, scale: 0.7 }; $('scale').value = 70; }
+        }
+        if (cv) { $('tools').hidden = false; $('stagehint').textContent = D.engrave ? 'Shown in one color, the way it engraves.' : isBlank ? 'Drag your art to move it. Use Full size for a design made to fit.' : 'Drag your logo to move it inside the dashed area.'; }
       } else msg.textContent = 'Uploaded. We can\'t show this file type here, but our art team will use it for your proof.';
       render();
     } catch (e) { msg.className = 'hint err'; msg.textContent = e.message; }
@@ -176,12 +269,13 @@
     } catch { render(); return null; }
   }
   $('add').addEventListener('click', async () => {
+    if (isBanner && bannerProblem()) { $('err').textContent = bannerProblem(); return; }
     if (qty() < D.min) { $('err').textContent = `The minimum is ${D.min}.`; return; }
     if (D.needsArt && !art) { $('err').textContent = 'Upload your artwork first.'; drop.focus(); return; }
     $('add').disabled = true;
     try {
       const r = await fetch(base + '/promo/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ promoId: D.id, qty: qty(), art, artName, notes: $('notes').value, mockup: mockup() }) });
+        body: JSON.stringify({ promoId: D.id, qty: qty(), art, artName, notes: $('notes').value, mockup: mockup(), ...(isBanner ? { wIn: bannerIn().w, hIn: bannerIn().h, material: mat(), grommets: val('grom'), pocket: val('pocket') } : {}) }) });
       const j = await r.json();
       if (j.error) throw new Error(j.error);
       location.href = base + '/cart';

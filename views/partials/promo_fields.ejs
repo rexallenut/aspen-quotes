@@ -1,22 +1,37 @@
 <%# The fields for one promo product (Website → Promo products). Param: p %>
+<% const kind = p.kind || 'standard', pcfg = (() => { try { return JSON.parse(p.config || '{}') || {}; } catch { return {}; } })(); %>
+<% if (kind !== 'standard') { %><p class="small" style="margin: 0"><strong><%= kind === 'banner' ? 'Custom-size banner' : 'Blank print panel' %>:</strong> <%= kind === 'banner' ? 'customers type the size; priced per square foot, with grommet and pole pocket choices.' : 'a plain white panel at this size; the whole panel is the print area.' %></p><% } %>
 <div class="row" style="flex-wrap: wrap; align-items: end">
   <label>Name <input name="name" value="<%= p.name %>" required maxlength="120" style="width: 300px"></label>
-  <label>Price each ($) <input name="price" value="<%= p.price %>" required inputmode="decimal" style="width: 100px"></label>
+  <label><%= kind === 'banner' ? '13 oz price per sq ft ($)' : 'Price each ($)' %> <input name="price" value="<%= p.price %>" required inputmode="decimal" style="width: 100px"></label>
   <label>Minimum <input name="min_qty" type="number" min="1" value="<%= p.min_qty %>" style="width: 90px"></label>
   <label>Per shipping box <input name="box_qty" type="number" min="1" value="<%= p.box_qty || '' %>" placeholder="10" style="width: 100px"></label>
+  <label>Sold as <input name="unit" value="<%= p.unit || '' %>" maxlength="40" placeholder="each" style="width: 110px" title="e.g. set of 2"></label>
   <label>Order on page <input name="position" type="number" value="<%= p.position %>" style="width: 80px"></label>
 </div>
+<% if (kind === 'banner') { const up = pcfg.upgrade || {}; %>
+<div class="row" style="flex-wrap: wrap; align-items: end">
+  <label>Upgrade name <input name="upgrade_name" value="<%= up.name || '18 oz heavy-duty vinyl' %>" maxlength="60" style="width: 220px"></label>
+  <label>Upgrade price per sq ft ($) <input name="upgrade_rate" value="<%= up.perSqFt || '' %>" inputmode="decimal" style="width: 100px" placeholder="blank = no upgrade"></label>
+  <label>Biggest side (ft) <input name="max_ft" type="number" min="1" max="500" value="<%= pcfg.maxFt || 50 %>" style="width: 90px"></label>
+</div>
+<% } else if (kind === 'panel') { %>
+<div class="row" style="flex-wrap: wrap; align-items: end">
+  <label>Width (in) <input name="panel_w" type="number" min="1" max="600" step="0.25" value="<%= pcfg.w || 24 %>" style="width: 90px"></label>
+  <label>Height (in) <input name="panel_h" type="number" min="1" max="600" step="0.25" value="<%= pcfg.h || 12 %>" style="width: 90px"></label>
+</div>
+<% } %>
 <label>Description <textarea name="description" rows="2" maxlength="1500"><%= p.description || '' %></textarea></label>
 <% const brk = (() => { try { return JSON.parse(p.price_breaks || '[]') || []; } catch { return []; } })(); %>
-<label>Volume pricing <span class="muted">(optional: from that many pieces, that price each; one per line)</span>
+<% if (kind !== 'banner') { %><label>Volume pricing <span class="muted">(optional: from that many pieces, that price each; one per line)</span>
   <textarea name="price_breaks" rows="3" placeholder="25 = 35.00&#10;100 = 32.00&#10;250 = 29.50"><%= brk.map(b => `${b[0]} = ${Number(b[1]).toFixed(2)}`).join('\n') %></textarea></label>
-<p class="small muted" style="margin: -4px 0 0">The price each above applies from the minimum up to the first break.</p>
+<p class="small muted" style="margin: -4px 0 0">The price each above applies from the minimum up to the first break.</p><% } %>
 <div class="row" style="flex-wrap: wrap; align-items: end">
   <label class="check"><input type="checkbox" name="needs_art" value="1" <%= p.needs_art ? 'checked' : '' %>> Customer must upload artwork</label>
   <label style="flex: 1; min-width: 280px">Artwork note for the customer <input name="art_note" value="<%= p.art_note || '' %>" maxlength="300" placeholder="e.g. One-color vector logo engraves sharpest"></label>
 </div>
 <% const ar = (() => { try { return JSON.parse(p.area || 'null'); } catch { return null; } })() || { x: 0.3, y: 0.3, w: 0.4, h: 0.4 }, pct = n => Math.round(n * 1000) / 10; %>
-<fieldset class="promoarea" style="border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 12px">
+<% if (kind === 'standard') { %><fieldset class="promoarea" style="border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 12px">
   <legend class="small"><strong>Logo preview on the photo</strong></legend>
   <div class="row" style="flex-wrap: wrap; align-items: start; gap: 14px">
     <div class="areaprev" style="position: relative; width: 220px; border-radius: 6px; overflow: hidden; background: #f3f4f6; <%= p.image ? '' : 'height: 140px' %>">
@@ -34,7 +49,7 @@
       <p class="small muted" style="margin: 0; max-width: 360px">The dashed box is where the customer's logo can go. Customers can move and size their logo inside it, and the preview is saved with their order.</p>
     </div>
   </div>
-</fieldset>
+</fieldset><% } %>
 <div class="row" style="flex-wrap: wrap; align-items: end">
   <label>Photo <span class="muted">(PNG, JPG or WebP, up to 20 MB)</span> <input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
   <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_image" value="1"> Remove photo</label><% } %>
