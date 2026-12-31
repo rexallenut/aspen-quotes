@@ -177,23 +177,28 @@
   function finishing(g) {
     const s = sizeIn(), k = cv.width / s.w, gr = val('grom'), pk = val('pocket');
     const sides = { all: ['t', 'b', 'l', 'r'], top: ['t'], topbottom: ['t', 'b'], leftright: ['l', 'r'], corners: [], none: [] }[gr] || [];
-    const inset = 1 * k, dot = Math.max(3, 0.45 * k);
+    const dot = Math.max(3, Math.min(0.45 * k, 14));
+    // Pole pockets: a 3″ band (drawn at least big enough to fit a grommet) and its stitch line.
+    const band = Math.max(3 * k, dot * 3 + 4);
+    const pTop = pk === 'top' || pk === 'topbottom', pBot = pk === 'topbottom';
+    // Grommets sit 1″ in from the edge. On an edge with a pole pocket they go on the banner side of the pocket
+    // (just below a top pocket's line, just above a bottom pocket's), so the pole isn't blocked.
+    const edge = Math.max(1 * k, dot + 2), inX = edge, yTop = pTop ? band + edge : edge, yBot = cv.height - (pBot ? band + edge : edge);
     const pts = [];
-    const along = len => { const n = Math.max(1, Math.round((len - 2) / 24)); return Array.from({ length: n + 1 }, (_, i) => 1 + i * (len - 2) / n); };
-    if (gr !== 'none') { pts.push([1, 1], [s.w - 1, 1], [1, s.h - 1], [s.w - 1, s.h - 1]); }
-    if (sides.includes('t')) along(s.w).forEach(x => pts.push([x, 1]));
-    if (sides.includes('b')) along(s.w).forEach(x => pts.push([x, s.h - 1]));
-    if (sides.includes('l')) along(s.h).forEach(y => pts.push([1, y]));
-    if (sides.includes('r')) along(s.h).forEach(y => pts.push([s.w - 1, y]));
+    const along = (a, b, lenIn) => { const n = Math.max(1, Math.round(lenIn / 24)); return Array.from({ length: n + 1 }, (_, i) => a + i * (b - a) / n); };
+    if (gr === 'corners') pts.push([inX, yTop], [cv.width - inX, yTop], [inX, yBot], [cv.width - inX, yBot]);
+    if (sides.includes('t')) along(inX, cv.width - inX, s.w).forEach(x => pts.push([x, yTop]));
+    if (sides.includes('b')) along(inX, cv.width - inX, s.w).forEach(x => pts.push([x, yBot]));
+    if (sides.includes('l')) along(yTop, yBot, s.h).forEach(y => pts.push([inX, y]));
+    if (sides.includes('r')) along(yTop, yBot, s.h).forEach(y => pts.push([cv.width - inX, y]));
     g.save();
     if (pk !== 'none') {
       g.fillStyle = 'rgba(22,24,29,.06)'; g.strokeStyle = 'rgba(22,24,29,.35)'; g.setLineDash([10, 7]); g.lineWidth = Math.max(1.5, cv.width / 700);
-      const band = 3 * k;
-      const bands = pk === 'topbottom' ? [0, cv.height - band] : [0];
-      bands.forEach(y => { g.fillRect(0, y, cv.width, band); g.beginPath(); const ly = y === 0 ? band : y; g.moveTo(0, ly); g.lineTo(cv.width, ly); g.stroke(); });
+      const bands = pBot ? [[0, band], [cv.height - band, cv.height - band]] : [[0, band]];
+      for (const [y, ly] of bands) { g.fillRect(0, y === 0 ? 0 : y, cv.width, band); g.beginPath(); g.moveTo(0, ly); g.lineTo(cv.width, ly); g.stroke(); }
       g.setLineDash([]);
     }
-    for (const [x, y] of pts) { g.beginPath(); g.arc(x * k, y * k, dot, 0, Math.PI * 2); g.fillStyle = '#c7cbd1'; g.fill(); g.lineWidth = Math.max(1.5, dot / 2.4); g.strokeStyle = '#7b818b'; g.stroke(); g.beginPath(); g.arc(x * k, y * k, dot * 0.45, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill(); }
+    for (const [x, y] of pts) { g.beginPath(); g.arc(x, y, dot, 0, Math.PI * 2); g.fillStyle = '#c7cbd1'; g.fill(); g.lineWidth = Math.max(1.5, dot / 2.4); g.strokeStyle = '#7b818b'; g.stroke(); g.beginPath(); g.arc(x, y, dot * 0.45, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill(); }
     g.restore();
   }
   if (cv && isBlank) makeBlank();

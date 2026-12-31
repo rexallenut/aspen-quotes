@@ -78,7 +78,7 @@ test('magnets and a banner check out; the banner choices are on the quote', asyn
   assert.ok((await v.json('/site/promo/add', { promoId: bn, qty: 1, art: art.id, artName: 'banner.png', wIn: 96, hIn: 36, material: 'upgrade', grommets: 'topbottom', pocket: 'top' })).ok);
   const cart = await v.html('/site/cart');
   assert.match(cart, /Car magnets, 12″ × 24″ \(set of 2\)<\/strong><br>\s*2 × \$69\.00/);
-  assert.match(cart, /Custom vinyl banner, 8 ft wide × 3 ft tall, 18 oz heavy-duty vinyl, grommets every 2 ft, top and bottom, 3″ pole pocket, top only/);
+  assert.match(cart, /Custom vinyl banner, 8 ft wide × 3 ft tall, 18 oz heavy-duty vinyl, grommets every 2 ft, top and bottom, 3″ pole pocket, top only \(grommets on the banner side of the pole pocket line\)/);
   assert.match(cart, /<span>Subtotal<\/span><span>\$330\.00<\/span>/);   // 138 + 24 sq ft × $8
   const wk = new Date(); wk.setDate(wk.getDate() + 10);
   await v.post('/site/checkout', { name: 'Bea Banner', email: 'bea@example.com', delivery: 'pickup', need_by: wk.toLocaleDateString('en-CA') });
@@ -86,7 +86,7 @@ test('magnets and a banner check out; the banner choices are on the quote', asyn
   assert.ok(q);
   assert.strictEqual(q.total, 330);
   assert.deepStrictEqual(sql('SELECT description, qty, unit_price FROM quote_items WHERE quote_id = ? ORDER BY position', q.id).map(x => [x.description, x.qty, x.unit_price]),
-    [['Car magnets, 12″ × 24″ (set of 2)', 2, 69], ['Custom vinyl banner, 8 ft wide × 3 ft tall, 18 oz heavy-duty vinyl, grommets every 2 ft, top and bottom, 3″ pole pocket, top only', 1, 192]]);
+    [['Car magnets, 12″ × 24″ (set of 2)', 2, 69], ['Custom vinyl banner, 8 ft wide × 3 ft tall, 18 oz heavy-duty vinyl, grommets every 2 ft, top and bottom, 3″ pole pocket, top only (grommets on the banner side of the pole pocket line)', 1, 192]]);
 });
 
 test('staff can change the banner rates and the magnet size', async () => {
