@@ -756,3 +756,5 @@ table.inks th, table.inks td { border: 1px solid var(--line); padding: 3px 8px; 
 .needby-rush { margin-top: 4px; color: #8a1c12; font-weight: 600; }
 .needby-sign { display: grid; gap: 6px; margin-top: 6px; padding: 8px 10px; border: 1px solid #f3c7c1; background: #fff6f5; border-radius: 6px; max-width: 420px; }
 .needby-sign label { color: inherit; font-weight: 600; }
+.stickerset { border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 12px; }
+.stickerset summary { cursor: pointer; }

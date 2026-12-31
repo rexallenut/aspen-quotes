@@ -456,6 +456,18 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.6.2: Sticker prices always show
+
+- The pricing sheet's rates are used unless sticker prices were saved under the new model, so a sticker settings page saved on 16.6.0 (with no prices) no longer leaves the stickers saying "coming soon".
+
+## Version 16.6.1: Sticker prices from the pricing sheet
+
+- **New price model, from Rex's sticker pricing sheet (Dec 30, 2026):** for each kind and quantity break, a fixed charge per order plus quantity ÷ 144 × (rate 1 × the first 4 sq in of each sticker + rate 2 × the part from 4 to 25 sq in + rate 3 × the part above 25 sq in). Amounts between breaks use the break below, but never cost more than a bigger break. Checked against all 618 "Our matched total" prices in the sheet: every one matches to the cent.
+- **The sheet's rates are built in**, so sticker prices are live as soon as this is uploaded. Rectangle/square and circle share rates, as in the sheet.
+- **Size limits from the sheet:** 0.75″ up to 36″ × 24″ (circles up to 24″ × 24″; transfers 1″ to 15″). Bumper stickers come in 7.5″ × 3.75″, 11.5″ × 3″ and 15″ × 3.75″, plus custom.
+- **Website → Stickers:** one table per kind (fixed charge and three rates per break), size limits, its own set sizes, an "adjust every price" % and a minimum order. Paste rows straight from the sheet's Rates tab; download the current prices in the same layout.
+- Prices typed in under 16.6.0 (one number per break) are replaced by the sheet's rates.
+
 ## Version 16.6.0: Stickers on the website
 
 - **Signs became Stickers** in the website menu, home page and footer (old /signs links go to /stickers).
