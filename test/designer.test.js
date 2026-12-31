@@ -84,7 +84,8 @@ test('prices come from the price list and the server checks every choice', async
   const r3 = await v.json('/site/price', { ...line, placements: [...line.placements, { loc: 'full-back', method: 'screen', inks: 1 }] });
   assert.ok(r3.total > r.total);
   // Below the minimum, a size the color doesn't come in, a made-up spot, a method the spot can't do.
-  assert.match((await v.json('/site/price', { ...line, sizes: { M: 5 } })).problem, /minimum is 12/);
+  assert.match((await v.json('/site/price', { ...line, sizes: { M: 5 } })).problem, /Screen print starts at 12 pieces. For 5, choose DTF/);
+  assert.match((await v.json('/site/price', { ...line, sizes: { M: 3 } })).problem, /minimum is 4 pieces with DTF, or 12 for screen print/);
   assert.match((await v.json('/site/price', { ...line, sizes: { '6XL': 20 } })).error, /isn't available/);
   assert.match((await v.json('/site/price', { ...line, placements: [{ loc: 'sleeve-of-doom', method: 'screen' }] })).error, /Choose where/);
   const forced = await v.json('/site/price', { ...line, placements: [{ loc: 'full-front', method: 'embroidery' }] });
@@ -300,16 +301,46 @@ test('website pricing matches quotes: underbase screen, From price = designer pr
 test('minimums: shop default, or each product\'s own', async () => {
   const g = prod('Gildan', '5000'), v = client('203.0.113.31');
   const line = { productId: g.id, colorKey: g.d.colors[0].key, sizes: { L: 8 }, placements: [{ loc: 'full-front', method: 'screen', inks: 1 }] };
-  assert.match((await v.json('/site/price', line)).problem, /minimum is 12/);
+  assert.match((await v.json('/site/price', line)).problem, /Screen print starts at 12 pieces/);
   await global.owner.post(`/website/products/${g.id}`, { name: g.name, category: g.category, template: g.template, methods: 'screen', supplier: g.supplier, active: '1', min_qty: '6' });
   assert.strictEqual(sql('SELECT min_qty FROM site_products WHERE id = ?', g.id)[0].min_qty, 6);
   assert.strictEqual((await v.json('/site/price', line)).problem, null);
-  assert.match(await (await fetch(`${B}/site/p/${g.slug}`)).text(), /Minimum 6 pieces/);
+  assert.match(await (await fetch(`${B}/site/p/${g.slug}`)).text(), /From 4 pieces with DTF; screen print from 6\./);
   await global.owner.post('/website/shop', { minQty: '24' });
   assert.strictEqual((await v.json('/site/price', line)).problem, null, 'the product\'s own minimum wins');
   await global.owner.post(`/website/products/${g.id}`, { name: g.name, category: g.category, template: g.template, methods: 'screen', supplier: g.supplier, active: '1', min_qty: '' });
-  assert.match((await v.json('/site/price', { ...line, sizes: { L: 20 } })).problem, /minimum is 24/, 'empty = the shop default');
+  assert.match((await v.json('/site/price', { ...line, sizes: { L: 20 } })).problem, /Screen print starts at 24 pieces/, 'empty = the shop default');
   await global.owner.post('/website/shop', { minQty: '12' });
+});
+
+test('DTF: from 4 pieces, sized from the logo, and tips toward the cheaper of screen print or DTF', async () => {
+  const g = prod('Gildan', '5000'), c = g.d.colors[0], v = client('203.0.113.33');
+  const page = await (await fetch(`${B}/site/p/${g.slug}`)).text();
+  assert.match(page, /From 4 pieces with DTF; screen print from 12\./);
+  assert.match(page, /"dtf":"DTF \(full color\)"/);
+  const line = (sizes, method, extra = {}) => ({ productId: g.id, colorKey: c.key, sizes, placements: [{ loc: 'full-front', method, inks: 1, ...extra }] });
+  // 6 shirts: DTF is fine; screen print offers the switch.
+  const d6 = await v.json('/site/price', line({ L: 6 }, 'dtf'));
+  assert.strictEqual(d6.problem, null);
+  assert.strictEqual(d6.breakdown[0].method, 'DTF (full color)');
+  const s6 = await v.json('/site/price', line({ L: 6 }, 'screen'));
+  assert.match(s6.problem, /Screen print starts at 12/);
+  assert.deepStrictEqual([s6.other.method, s6.other.needed, s6.other.locs], ['dtf', true, ['full-front']]);
+  assert.strictEqual(s6.other.total, d6.total);
+  // The DTF size follows the logo: a small left chest costs less than a full front.
+  const lc = await v.json('/site/price', { ...line({ L: 6 }, 'dtf'), placements: [{ loc: 'left-chest', method: 'dtf' }] });
+  assert.ok(lc.total < d6.total, `${lc.total} < ${d6.total}`);
+  // A big order: screen print is cheaper, so a DTF order gets the tip (and the reverse never fires).
+  const d100 = await v.json('/site/price', line({ L: 100 }, 'dtf'));
+  assert.ok(d100.other && d100.other.method === 'screen' && d100.other.save > 0, JSON.stringify(d100.other));
+  const s100 = await v.json('/site/price', line({ L: 100 }, 'screen'));
+  assert.strictEqual(s100.other, null);
+  // The owner can change the minimums or turn DTF off.
+  await global.owner.post('/website/shop', { minQty: '12', minSmall: '6', dtfOnline: '1' });
+  assert.match((await v.json('/site/price', line({ L: 5 }, 'dtf'))).problem, /minimum is 6/);
+  await global.owner.post('/website/shop', { minQty: '12', minSmall: '4', dtfOnline: '0' });
+  assert.strictEqual((await v.json('/site/price', line({ L: 20 }, 'dtf'))).breakdown[0].method, 'Screen print', 'DTF off: not offered');
+  await global.owner.post('/website/shop', { minQty: '12', minSmall: '4', dtfOnline: '1' });
 });
 
 test('shipping: a flat price per box; boxes estimated from pieces per box', async () => {

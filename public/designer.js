@@ -163,13 +163,19 @@
   }
 
   // ---------- spots ----------
+  // Method names with their minimum when they differ ("Screen print · 12+", "DTF · 4+").
+  const mlabel = m => {
+    const name = D.methods[m] || m;
+    if (!D.screenMin || !D.smallMin || D.screenMin === D.smallMin) return name;
+    return `${name} · ${m === 'screen' ? D.screenMin : D.smallMin}+`;
+  };
   function locsUI() {
     $('locs').innerHTML = D.locs.map(l => `
       <div class="loc" data-loc="${esc(l.key)}">
         <label class="lhead"><input type="checkbox" data-pick> ${esc(l.name)} <span class="lsize">up to ${esc(l.size)}</span></label>
         <div class="lopts">
-          ${l.methods.length > 1 ? `<span class="seg" role="group" aria-label="Decoration">${l.methods.map(m => `<button type="button" data-method="${m}" aria-pressed="false">${esc(D.methods[m] || m)}</button>`).join('')}</span>`
-            : `<span>${esc(D.methods[l.methods[0]] || l.methods[0])}</span>`}
+          ${l.methods.length > 1 ? `<span class="seg" role="group" aria-label="Decoration">${l.methods.map(m => `<button type="button" data-method="${m}" aria-pressed="false">${esc(mlabel(m))}</button>`).join('')}</span>`
+            : `<span>${esc(mlabel(l.methods[0]))}</span>`}
           <label data-inkwrap>Ink colors <select data-inks>${[1, 2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label>
           <label>Size <input type="range" min="30" max="100" step="5" value="100" data-scale aria-label="Logo size"> <output data-sizeout class="sizeout"></output></label>
           <button type="button" class="linklike" data-center>Center it</button>
@@ -461,6 +467,19 @@
         price();
       });
     } else tip.innerHTML = '';
+    // Another decoration would work (or cost less): screen print ↔ DTF.
+    if (j.other && !j.error) {
+      const o = j.other, verb = o.locs.length > 1 ? 'Switch those to' : 'Switch to';
+      const extra = document.createElement('div');
+      extra.innerHTML = o.needed
+        ? `💡 With ${j.qty} pieces, ${esc(o.name)} works: <strong>${money(o.total)}</strong>. <button type="button" class="linklike" data-switch>${verb} ${esc(o.name.replace(/ \(.*\)$/, ''))}</button>`
+        : `💡 This might be cheaper with <strong>${esc(o.name)}</strong>: ${money(o.total)}, <strong>${money(o.save)} less</strong>. <button type="button" class="linklike" data-switch>${verb} ${esc(o.name.replace(/ \(.*\)$/, ''))}</button>`;
+      tip.appendChild(extra);
+      extra.querySelector('[data-switch]').addEventListener('click', () => {
+        o.locs.forEach(k => { const p = state.picks.get(k); if (p) { p.method = o.method; syncLoc(k); } });
+        price();
+      });
+    }
     const problem = (state.badQty ? 'Use whole numbers for quantities (no negatives or decimals).' : '') || j.error || j.problem || (noArt ? 'Upload your logo to add this to your cart.' : '');
     $('problem').textContent = problem;
     ready = !problem && j.total != null;

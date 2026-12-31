@@ -78,6 +78,16 @@ test('staff add a product with a photo, hide it, and remove it', async () => {
   assert.strictEqual((await v.get(`/site/promo-img/${t.image}`)).status, 200);
   assert.match(await v.html('/site/promo'), /Engraved tumbler/);
   assert.match((await v.json('/site/promo/add', { promoId: t.id, qty: 6 })).error, /minimum for Engraved tumbler is 12/);
+  // A photo that isn't PNG/JPG/WebP says why, and the rest still saves.
+  const send = async (file, name, type) => { const f = new FormData(); for (const [k, val] of Object.entries({ name: 'Engraved tumbler', price: '25', min_qty: '12', active: '1', position: '5' })) f.append(k, val);
+    f.append('image', new Blob([file], { type }), name);
+    await fetch(B + `/website/promo/${t.id}`, { method: 'POST', body: f, headers: { cookie: owner.cookie(), origin: B, 'x-forwarded-for': '198.51.100.1' }, redirect: 'manual' }); };
+  await send(Buffer.from('....ftypheic'), 'IMG_0042.HEIC', 'image/heic');
+  assert.match(await owner.flash('/website'), /Saved Engraved tumbler, but not the photo: IMG_0042\.HEIC is an iPhone photo \(HEIC\)/);
+  assert.strictEqual(sql('SELECT price FROM site_promo WHERE id = ?', t.id)[0].price, 25);
+  assert.strictEqual(sql('SELECT image FROM site_promo WHERE id = ?', t.id)[0].image, t.image, 'the old photo stays');
+  await send(Buffer.from('not a picture'), 'fake.png', 'image/png');
+  assert.match(await owner.flash('/website'), /doesn(&#39;|')t look like a real PNG/);
   // Hide it.
   await owner.post(`/website/promo/${t.id}`, { name: 'Engraved tumbler', price: '24.50', min_qty: '12', position: '5' });
   assert.doesNotMatch(await v.html('/site/promo'), /Engraved tumbler/);
@@ -87,4 +97,53 @@ test('staff add a product with a photo, hide it, and remove it', async () => {
   assert.strictEqual(sql("SELECT COUNT(*) AS n FROM site_promo WHERE name = 'Engraved tumbler'")[0].n, 0);
   // Sales can't change promo products.
   assert.match(await owner.html('/website'), /Promo products/);
+});
+
+test('a line under the logo: "By: Anderson Monograms" by default, changeable, can be removed', async () => {
+  let home = await v.html('/site');
+  assert.match(home, /<span class="byline">By: Anderson Monograms<\/span>/);
+  await owner.post('/website/settings', { eyebrow: 'Screen printing', headline: 'Your logo', sub: 'Pick a shirt', byline: 'By: Anderson Monograms Inc.', hideName: '1' });
+  home = await v.html('/site/stickers');
+  assert.match(home, /<span class="byline">By: Anderson Monograms Inc\.<\/span>/);
+  assert.match(home, /<span>Aspen Brand Works<\/span>/, 'no logo uploaded, so the name stays');
+  await owner.post('/website/settings', { eyebrow: 'Screen printing', headline: 'Your logo', sub: 'Pick a shirt', byline: '' });
+  assert.doesNotMatch(await v.html('/site'), /class="byline"/);
+});
+
+test('volume pricing, the preview area, and the customer\'s preview saved with the order', async () => {
+  const ch = sql("SELECT * FROM site_promo WHERE slug = 'engraved-magnetic-phone-charger'")[0];
+  assert.strictEqual(ch.preview, 'engrave', 'the charger previews as an engraving');
+  await owner.post(`/website/promo/${ch.id}`, { name: ch.name, price: '39', min_qty: '5', box_qty: '20', needs_art: '1', active: '1', position: '0',
+    price_breaks: '25 = 35\n100 = $32.50\nnonsense', area_x: '35', area_y: '40', area_w: '30', area_h: '20', preview: 'engrave' });
+  const s = sql('SELECT * FROM site_promo WHERE id = ?', ch.id)[0];
+  assert.deepStrictEqual(JSON.parse(s.price_breaks), [[25, 35], [100, 32.5]]);
+  assert.deepStrictEqual(JSON.parse(s.area), { x: 0.35, y: 0.4, w: 0.3, h: 0.2 });
+  const P = async q => v.json('/site/promo/price', { promoId: ch.id, qty: q });
+  assert.match((await P(4)).error, /minimum for Engraved magnetic phone charger is 5/);
+  assert.deepStrictEqual([(await P(10)).each, (await P(10)).total], [39, 390]);
+  assert.deepStrictEqual([(await P(30)).each, (await P(30)).total], [35, 1050]);
+  assert.deepStrictEqual([(await P(150)).each, (await P(150)).total], [32.5, 4875]);
+  // 24 at $39 = $936 costs more than 25 at $35 = $875: say so.
+  assert.deepStrictEqual((await P(24)).more, { add: 1, qty: 25, total: 875, save: 61 });
+  assert.strictEqual((await P(10)).more, null);
+  const page = await v.html('/site/promo/engraved-magnetic-phone-charger');
+  assert.match(page, /<strong>5–24<\/strong><\/td><td>\$39\.00/);
+  assert.match(page, /<strong>100\+<\/strong><\/td><td>\$32\.50/);
+  assert.match(page, /"engrave":true/);
+  assert.match(page, /"area":\{"x":0\.35,"y":0\.4,"w":0\.3,"h":0\.2\}/);
+  assert.match(await v.html('/site/promo'), /From \$32\.50 each · min 5/);
+  // Order 30 with a preview picture: the cart uses the volume price; the quote gets the preview as an approved mockup.
+  const c = client('203.0.113.77'), art = await c.upload();
+  const mock = 'data:image/png;base64,' + PNG.toString('base64');
+  assert.ok((await c.json('/site/promo/add', { promoId: ch.id, qty: 30, art: art.id, artName: 'logo.png', mockup: mock })).ok);
+  const cart = await c.html('/site/cart');
+  assert.match(cart, /30 × \$35\.00/);
+  assert.match(cart, /src="\/site\/mockup\/[A-Za-z0-9_-]+" alt="Your preview"/);
+  const wk = new Date(); wk.setDate(wk.getDate() + 10);
+  await c.post('/site/checkout', { name: 'Mo Mock', email: 'mo@example.com', delivery: 'pickup', need_by: wk.toLocaleDateString('en-CA') });
+  const q = sql("SELECT * FROM quotes ORDER BY id DESC LIMIT 1")[0];
+  assert.strictEqual(q.total, 1050);
+  assert.deepStrictEqual(sql('SELECT qty, unit_price FROM quote_items WHERE quote_id = ?', q.id).map(x => [x.qty, x.unit_price]), [[30, 35]]);
+  const m = sql('SELECT label, status FROM mockups WHERE quote_id = ?', q.id);
+  assert.deepStrictEqual(m.map(x => [x.label, x.status]), [["Customer's online preview: Engraved magnetic phone charger", 'approved']]);
 });

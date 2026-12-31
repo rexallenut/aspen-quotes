@@ -456,6 +456,32 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.10.0: Promo products: logo preview and volume pricing
+
+- **See it before ordering:** each promo product's page shows its photo with a dashed imprint area. Customers upload their logo (PNG, JPG, SVG, PDF or AI), see it on the product, drag it inside the area and size it. A solid background can be removed. Engraved items (the charger) preview in one color, the way they engrave.
+- **The preview goes with the order:** it shows in the cart and lands on the quote as an approved mockup ("Customer's online preview"), next to their artwork file.
+- **Volume pricing:** per product, "25 = 35.00, 100 = 32.50" (from that many pieces, that price each). The page shows the price table, highlights the customer's row, and suggests the next break when it costs less in total ("Order 25 and pay $61.00 less"). The list shows "From $32.50 each".
+- **Website → Promo products:** the volume pricing box, the imprint area (left, top, width, height in % of the photo, with a live dashed box over the photo) and the preview style (full color or one color/engraved). The minimum quantity is the first price row.
+
+## Version 16.9.0: DTF on the website, lower minimums, cheaper-method tips
+
+- **DTF (full color)** is offered on the website wherever screen print is, priced from the DTF price list. The DTF size (4×4, 8×8, 10×10, 14×14) is the smallest one the customer's logo fits. Turn it off on Website → Online ordering.
+- **Minimums:** 4 pieces when every logo is DTF or embroidery, 12 for screen print (a product's own minimum still sets its screen print minimum). Both are on Website → Online ordering. The product page says "From 4 pieces with DTF or embroidery; screen print from 12."
+- **Notes on the buttons:** each decoration shows its minimum ("Screen print · 12+", "DTF (full color) · 4+").
+- **Tips:** under 12 with screen print, "With 6 pieces, DTF works: $100.32" with a Switch button. When the other of screen print or DTF costs less, "This might be cheaper with screen print: $663.00, $615.00 less" with a Switch button.
+- DTF website orders come in with DTF designs, so they land on the Heat Press calendar at 1.5 min per piece per location.
+
+## Version 16.8.2: Promo photo uploads explain themselves
+
+- Promo product photos can be up to 20 MB (was 8 MB).
+- A photo that can't be used now says why instead of quietly saving the item without it: an iPhone HEIC photo (save it as a JPG first), a file that isn't a PNG, JPG or WebP, or one that's too big. The rest of the item's changes still save.
+
+## Version 16.8.1: A line under the website logo
+
+- The website header shows a small line under the logo: "By: Anderson Monograms" (Website → Website text → "Line under the logo"; change it or clear it).
+- New checkbox there: "Show only the logo", to hide the shop name next to the logo when the logo already spells it out.
+- The website logo is the shop logo from Admin → Shop settings, so changing it there changes the website too.
+
 ## Version 16.8.0: Heat press times, promo jobs to Melody, promo products on the website
 
 - **Heat press estimates:** DTF, vinyl and screen-print transfers take 1.5 minutes per piece, per print location (a front and a back = 3 minutes a shirt). Changeable on Admin → Production times. These hours count on the Heat Press calendar and toward fully booked days.
