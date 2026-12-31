@@ -13,7 +13,7 @@
           <div class="label" style="margin-bottom: 8px">Delivery</div>
           <div class="radios">
             <label><input type="radio" name="delivery" value="pickup" <%= form.delivery !== 'ship' ? 'checked' : '' %>> Pick up at the shop (free)</label>
-            <% if (ship.shipFee > 0) { %><label><input type="radio" name="delivery" value="ship" <%= form.delivery === 'ship' ? 'checked' : '' %>> Ship it (<%= money(ship.shipFee) %>)</label><% } %>
+            <% if (ship.shipFee > 0) { %><label><input type="radio" name="delivery" value="ship" <%= form.delivery === 'ship' ? 'checked' : '' %>> Ship it: <%= totals.boxes %> box<%= totals.boxes === 1 ? '' : 'es' %> × <%= money(ship.shipFee) %> = <%= money(totals.boxes * ship.shipFee) %></label><% } %>
           </div>
         </div>
         <% if (ship.shipFee > 0) { %><label class="full" id="addrwrap">Shipping address<textarea name="address" rows="3" maxlength="300" autocomplete="street-address"><%= form.address || '' %></textarea></label><% } %>
@@ -29,7 +29,7 @@
       <% if (totals.shipping) { %><div class="sumrow"><span>Shipping</span><span><%= money(totals.shipping) %></span></div><% } %>
       <% if (totals.tax) { %><div class="sumrow"><span>Sales tax (<%= totals.taxRate %>%)</span><span><%= money(totals.tax) %></span></div><% } %>
       <div class="sumrow total"><span>Total</span><span><%= money(totals.total) %></span></div>
-      <% if (ship.shipFee > 0) { %><p class="muted" style="font-size: 13px; margin: 0">Shipping is added on the next step if you choose it.</p><% } %>
+      <% if (ship.shipFee > 0) { %><p class="muted" style="font-size: 13px; margin: 0">Shipping is <%= money(ship.shipFee) %> a box. We work out the boxes from what's in your cart (about 50 tees or 7 sweatshirts fit in a box).</p><% } %>
       <button class="pill dark big" form="checkout"><%= payReady ? 'Continue to payment' : 'Send my order' %></button>
       <p class="muted" style="font-size: 13px; margin: 0"><%= payReady ? 'You pay securely by card. We never see your card number.' : 'We\'ll email you the proof and how to pay.' %></p>
     </aside>

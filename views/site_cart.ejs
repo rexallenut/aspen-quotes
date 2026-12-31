@@ -40,7 +40,7 @@
       <div class="sumrow"><span>Subtotal</span><span><%= money(totals.subtotal) %></span></div>
       <% if (totals.tax) { %><div class="sumrow"><span>Sales tax (<%= totals.taxRate %>%)</span><span><%= money(totals.tax) %></span></div><% } %>
       <div class="sumrow total"><span>Total</span><span><%= money(totals.total) %></span></div>
-      <p class="muted" style="font-size: 13px; margin: 0">Pickup at the shop. <%= ship.shipFee > 0 ? `Shipping is ${money(ship.shipFee)} if you'd rather we ship it.` : '' %> Setup is included.</p>
+      <p class="muted" style="font-size: 13px; margin: 0">Pickup at the shop. <%= ship.shipFee > 0 ? `Shipping, if you'd rather we ship it: ${totals.boxes} box${totals.boxes === 1 ? '' : 'es'} × ${money(ship.shipFee)} = ${money(totals.boxes * ship.shipFee)}.` : '' %> Setup is included.</p>
       <% if (pc.problems.length) { %>
         <p class="hint err">Fix or remove the items marked above to check out.</p>
         <button class="pill dark big" disabled>Check out</button>
