@@ -312,6 +312,26 @@ test('minimums: shop default, or each product\'s own', async () => {
   await global.owner.post('/website/shop', { minQty: '12' });
 });
 
+test('shipping: a flat price per box; boxes estimated from pieces per box', async () => {
+  const g = prod('Gildan', '5000'), v = client('203.0.113.32');
+  await global.owner.post('/website/shop', { minQty: '12', shipFee: '12', box_tshirts: '50', box_hoodies: '7', stickersPerBox: '10' });
+  const set = JSON.parse(sql("SELECT value FROM settings WHERE key = 'siteShop'")[0].value);
+  assert.deepStrictEqual([set.shipFee, set.boxPer.tshirts, set.boxPer.hoodies, set.stickersPerBox], [12, 50, 7, 10]);
+  const add = sizes => v.json('/site/cart/add', { productId: g.id, colorKey: g.d.colors[0].key, sizes, placements: [{ loc: 'full-front', method: 'screen', inks: 1, art: artId }] });
+  assert.ok((await add({ L: 25 })).ok);
+  assert.match(await (await v.get('/site/cart')).text(), /1 box × \$12\.00 = \$12\.00/);
+  assert.ok((await add({ L: 60 })).ok);                       // 85 tees ÷ 50 = 1.7 → 2 boxes
+  assert.match(await (await v.get('/site/cart')).text(), /2 boxes × \$12\.00 = \$24\.00/);
+  // This product packs 7 to a box (say, a heavy shirt): 85 ÷ 7 = 12.1 → 13 boxes.
+  await global.owner.post(`/website/products/${g.id}`, { name: g.name, category: g.category, template: g.template, methods: 'screen', supplier: g.supplier, active: '1', box_qty: '7' });
+  assert.strictEqual(sql('SELECT box_qty FROM site_products WHERE id = ?', g.id)[0].box_qty, 7);
+  assert.match(await (await v.get('/site/checkout')).text(), /Ship it: 13 boxes × \$12\.00 = \$156\.00/);
+  await global.owner.post(`/website/products/${g.id}`, { name: g.name, category: g.category, template: g.template, methods: 'screen', supplier: g.supplier, active: '1', box_qty: '' });
+  assert.match(await (await v.get('/site/checkout')).text(), /Ship it: 2 boxes × \$12\.00 = \$24\.00/);
+  await global.owner.post('/website/shop', { minQty: '12' });
+  assert.doesNotMatch(await (await v.get('/site/checkout')).text(), /Ship it/, 'no price per box = pickup only');
+});
+
 test('checks: whole-number quantities, real logo files, no past need-by date', async () => {
   const g = prod('Gildan', '5000'), v = client('203.0.113.32');
   const line = { productId: g.id, colorKey: g.d.colors[0].key, placements: [{ loc: 'full-front', method: 'screen', inks: 1 }] };

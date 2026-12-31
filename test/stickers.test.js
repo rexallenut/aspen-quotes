@@ -132,6 +132,20 @@ test('artwork is required; the line goes in the same cart and becomes a quote wi
   assert.deepStrictEqual(f.map(x => x.original_name), ['Custom cut stickers 3″ × 3″ - mylogo.png']);
 });
 
+test('shipped sticker order: one box, and the quote shows the boxes', async () => {
+  await owner.post('/website/shop', { minQty: '12', shipFee: '12', stickersPerBox: '10' });
+  const c = client('203.0.113.41'), art = await c.upload();
+  await c.json('/site/stickers/add', { type: 'custom-cut', w: 3, h: 3, qty: 100, art: art.id, artName: 'a.png' });
+  assert.match(await c.html('/site/checkout'), /Ship it: 1 box × \$12\.00 = \$12\.00/);
+  const wk = new Date(); wk.setDate(wk.getDate() + 10);
+  await c.post('/site/checkout', { name: 'Ship Sam', email: 'sam@example.com', delivery: 'ship', address: '123 Main St, Provo UT 84601', need_by: wk.toLocaleDateString('en-CA') });
+  const q = sql("SELECT * FROM quotes ORDER BY id DESC LIMIT 1")[0];
+  assert.deepStrictEqual(sql('SELECT description, unit_price FROM charges WHERE quote_id = ? ORDER BY id', q.id).map(x => [x.description, x.unit_price]),
+    [['100 × Custom cut stickers, 3″ × 3″', 92.7], ['Shipping (1 box × $12.00)', 12]]);
+  assert.strictEqual(q.total, 104.7);
+  await owner.post('/website/shop', { minQty: '12' });
+});
+
 test('turning a kind off hides it', async () => {
   await owner.post('/website/stickers', { sizes: '2x2, 3x3', qtys: '25, 50, 100, 250, 500, 1000', 'on_custom-cut': '1', 'rate_custom-cut_25_0': '28.27', 'rate_custom-cut_25_1': '9.99', 'rate_custom-cut_25_2': '6.94', 'rate_custom-cut_25_3': '5.31' });
   assert.doesNotMatch(await v.html('/site/stickers'), /Bumper stickers/);

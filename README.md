@@ -456,6 +456,12 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.7.0: Shipping by the box
+
+- **Shipping = boxes × a price per box** (Website → Online ordering → "Shipping per box"; empty = pickup only).
+- **Boxes are estimated from the cart:** each category has a number of pieces that fit in a box (tees 50, long sleeves 40, youth 60, polos 35, hoodies/crewnecks/quarter-zips 7, jackets 6, hats 30, bags 25, all changeable), and a product can have its own number. Each item fills its share of a box; the shares are added up and rounded up (25 tees + 7 hoodies = 2 boxes). Each sticker order takes 1/10 of a box (changeable).
+- The cart shows the estimate, checkout offers "Ship it: 2 boxes × $12.00 = $24.00", and the order's quote gets a "Shipping (2 boxes × $12.00)" line.
+
 ## Version 16.6.2: Sticker prices always show
 
 - The pricing sheet's rates are used unless sticker prices were saved under the new model, so a sticker settings page saved on 16.6.0 (with no prices) no longer leaves the stickers saying "coming soon".
