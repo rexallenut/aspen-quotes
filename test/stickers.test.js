@@ -126,8 +126,8 @@ test('artwork is required; the line goes in the same cart and becomes a quote wi
   const q = sql("SELECT * FROM quotes WHERE title LIKE 'Website order: Custom cut stickers%'")[0];
   assert.ok(q);
   assert.strictEqual(q.total, 92.7);
-  const ch = sql('SELECT description, qty, unit_price FROM charges WHERE quote_id = ?', q.id);
-  assert.deepStrictEqual(ch.map(c => [c.description, c.qty, c.unit_price]), [['100 × Custom cut stickers, 3″ × 3″ (notes: White border)', 1, 92.7]]);
+  const it = sql("SELECT kind, description, supplier, imprint, qty, unit_price FROM quote_items WHERE quote_id = ?", q.id);
+  assert.deepStrictEqual(it.map(c => [c.kind, c.description, c.supplier, c.imprint, c.qty, c.unit_price]), [['product', '100 × Custom cut stickers, 3″ × 3″', 'Stickers', 'White border', 1, 92.7]]);
   const f = sql('SELECT original_name FROM request_files WHERE quote_id = ?', q.id);
   assert.deepStrictEqual(f.map(x => x.original_name), ['Custom cut stickers 3″ × 3″ - mylogo.png']);
 });
@@ -140,8 +140,8 @@ test('shipped sticker order: one box, and the quote shows the boxes', async () =
   const wk = new Date(); wk.setDate(wk.getDate() + 10);
   await c.post('/site/checkout', { name: 'Ship Sam', email: 'sam@example.com', delivery: 'ship', address: '123 Main St, Provo UT 84601', need_by: wk.toLocaleDateString('en-CA') });
   const q = sql("SELECT * FROM quotes ORDER BY id DESC LIMIT 1")[0];
-  assert.deepStrictEqual(sql('SELECT description, unit_price FROM charges WHERE quote_id = ? ORDER BY id', q.id).map(x => [x.description, x.unit_price]),
-    [['100 × Custom cut stickers, 3″ × 3″', 92.7], ['Shipping (1 box × $12.00)', 12]]);
+  assert.deepStrictEqual(sql("SELECT description, unit_price FROM quote_items WHERE quote_id = ?", q.id).map(x => [x.description, x.unit_price]), [['100 × Custom cut stickers, 3″ × 3″', 92.7]]);
+  assert.deepStrictEqual(sql('SELECT description, unit_price FROM charges WHERE quote_id = ? ORDER BY id', q.id).map(x => [x.description, x.unit_price]), [['Shipping (1 box × $12.00)', 12]]);
   assert.strictEqual(q.total, 104.7);
   await owner.post('/website/shop', { minQty: '12' });
 });

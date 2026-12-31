@@ -32,13 +32,25 @@ test('mixed job keeps minutes by method; methods without a rule give no estimate
   const e = run([tee(1, 24, [1, 2]), tee(2, 24, [3])], [
     { id: 1, name: 'Front', methodId: 'screen', levelIndex: 0, screens: 1 },
     { id: 2, name: 'Left chest', methodId: 'embroidery', levelIndex: 4 },
-    { id: 3, name: 'Name', methodId: 'dtf', levelIndex: 0 }
+    { id: 3, name: 'Name', methodId: 'laser', levelIndex: 0 }
   ]);
   assert.ok(e.byMethod.screen > 0 && e.byMethod.embroidery > 0);
-  assert.strictEqual(e.byMethod.dtf, undefined);
-  assert.match(e.lines.find(l => l.method === 'dtf').text, /no estimate/);
-  const only = run([tee(1, 24, [1])], [{ id: 1, name: 'Name', methodId: 'dtf', levelIndex: 0 }]);
+  assert.strictEqual(e.byMethod.laser, undefined);
+  assert.match(e.lines.find(l => l.method === 'laser').text, /no estimate/);
+  const only = run([tee(1, 24, [1])], [{ id: 1, name: 'Name', methodId: 'laser', levelIndex: 0 }]);
   assert.strictEqual(only.minutes, null);
+});
+
+test('heat press: 1.5 min per piece per location (DTF, vinyl, transfers)', () => {
+  // 24 shirts with a DTF front and a vinyl back = 2 presses each = 48 × 1.5 = 72 min.
+  const e = run([tee(1, 24, [1, 2])], [
+    { id: 1, name: 'Front', methodId: 'dtf', levelIndex: 1 },
+    { id: 2, name: 'Back', methodId: 'vinyl', levelIndex: 0 }
+  ]);
+  assert.deepStrictEqual([e.byMethod.dtf, e.byMethod.vinyl, e.minutes], [36, 36, 72]);
+  assert.match(e.lines[0].text, /24 pcs × 1\.5 min on the heat press = 36 min/);
+  const t = run([tee(1, 10, [1])], [{ id: 1, name: 'Front', methodId: 'sp-transfer', levelIndex: 0 }], { ...DEFAULT_RATES, heatMinPerPress: 2 });
+  assert.strictEqual(t.minutes, 20);
 });
 
 test('rates can be changed (6-head machine)', () => {

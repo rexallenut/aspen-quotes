@@ -110,3 +110,26 @@ test('percent rush fee is worked out from the order, not the other charges', asy
   const s = JSON.parse(sql("SELECT value FROM settings WHERE key = 'capacity'")[0].value);
   assert.deepStrictEqual([s.rushFee, s.rushFeeType], [20, 'percent']);
 });
+
+test('promo jobs: no production time, an order date before the due date, and Melody gets them', async () => {
+  await owner.post('/team', { name: 'Melody Promo', email: 'melody@x.com', password: 'password-12345', position: 'sales' });
+  const mel = sql("SELECT id FROM users WHERE name = 'Melody Promo'")[0].id;
+  const retail = JSON.stringify(require('../price_sheets').retail);
+  const qid = Number(sql(`INSERT INTO quotes (number, customer_id, title, public_token, status, tax_rate, price_type, pricing, created_by, total, approved_at, approved_name, deposit_percent)
+    VALUES (3101, 1, 'Chargers', 'tokpromo', 'approved', 0, 'retail', ?, 1, 390, datetime('now'), 'Coach K', 0) RETURNING id`, retail)[0].id);
+  sql("INSERT INTO quote_items (quote_id, position, kind, description, qty, unit_price, setup_fee, blank_cost, sizes, design_ids) VALUES (?, 0, 'product', 'Engraved magnetic charger', 10, 39, 0, 0, '{}', '[]')", qid);
+  await owner.post(`/quotes/${qid}/convert`, { due_date: ymd(20) });
+  const q = sql('SELECT * FROM quotes WHERE id = ?', qid)[0];
+  assert.strictEqual(q.stage, 'job');
+  assert.strictEqual(q.order_date, ymd(13), 'ordered 7 days before the due date');
+  const d = sql('SELECT qd.*, d.name FROM quote_departments qd JOIN departments d ON d.id = qd.department_id WHERE quote_id = ?', qid);
+  assert.deepStrictEqual(d.map(x => [x.name, x.production_date, x.assigned_to]), [['Promo', ymd(13), mel]]);
+  assert.strictEqual(q.assigned_to, mel);
+  // A promo job never fills a day.
+  sql('UPDATE quotes SET est_hours = 40 WHERE id = ?', qid);
+  await owner.post('/website/capacity', { leadDays: '7', embHeadsTotal: '22', embDayHours: '6.5' });
+  assert.ok(!(await web.json('/site/availability')).booked.includes(ymd(13)));
+  // The owner can change the lead time and the person.
+  await owner.post('/settings/production/promo', { promoLeadDays: '10', promoPerson: '1' });
+  assert.match(await owner.html('/settings/production'), /name="promoLeadDays" min="0" max="60" value="10"/);
+});

@@ -456,6 +456,15 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.8.0: Heat press times, promo jobs to Melody, promo products on the website
+
+- **Heat press estimates:** DTF, vinyl and screen-print transfers take 1.5 minutes per piece, per print location (a front and a back = 3 minutes a shirt). Changeable on Admin → Production times. These hours count on the Heat Press calendar and toward fully booked days.
+- **Promo jobs:** no production time. They get an order date (7 days before the customer's due date, changeable) and show on the Promo calendar on that day. Promo never fills a day.
+- **Melody gets promo and sticker jobs:** the Promo department is assigned automatically to the first active team member named Melody (or whoever is picked on Admin → Production times).
+- **Website sticker orders** now come in as promo product lines, so they go to Promo and Melody too.
+- **Promo products on the website:** an engraved magnetic phone charger (Lion Energy, $39) and a 33″ × 87″ pull-up banner ($149), with "More items are coming soon" and a free-quote link. Customers pick a quantity, upload their art and check out with the same cart. Orders come in as promo product lines with the artwork attached.
+- **Website → Promo products:** add, edit, hide or remove items (name, price each, minimum, pieces per shipping box, photo, description, whether artwork is required, artwork note). Ready for a supplier catalog such as SAGE later.
+
 ## Version 16.7.0: Shipping by the box
 
 - **Shipping = boxes × a price per box** (Website → Online ordering → "Shipping per box"; empty = pickup only).

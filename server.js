@@ -1339,6 +1339,7 @@ require('./lib/copyquote')(app, ctx);
 require('./lib/contacts')(app, ctx);
 ctx.makeZip = require('./lib/zip');
 require('./lib/stickers')(app, ctx);
+require('./lib/promo')(app, ctx);
 require('./lib/site')(app, ctx);
 require('./lib/timeclock')(app, ctx);
 require('./lib/expenses')(app, ctx);
