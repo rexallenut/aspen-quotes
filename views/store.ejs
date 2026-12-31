@@ -12,7 +12,7 @@
 <% if (!payReady) { %>
   <div class="card warnbox"><strong>Card payments aren't set up yet,</strong> so the store can't open. You can still set it up and preview it. See "Setting up payments" at the bottom of this page.</div>
 <% } else if (payTest) { %>
-  <div class="card warnbox"><strong>Test mode:</strong> only Stripe test cards work (4242 4242 4242 4242). No real money is charged.</div>
+  <div class="card warnbox"><strong>Test mode:</strong> only <%= payName %> test cards work<%= payName === 'Stripe' ? ' (4242 4242 4242 4242)' : '' %>. No real money is charged.</div>
 <% } %>
 <% if (store.status === 'open' && !openNow) { %><div class="card warnbox">The close date has passed, so the store is no longer taking orders.</div><% } %>
 
@@ -162,7 +162,7 @@
         <td><span class="status <%= o.status === 'paid' ? 's-approved' : 's-draft' %>"><%= o.status === 'paid' ? 'Paid' : o.status === 'refunded' ? 'Refunded' : 'Cancelled' %></span></td>
         <td>
           <% if (o.status === 'paid') { %>
-          <form method="post" action="/stores/<%= store.id %>/orders/<%= o.id %>/status" onsubmit="return confirm('Mark order <%= o.number %> as refunded? Refund it in Stripe too.')">
+          <form method="post" action="/stores/<%= store.id %>/orders/<%= o.id %>/status" onsubmit="return confirm('Mark order <%= o.number %> as refunded? Refund it with the card processor too.')">
             <input type="hidden" name="status" value="refunded"><button class="btn small">Mark refunded</button>
           </form>
           <% } %>

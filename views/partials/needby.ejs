@@ -1,0 +1,44 @@
+<%# A need-by / in-hands date that knows the rules: the soonest allowed date and the fully booked days.
+    Params: name, value, avail ({ min, booked, leadDays, maxHours }), label, required, optional, rush (staff can pick anyway), site (show the free-quote note). %>
+<% const nid = 'nb' + Math.random().toString(36).slice(2, 8);
+   const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+   const soon = (avail.booked || []).filter(d => d >= avail.min).slice(0, 8); %>
+<label class="needby" data-needby="<%= nid %>"><%- label %><% if (locals.optional) { %> <span class="muted" style="font-weight: 400">optional</span><% } %>
+  <input type="date" name="<%= name %>" id="<%= nid %>" value="<%= value || '' %>" <%= locals.rush ? '' : `min="${avail.min}"` %> <%= locals.required ? 'required' : '' %>
+    data-orig="<%= value || '' %>" data-min="<%= avail.min %>" data-booked="<%= (avail.booked || []).join(',') %>" data-rush="<%= locals.rush ? '1' : '' %>" data-site="<%= locals.site ? '1' : '' %>">
+</label>
+<div class="needby-help small" id="<%= nid %>-help">
+  Earliest: <strong><%= fmt(avail.min) %></strong><% if (soon.length) { %> · Fully booked: <%= soon.map(fmt).join(', ') %><% } %>
+  <span class="needby-err" id="<%= nid %>-err" role="alert"></span>
+  <% if (locals.rush) { const ap = locals.approvers || []; const me = locals.user ? ap.find(a => a.id === user.id) : null; %>
+  <div class="needby-rush" id="<%= nid %>-rushbox" hidden>
+    <label class="check"><input type="checkbox" name="rush_date" value="1"> Rush: use this date anyway<% if (locals.rushFee) { %> (adds a <%= rushFee %> rush charge)<% } %></label>
+    <div class="needby-sign" hidden>
+      <label>Signed off by <select name="rush_by"><option value="">Pick who approved it</option><% ap.forEach(a => { %><option value="<%= a.id %>" <%= me && me.id === a.id ? 'selected' : '' %>><%= a.name %></option><% }) %></select></label>
+      <label>Why <span class="muted" style="font-weight: 400">optional</span> <input name="rush_reason" maxlength="200" placeholder="Event moved up, repeat customer…"></label>
+      <% if (!ap.length) { %><p class="small">No one can sign off yet. An Owner can turn on "Sign off on rush dates" in Employees → Permissions.</p><% } %>
+    </div>
+  </div><% } %>
+  <% if (locals.site) { %><div class="needby-note">Need it sooner, or want something you don't see here? <a href="/request">Ask for a free quote</a> and we'll help.</div><% } %>
+</div>
+<script>
+(function () {
+  const i = document.getElementById('<%= nid %>'), err = document.getElementById('<%= nid %>-err'), rush = document.getElementById('<%= nid %>-rushbox');
+  const booked = (i.dataset.booked || '').split(',').filter(Boolean), min = i.dataset.min;
+  const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  function check() {
+    const v = i.value; let msg = '';
+    if (v && v === i.dataset.orig && !i.dataset.site) msg = '';          // unchanged dates are left alone
+    else if (v && v < min) msg = `The soonest date is ${fmt(min)}.`;
+    else if (v && booked.includes(v)) msg = `We're fully booked on ${fmt(v)}. Please pick another day.`;
+    err.textContent = msg ? ' ' + msg : '';
+    const box = rush && rush.querySelector('input[type=checkbox]'), sign = rush && rush.querySelector('.needby-sign'), by = rush && rush.querySelector('select');
+    if (rush) { rush.hidden = !msg; if (!msg) box.checked = false; sign.hidden = !box.checked; by.required = Boolean(msg && box.checked); }
+    // Customers can't send a date that breaks the rules; staff can, with Rush ticked and a sign-off.
+    i.setCustomValidity(msg && !(box && box.checked) ? msg + (rush ? ' Tick "Rush" to use it anyway.' : '') : '');
+  }
+  i.addEventListener('change', check); i.addEventListener('input', check);
+  if (rush) rush.querySelector('input[type=checkbox]').addEventListener('change', check);
+  check();
+})();
+</script>

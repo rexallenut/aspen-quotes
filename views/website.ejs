@@ -33,6 +33,38 @@
     <label>Shipping fee (leave empty for pickup only) <input name="shipFee" type="number" min="0" step="0.01" value="<%= shopSet.shipFee == null ? '' : shopSet.shipFee %>" style="width: 140px"></label>
     <button class="btn primary">Save</button>
   </form>
+  <% const cap = capacitySettings(), depts = capacityDepartments(); %>
+  <h3 style="margin-top: 18px" id="needby">Need-by dates</h3>
+  <p class="muted small" style="max-width: 780px">For website orders, the quote request form and in-hands dates on quotes and jobs. A day is fully booked when a department the order needs already has its limit of estimated production hours on the calendar (the same hours the calendar shows). Staff can still use any date by ticking "Rush", with a sign-off from someone allowed to approve rush dates (Employees → Permissions: "Sign off on rush dates"; Owners and Managers by default).</p>
+  <form method="post" action="/website/capacity" class="stack" style="max-width: 780px">
+    <label style="max-width: 260px">Soonest date (days out) <input name="leadDays" type="number" min="0" max="60" value="<%= cap.leadDays %>" style="width: 110px"></label>
+    <table class="list">
+      <thead><tr><th>Department</th><th>Fully booked at (estimated hours per day)</th></tr></thead>
+      <tbody>
+      <% depts.forEach(d => { %>
+        <tr><td><%= d.name %></td><td>
+        <% if (d.emb) { %>
+          <div class="row" style="align-items: end; gap: 10px">
+            <label>Heads on all machines <input name="embHeadsTotal" type="number" min="1" max="200" value="<%= cap.embHeadsTotal %>" style="width: 90px"></label>
+            <label>Hours they actually sew <input name="embDayHours" type="number" min="0" max="24" step="0.25" value="<%= cap.embDayHours %>" style="width: 90px"></label>
+            <span class="small">= <strong><%= d.limit %> h</strong> of estimated work a day</span>
+          </div>
+          <p class="muted small" style="margin: 4px 0 0">Job estimates assume one <%= productionRates().embHeads %>-head machine, so the day holds hours × heads ÷ <%= productionRates().embHeads %>. Leave out lunches, stoppages and other downtime.</p>
+        <% } else { %>
+          <input name="dept_<%= d.id %>" type="number" min="0" max="48" step="0.25" value="<%= d.own != null ? d.own : '' %>" placeholder="<%= d.limit %>" style="width: 110px"> <span class="muted small"><%= d.own != null ? '' : 'default ' + d.limit + ' h' %></span>
+        <% } %>
+        </td></tr>
+      <% }) %>
+      </tbody>
+    </table>
+    <p class="muted small" style="margin: 0">0 = never fully booked. Departments that aren't on a calendar aren't checked.</p>
+    <div class="row" style="align-items: end">
+      <label>Rush fee <input name="rushFee" type="number" min="0" step="0.01" value="<%= cap.rushFee || '' %>" placeholder="0" style="width: 110px"></label>
+      <label>as <select name="rushFeeType"><option value="percent" <%= cap.rushFeeType !== 'flat' ? 'selected' : '' %>>% of the order</option><option value="flat" <%= cap.rushFeeType === 'flat' ? 'selected' : '' %>>flat amount ($)</option></select></label>
+    </div>
+    <p class="muted small" style="margin: 0">Added to the quote as a "Rush charge" line when a rush date is signed off (once per quote; staff can edit or remove it like any charge). <%= Number(cap.rushFee) > 0 ? '' : 'No rush fee is set, so nothing is added yet.' %></p>
+    <div><button class="btn primary">Save</button></div>
+  </form>
   <% if (orders.length) { %>
   <h3 style="margin-top: 18px">Recent website orders</h3>
   <table class="list">

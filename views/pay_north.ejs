@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %></title><link rel="stylesheet" href="/static/style.css">
+<meta name="robots" content="noindex">
+<style>
+  .paybox { max-width: 520px; margin: 0 auto; }
+  .paylines { width: 100%; border-collapse: collapse; margin: 6px 0 14px; }
+  .paylines td { padding: 6px 0; border-bottom: 1px solid var(--line, #e5e7eb); vertical-align: top; }
+  .paylines td.num { text-align: right; white-space: nowrap; padding-left: 12px; }
+  .paylines tr.total td { font-weight: 700; border-bottom: 0; font-size: 1.1em; }
+  #fields-container { width: 100%; min-height: 260px; }
+  #fields-container iframe { display: block; width: 100%; border: 0; }
+  #pay { width: 100%; margin-top: 12px; }
+  #payerr { color: #b42318; font-weight: 600; margin: 10px 0 0; min-height: 1.2em; }
+  .testnote { background: #fff7e6; border: 1px solid #f5d08a; border-radius: 6px; padding: 8px 10px; font-size: .9em; }
+</style>
+<% if (r && !error) { %><script src="https://checkout.north.com/checkout.js"></script><% } %>
+</head>
+<body class="public"><main class="narrow"><div class="card paybox">
+<% const s = locals.shop || {}; %>
+<h1 style="margin-top:0">Pay <%= s.name || '' %></h1>
+<% if (error) { %>
+  <p class="overdue"><%= error %></p>
+  <% if (r && r.cancel_url) { %><p><a href="<%= r.cancel_url %>">← Go back</a></p><% } %>
+<% } else { %>
+  <% if (r.description) { %><p class="muted" style="margin-top:-6px"><%= r.description %></p><% } %>
+  <table class="paylines">
+    <% lines.forEach(l => { %><tr><td><%= l.qty > 1 ? l.qty + ' × ' : '' %><%= l.name %></td><td class="num"><%= money(l.amountCents * l.qty / 100) %></td></tr><% }) %>
+    <tr class="total"><td>Total</td><td class="num"><%= money(r.amount_cents / 100) %></td></tr>
+  </table>
+  <% if (r.test_mode) { %><p class="testnote">Test mode: no real money is charged. Use one of North's sandbox test cards.</p><% } %>
+  <div id="fields-container" aria-label="Card details"></div>
+  <p id="payerr" role="alert"></p>
+  <button id="pay" class="btn primary big" disabled>Pay <%= money(r.amount_cents / 100) %></button>
+  <p class="small muted" style="text-align:center">Your card is entered into North's secure fields; <%= s.name || 'we' %> never see<%= s.name ? 's' : '' %> the card number.</p>
+  <p style="text-align:center"><a class="small" href="<%= r.cancel_url %>">Cancel and go back</a></p>
+<script>
+(function () {
+  const id = <%- JSON.stringify(r.id) %>;
+  let token = <%- JSON.stringify(r.token) %>;
+  const btn = document.getElementById('pay'), err = document.getElementById('payerr'), label = btn.textContent;
+  let busy = false;
+  const fail = m => { err.textContent = m; busy = false; btn.disabled = false; btn.textContent = label; };
+  async function finish(quick) {
+    btn.textContent = 'Checking the payment…';
+    try {
+      const res = await fetch('/pay/n/' + encodeURIComponent(id) + '/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quick: Boolean(quick) }) });
+      const d = await res.json();
+      if (d.ok && d.redirect) { location.href = d.redirect; return; }
+      if (d.token) { token = d.token; await mount(); }
+      fail(d.error || 'Something went wrong. Please refresh the page before trying again.');
+      if (d.pending && !d.retry) btn.disabled = true;
+    } catch (e) { fail('We couldn\'t check the payment. Please refresh this page before trying again.'); btn.disabled = true; }
+  }
+  async function mount() {
+    if (typeof checkout === 'undefined' || !checkout.mount) { fail('The payment form didn\'t load. Please refresh the page.'); btn.disabled = true; return; }
+    document.getElementById('fields-container').innerHTML = '';
+    await checkout.mount(token, 'fields-container');
+    if (checkout.onResize) try { checkout.onResize(); } catch (e) {}
+    btn.disabled = false;
+  }
+  btn.addEventListener('click', async () => {
+    if (busy) return; busy = true; err.textContent = ''; btn.disabled = true; btn.textContent = 'Paying…';
+    let quick = false;
+    try { await checkout.submit(); }
+    catch (e) { quick = !/time/i.test(String(e && e.message || e)); }   // a timeout can still go through, so we always ask our server
+    finish(quick);
+  });
+  mount().catch(() => fail('The payment form didn\'t load. Please refresh the page.'));
+})();
+</script>
+<% } %>
+<% if (s.phone || s.email) { %><p class="muted small" style="text-align:center">Questions? <%= s.phone %> <%= s.email %></p><% } %>
+</div></main></body></html>

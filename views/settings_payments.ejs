@@ -1,18 +1,42 @@
 <%- include('partials/header') %>
 <div class="pagehead"><h1>Payments &amp; deposits</h1></div>
-<p class="muted" style="max-width:760px">Every quote has a required deposit (the default below, or what your staff set on the quote). A quote can't become a job until its deposit is paid, unless someone with the "Start a job before its required deposit is paid" permission skips it. Customers can pay a deposit after approving a quote, and pay an invoice balance, by card from the link you send them. Cards are taken on Stripe's secure page, so the shop never sees or stores card numbers. Each payment is recorded in the job's Payments automatically. Webstores use the same Stripe account.</p>
+<p class="muted" style="max-width:760px">Every quote has a required deposit (the default below, or what your staff set on the quote). A quote can't become a job until its deposit is paid, unless someone with the "Start a job before its required deposit is paid" permission skips it. Customers can pay a deposit after approving a quote, and pay an invoice balance, by card from the link you send them. Cards are typed into the processor's own secure fields (Stripe or North), so the shop never sees or stores card numbers. Each payment is recorded in the job's Payments automatically. Webstores use the same processor.</p>
 
 <div class="twocol">
 <section class="card">
-  <h2>Stripe connection</h2>
+  <h2>Card processor</h2>
+  <form method="post" action="/settings/payments/processor" class="stack">
+    <label class="check"><input type="radio" name="provider" value="stripe" <%= provider === 'stripe' ? 'checked' : '' %>> <span><strong>Stripe</strong> <span class="muted small">(Stripe's own payment page)</span></span></label>
+    <label class="check"><input type="radio" name="provider" value="north" <%= provider === 'north' ? 'checked' : '' %> <%= northReady ? '' : 'disabled' %>> <span><strong>North</strong> <span class="muted small">(North's card fields on our own pay page)</span></span></label>
+    <label class="check" style="margin-left: 24px"><input type="checkbox" name="northLive" value="1" <%= northLive ? 'checked' : '' %>> <span class="small">North checkout is approved and live (leave off while it's in Draft Mode: North's sandbox, no real money)</span></label>
+    <div><button class="btn">Save processor</button></div>
+  </form>
+  <p class="small muted">Payments already started finish with the processor they started on, so switching is safe at any time. Webstores, website orders, deposits and invoices all use the processor picked here.</p>
+
+  <h3>Stripe</h3>
   <% if (!ready) { %>
-    <p class="overdue">Not set up. In Render → your app → Environment, add <code>STRIPE_SECRET_KEY</code> (use a <code>sk_test_…</code> key to try it out), then save and let it restart.</p>
+    <p class="small">Not set up. In Render → your app → Environment, add <code>STRIPE_SECRET_KEY</code> (use a <code>sk_test_…</code> key to try it out).</p>
   <% } else { %>
-    <p><span class="status <%= test ? 's-sent' : 's-approved' %>"><%= test ? 'Test mode' : 'Live' %></span>
+    <p class="small"><span class="status <%= test ? 's-sent' : 's-approved' %>"><%= test ? 'Test mode' : 'Live' %></span>
       <%= test ? 'No real money moves. Pay with card 4242 4242 4242 4242, any future date, any CVC.' : 'Real cards are charged.' %></p>
     <p class="small">Payment confirmations from Stripe (webhook): <strong><%= hook ? 'on' : 'off' %></strong>.
       <%= hook ? '' : 'Payments still record when the customer returns to their link, but turning this on catches anyone who closes the window early.' %></p>
     <% if (!hook) { %><p class="small muted">In Stripe → Developers → Webhooks, add the endpoint <code><%= base %>/stripe/webhook</code> with the event <code>checkout.session.completed</code>, then put its signing secret in Render as <code>STRIPE_WEBHOOK_SECRET</code>.</p><% } %>
+  <% } %>
+
+  <h3>North</h3>
+  <% if (!northReady) { %>
+    <p class="small">Not connected. From North's Embedded Checkout dashboard (Fields checkout), add these in Render → Environment: <code><%= northMissing.join(', ') %></code>. Paste them only into Render, never into chat or email.</p>
+  <% } else { %>
+    <p class="small"><span class="status <%= northLive ? 's-approved' : 's-sent' %>"><%= northLive ? 'Live' : 'Draft Mode (sandbox)' %></span> Connected.</p>
+  <% } %>
+  <p class="small muted">In North's Checkout Designer: set the Domain to <code><%= base.replace(/^https?:\/\//, '') %></code> and the webhook URL to <code><%= base %>/pay/north</code> (North adds <code>/transaction</code>; ask North to allow-list it). Receipts are emailed by this app.
+    Fee refunds on debit or prepaid cards: <strong><%= northRefunds ? 'automatic' : 'by hand for now' %></strong><%= northRefunds ? '' : ' (the owner gets a notice with the transaction ID to refund in North, until North confirms its refund call)' %>.</p>
+  <% if (northRecent.length) { %>
+  <table class="list small">
+    <thead><tr><th>Paid</th><th>For</th><th>Card</th><th class="num">Amount</th></tr></thead>
+    <% northRecent.forEach(n => { %><tr><td><%= n.status === 'paid' ? fmtDate(n.paid_at) : 'Needs a look' %></td><td><%= n.description || n.ref %><%= n.note ? ' · ' + n.note : '' %></td><td><%= n.last4 ? '…' + n.last4 : '' %> <%= n.card_l || '' %><%= n.card_type ? ' (' + n.card_type + ')' : '' %></td><td class="num"><%= money((n.paid_cents || n.amount_cents) / 100) %><%= n.test_mode ? ' test' : '' %></td></tr><% }) %>
+  </table>
   <% } %>
 </section>
 
@@ -29,9 +53,9 @@
       <div class="row" style="gap:14px; margin:6px 0">
         <% PRICE_TYPES.forEach(t => { %><label class="check"><input type="checkbox" name="cardFeeTypes" value="<%= t.id %>" <%= (s.cardFeeTypes || []).includes(t.id) ? 'checked' : '' %>> <%= t.name %></label><% }) %>
       </div>
-      <p class="small muted" style="margin:0">0 turns it off. The fee shows on the pay button and on Stripe's page, and applies online and to "Take a card payment" in the shop.
-        Card rules: at most <strong>3%</strong> (Visa's limit), and <strong>no fee on debit or prepaid cards</strong>. The app asks Stripe what kind of card was used and refunds the fee automatically if it wasn't a credit card.
-        Before turning this on, tell Stripe you're adding a card fee (Visa asks for 30 days' notice to your processor) and put a sign at the counter.</p>
+      <p class="small muted" style="margin:0">0 turns it off. The fee shows on the pay button and on the payment page, and applies online and to "Take a card payment" in the shop.
+        Card rules: at most <strong>3%</strong> (Visa's limit), and <strong>no fee on debit or prepaid cards</strong>. The app checks what kind of card was used and refunds the fee if it wasn't a credit card.
+        Before turning this on, tell your processor you're adding a card fee (Visa asks for 30 days' notice to your processor) and put a sign at the counter.</p>
     </fieldset>
     <button class="btn primary">Save</button>
   </form>

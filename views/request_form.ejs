@@ -80,7 +80,7 @@
       </div>
       <div class="grid2" style="margin-top:12px">
         <label>Design colors <input name="design_colors" value="<%= form.design_colors || '' %>" placeholder="e.g. 2 colors: white and gold"></label>
-        <label>Need them by <input type="date" name="needed_by" value="<%= form.needed_by || '' %>" min="<%= minDate %>"></label>
+        <%- include('partials/needby', { name: 'needed_by', value: form.needed_by, avail: needAvail, label: 'Need them by' }) %>
       </div>
       <label>Anything else we should know? <textarea name="details" rows="4" placeholder="Names and numbers, special instructions, budget, anything that helps"><%= form.details || '' %></textarea></label>
     </fieldset>

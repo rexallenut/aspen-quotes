@@ -17,7 +17,7 @@
           </div>
         </div>
         <% if (ship.shipFee > 0) { %><label class="full" id="addrwrap">Shipping address<textarea name="address" rows="3" maxlength="300" autocomplete="street-address"><%= form.address || '' %></textarea></label><% } %>
-        <label>Need it by <span class="muted" style="font-weight: 400">optional</span><input type="date" name="need_by" min="<%= today %>" value="<%= form.needBy || '' %>"></label>
+        <div><%- include('partials/needby', { name: 'need_by', value: form.needBy, avail: needAvail, label: 'Need it by', optional: true, site: true }) %></div>
         <label class="full">Anything else? <span class="muted" style="font-weight: 400">optional</span><textarea name="notes" rows="3" maxlength="1000"><%= form.notes || '' %></textarea></label>
       </div>
       <p class="muted" style="font-size: 14px; margin: 0">Our art team checks your logo and emails you a proof before anything is printed or stitched. <% const ta = (locals.turnaround || '').trim(); %><%= ta ? `Typical turnaround: ${ta}.` : 'Most orders are ready about 2 weeks after you approve the proof.' %></p>
@@ -31,7 +31,7 @@
       <div class="sumrow total"><span>Total</span><span><%= money(totals.total) %></span></div>
       <% if (ship.shipFee > 0) { %><p class="muted" style="font-size: 13px; margin: 0">Shipping is added on the next step if you choose it.</p><% } %>
       <button class="pill dark big" form="checkout"><%= payReady ? 'Continue to payment' : 'Send my order' %></button>
-      <p class="muted" style="font-size: 13px; margin: 0"><%= payReady ? 'You pay securely with Stripe. We never see your card number.' : 'We\'ll email you the proof and how to pay.' %></p>
+      <p class="muted" style="font-size: 13px; margin: 0"><%= payReady ? 'You pay securely by card. We never see your card number.' : 'We\'ll email you the proof and how to pay.' %></p>
     </aside>
   </div>
 </div>

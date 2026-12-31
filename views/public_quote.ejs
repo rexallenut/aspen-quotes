@@ -44,7 +44,7 @@
   <% if (cardPay && cardPay.kind === 'deposit') { %>
   <div class="paybox top" id="pay">
     <h2>Almost done: pay your deposit</h2>
-    <p>Your quote is approved. A <%= money(cardPay.required) %> deposit gets your order started<%= cardPay.amount < cardPay.required - 0.004 ? ` (${money(cardPay.amount)} left to pay)` : '' %>. You'll pay on Stripe's secure page; we never see your card number.</p>
+    <p>Your quote is approved. A <%= money(cardPay.required) %> deposit gets your order started<%= cardPay.amount < cardPay.required - 0.004 ? ` (${money(cardPay.amount)} left to pay)` : '' %>. You'll pay on a secure card page; we never see your card number.</p>
     <% if (cardInfo.test) { %><p class="small testnote">Test mode: no real charge. Use card 4242 4242 4242 4242, any future date, any CVC.</p><% } %>
     <form method="post" action="/q/<%= token %>/pay">
       <input type="hidden" name="kind" value="deposit"><input type="hidden" name="amount" value="<%= cardPay.amount.toFixed(2) %>">
@@ -182,7 +182,7 @@
       <label class="check"><input type="checkbox" name="goods_ok" value="1" required <%= preview ? 'disabled' : '' %>> <span>I'm providing <%= own.map(i => [i.supplied_brand || i.description, i.supplied_fabric].filter(Boolean).join(', ')).join('; ') %>. I'll bring the exact quantities by size, plus a few extra if I can. I understand that a small number of garments can be damaged in printing or embroidery, and that the shop isn't responsible for replacing garments I provide.</span></label>
       <% } %>
       <label class="check"><input type="checkbox" name="agree" value="1" required <%= preview ? 'disabled' : '' %>> I approve this quote for <%= money(totals.total) %><%= shop.terms ? ' and agree to the terms below' : '' %>.</label>
-      <% if (payOnApprove) { %><p class="small" style="margin:0"><strong>Deposit due today: <%= money(payOnApprove) %>.</strong> Next you'll go to Stripe's secure page to pay it by card. We start your order once it's paid.</p>
+      <% if (payOnApprove) { %><p class="small" style="margin:0"><strong>Deposit due today: <%= money(payOnApprove) %>.</strong> Next you'll go to a secure card page to pay it. We start your order once it's paid.</p>
       <% } else if (deposit.required > 0) { %><p class="small" style="margin:0"><strong>Deposit required: <%= money(deposit.required) %>.</strong> We start your order once the deposit is paid.</p><% } %>
       <button class="btn primary big" <%= preview ? 'disabled' : '' %>><%= payOnApprove ? `Approve and pay ${money(payOnApprove)} deposit →` : mk.pending.length ? 'Approve quote and mockups' : 'Approve quote' %></button>
     </form>
@@ -201,7 +201,7 @@
   <% if (cardPay && cardPay.kind !== 'deposit') { %>
   <div class="paybox" id="pay">
     <h2><%= cardPay.kind === 'deposit' ? 'Deposit' : 'Pay this invoice' %></h2>
-    <p><%= cardPay.kind === 'deposit' ? `A ${money(cardPay.required)} deposit gets your order started${cardPay.amount < cardPay.required - 0.004 ? ` (${money(cardPay.amount)} left to pay)` : ''}.` : `Balance due: ${money(cardPay.amount)}.` %> You'll pay on Stripe's secure page; we never see your card number.</p>
+    <p><%= cardPay.kind === 'deposit' ? `A ${money(cardPay.required)} deposit gets your order started${cardPay.amount < cardPay.required - 0.004 ? ` (${money(cardPay.amount)} left to pay)` : ''}.` : `Balance due: ${money(cardPay.amount)}.` %> You'll pay on a secure card page; we never see your card number.</p>
     <% if (cardInfo.test) { %><p class="small testnote">Test mode: no real charge. Use card 4242 4242 4242 4242, any future date, any CVC.</p><% } %>
     <form method="post" action="/q/<%= token %>/pay">
       <input type="hidden" name="kind" value="<%= cardPay.kind %>"><input type="hidden" name="amount" value="<%= cardPay.amount.toFixed(2) %>">
