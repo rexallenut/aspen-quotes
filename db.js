@@ -417,6 +417,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS site_orders (
   paid_at TEXT, note TEXT, ip TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
 // Minimum pieces per website product (16.3.2): empty = the shop default (12).
 addColumn('site_products', 'min_qty', 'INTEGER');
+addColumn('site_products', 'box_qty', 'INTEGER');   // pieces per shipping box for this product (16.7); empty = its category's number
 addColumn('site_carts', 'form', 'TEXT');           // checkout details, kept if they go back from the payment page
 // Card fees (16.2): a % added when chosen customer types pay by credit card; refunded for debit/prepaid cards.
 addColumn('online_payments', 'fee', 'REAL NOT NULL DEFAULT 0');
