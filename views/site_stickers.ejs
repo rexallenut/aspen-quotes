@@ -1,0 +1,19 @@
+<%- include('partials/site_head') %>
+<div class="wrap">
+  <section class="pagehero">
+    <h1>Custom stickers</h1>
+    <p class="lead">Pick a kind, choose a size, upload your art. We'll send a proof before anything is printed.</p>
+  </section>
+  <section class="section" style="padding-top: 8px">
+    <div class="tiles stickertiles">
+      <% types.forEach(t => { %>
+        <a class="tile" href="<%= siteBase %>/stickers/<%= t.key %>">
+          <%- include('partials/sticker_icon', { key: t.key }) %>
+          <span><span class="tname"><%= t.name %></span><br><span class="tcount"><%= t.blurb %></span></span>
+        </a>
+      <% }) %>
+    </div>
+    <p class="muted" style="margin-top: 22px">Sizes from <%= s.sizes[0] ? s.sizes[0].replace('x', '″ × ') + '″' : '2″ × 2″' %>, or any size you need. Orders from <%= Math.min(...s.qtys) %> stickers. Need something else? <a href="/request" style="text-decoration: underline">Ask for a free quote</a>.</p>
+  </section>
+</div>
+<%- include('partials/site_foot') %>

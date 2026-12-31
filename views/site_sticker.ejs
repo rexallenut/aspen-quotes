@@ -1,0 +1,148 @@
+<%- include('partials/site_head') %>
+<div class="wrap">
+  <p class="crumbs"><a href="<%= siteBase %>/stickers">Stickers</a> / <%= t.name %></p>
+  <div class="stickerpage">
+    <div class="stickershow">
+      <%- include('partials/sticker_icon', { key: t.key }) %>
+      <p class="muted"><%= t.blurb %></p>
+    </div>
+    <div class="stickerform" id="stickerform">
+      <h1><%= t.name %></h1>
+      <% if (!t.priced) { %>
+        <p class="lead">Online prices for <%= t.name.toLowerCase() %> are coming soon.</p>
+        <a class="pill dark big" href="/request">Ask for a free quote</a>
+      <% } else { %>
+      <h2 class="stepnum">1. Size <span class="muted">(inches)</span></h2>
+      <div class="chips" role="radiogroup" aria-label="Size">
+        <% sizes.forEach((z, i) => { %><button type="button" class="chip<%= i === 0 ? ' on' : '' %>" role="radio" aria-checked="<%= i === 0 %>" data-w="<%= z.w %>" data-h="<%= z.h %>"><%= z.w %>″ × <%= z.h %>″</button><% }) %>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-custom="1">Custom</button>
+      </div>
+      <div class="customsize" id="customsize" hidden>
+        <label>Width <input type="number" id="cw" min="<%= init.minIn %>" max="<%= init.maxIn %>" step="0.25" inputmode="decimal" value="<%= first.w %>"></label>
+        <span aria-hidden="true">×</span>
+        <label>Height <input type="number" id="ch" min="<%= init.minIn %>" max="<%= init.maxIn %>" step="0.25" inputmode="decimal" value="<%= first.h %>"></label>
+        <span class="muted small"><%= init.minIn %>″ to <%= init.maxIn %>″, quarter inches</span>
+      </div>
+
+      <h2 class="stepnum">2. Quantity</h2>
+      <table class="qtytable" id="qtytable">
+        <thead><tr><th>Quantity</th><th>Each</th><th>Total</th></tr></thead>
+        <tbody>
+          <% list.forEach((r, i) => { %>
+          <tr class="<%= i === 0 ? 'on' : '' %>" data-qty="<%= r.qty %>" tabindex="0" role="radio" aria-checked="<%= i === 0 %>">
+            <td><strong><%= r.qty.toLocaleString() %></strong></td><td><%= r.error ? '' : money(r.each) %></td><td><%= r.error ? 'Ask us' : money(r.total) %></td>
+          </tr>
+          <% }) %>
+          <tr data-qty="other" tabindex="0" role="radio" aria-checked="false"><td><strong>Other amount</strong></td><td colspan="2"><input type="number" id="cq" min="<%= Math.min(...init.qtys) %>" step="1" inputmode="numeric" placeholder="e.g. 750" aria-label="Other amount"></td></tr>
+        </tbody>
+      </table>
+
+      <h2 class="stepnum">3. Your artwork</h2>
+      <label class="dropzone" id="drop">
+        <input type="file" id="file" accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff" hidden>
+        <span id="droptext"><strong>Upload your art</strong><br><span class="muted small">PNG, JPG, PDF, AI, EPS, SVG, PSD or TIF, up to 25 MB. Vector files print sharpest.</span></span>
+      </label>
+      <p class="hint" id="artmsg" role="status"></p>
+      <label class="notes">Notes for our art team <span class="muted">(optional)</span>
+        <textarea id="notes" maxlength="500" rows="2" placeholder="Colors to match, white border, anything we should know"></textarea></label>
+
+      <div class="stickertotal" aria-live="polite"><span id="sumtext"></span><strong id="sumtotal"></strong></div>
+      <p class="hint err" id="err" role="alert"></p>
+      <button class="pill dark big" id="add" style="width: 100%">Add to cart</button>
+      <p class="muted small" style="text-align: center">Nothing is printed until you approve your proof. Need it sooner, or want something you don't see here? <a href="/request" style="text-decoration: underline">Ask for a free quote</a>.</p>
+      <% } %>
+    </div>
+  </div>
+  <% if (others.length) { %>
+  <section class="section">
+    <h2 class="h2">More stickers</h2>
+    <div class="tiles stickertiles small">
+      <% others.forEach(o => { %><a class="tile" href="<%= siteBase %>/stickers/<%= o.key %>"><%- include('partials/sticker_icon', { key: o.key }) %><span class="tname"><%= o.name %></span></a><% }) %>
+    </div>
+  </section>
+  <% } %>
+</div>
+<% if (t.priced) { %>
+<script>
+(function () {
+  const D = <%- JSON.stringify(init) %>, base = <%- JSON.stringify(siteBase) %>;
+  const $ = id => document.getElementById(id), money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let w = <%= first.w %>, h = <%= first.h %>, qty = D.qtys[0], art = null, artName = '';
+  const qs = [...D.qtys].sort((a, b) => a - b);
+  // Same math as the server (lib/stickers.js); the server checks it again.
+  function price(q) {
+    let rate = 0; for (const b of qs) if (q >= b && Number(D.rates[b]) > 0) rate = Number(D.rates[b]);
+    if (!rate) return null;
+    const raw = w * h / 144 * q * rate, total = Math.round(Math.max(D.minOrder, raw) * 100) / 100;
+    return { total, each: Math.round(total / q * 100) / 100 };
+  }
+  const sizeOk = () => w >= D.minIn && h >= D.minIn && w <= D.maxIn && h <= D.maxIn && Math.round(w * 4) === w * 4 && Math.round(h * 4) === h * 4;
+  function draw() {
+    $('err').textContent = '';
+    document.querySelectorAll('#qtytable tbody tr[data-qty]').forEach(tr => {
+      if (tr.dataset.qty === 'other') return;
+      const p = sizeOk() ? price(Number(tr.dataset.qty)) : null;
+      tr.children[1].textContent = p ? money(p.each) : '';
+      tr.children[2].textContent = p ? money(p.total) : (sizeOk() ? 'Ask us' : '');
+    });
+    const p = sizeOk() && qty >= qs[0] ? price(qty) : null;
+    $('sumtext').textContent = sizeOk() ? `${qty ? qty.toLocaleString() : '—'} × ${w}″ × ${h}″` : `Sizes run from ${D.minIn}″ to ${D.maxIn}″ in quarter inches`;
+    $('sumtotal').textContent = p ? money(p.total) : '';
+  }
+  document.querySelectorAll('.chips .chip').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.chips .chip').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+    $('customsize').hidden = !b.dataset.custom;
+    if (b.dataset.custom) { w = Number($('cw').value); h = Number($('ch').value); $('cw').focus(); }
+    else { w = Number(b.dataset.w); h = Number(b.dataset.h); }
+    draw();
+  }));
+  ['cw', 'ch'].forEach(id => $(id).addEventListener('input', () => { w = Number($('cw').value); h = Number($('ch').value); draw(); }));
+  function pickRow(tr) {
+    document.querySelectorAll('#qtytable tbody tr').forEach(x => { x.classList.toggle('on', x === tr); x.setAttribute('aria-checked', x === tr); });
+    if (tr.dataset.qty === 'other') { qty = Math.floor(Number($('cq').value)) || 0; if (document.activeElement !== $('cq')) $('cq').focus(); }
+    else qty = Number(tr.dataset.qty);
+    draw();
+  }
+  document.querySelectorAll('#qtytable tbody tr').forEach(tr => {
+    tr.addEventListener('click', () => pickRow(tr));
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickRow(tr); } });
+  });
+  $('cq').addEventListener('input', () => { qty = Math.floor(Number($('cq').value)) || 0; pickRow($('cq').closest('tr')); });
+  $('file').addEventListener('change', async () => {
+    const f = $('file').files[0]; if (!f) return;
+    const msg = $('artmsg');
+    if (f.size > 25 * 1024 * 1024) { msg.className = 'hint err'; msg.textContent = 'That file is over 25 MB. Email it to us instead.'; return; }
+    msg.className = 'hint'; msg.textContent = `Uploading ${f.name}…`; art = null;
+    const fd = new FormData(); fd.append('file', f);
+    try {
+      const r = await fetch(base + '/art', { method: 'POST', body: fd, credentials: 'same-origin' }), j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || 'That upload didn\'t work.');
+      art = j.id; artName = f.name;
+      $('droptext').innerHTML = '';
+      const s = document.createElement('strong'); s.textContent = f.name; $('droptext').append(s, document.createElement('br'));
+      const m = document.createElement('span'); m.className = 'muted small'; m.textContent = 'Uploaded. Click to choose a different file.'; $('droptext').append(m);
+      msg.textContent = '';
+    } catch (e) { msg.className = 'hint err'; msg.textContent = e.message; }
+  });
+  const drop = $('drop');
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) { $('file').files = e.dataTransfer.files; $('file').dispatchEvent(new Event('change')); } });
+  $('add').addEventListener('click', async () => {
+    if (!sizeOk()) { $('err').textContent = `Enter a size from ${D.minIn}″ to ${D.maxIn}″.`; return; }
+    if (!(qty >= qs[0])) { $('err').textContent = `The smallest order is ${qs[0]} stickers.`; return; }
+    if (!art) { $('err').textContent = 'Upload your artwork first.'; drop.focus(); return; }
+    $('add').disabled = true;
+    try {
+      const r = await fetch(base + '/stickers/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+        body: JSON.stringify({ type: D.key, w, h, qty, art, artName, notes: $('notes').value }) });
+      const j = await r.json();
+      if (j.error) throw new Error(j.error);
+      location.href = base + '/cart';
+    } catch (e) { $('err').textContent = e.message; $('add').disabled = false; }
+  });
+  draw();
+})();
+</script>
+<% } %>
+<%- include('partials/site_foot') %>

@@ -6,7 +6,7 @@
       <p><% if (shop.address) { %><%= shop.address %><br><% } %><%= [shop.phone, shop.email].filter(Boolean).join(' · ') %></p>
     </div>
     <div class="footcol"><strong>Shop</strong><% groups.forEach(g => { %><a href="<%= siteBase %>/c/<%= g.key %>"><%= g.name %></a><% }) %></div>
-    <div class="footcol"><strong>More</strong><a href="<%= siteBase %>/signs">Signs &amp; banners</a><a href="<%= siteBase %>/promo">Promo products</a><a href="<%= siteBase %>/search">Search all apparel</a></div>
+    <div class="footcol"><strong>More</strong><a href="<%= siteBase %>/stickers">Stickers</a><a href="<%= siteBase %>/promo">Promo products</a><a href="<%= siteBase %>/search">Search all apparel</a></div>
     <div class="footcol"><strong>Help</strong><a href="/request">Request a quote</a><% if (shop.email) { %><a href="mailto:<%= shop.email %>">Email us</a><% } %><% if (shop.phone) { %><a href="tel:<%= shop.phone.replace(/[^\d+]/g, '') %>">Call us</a><% } %></div>
   </div>
   <div class="wrap footfine">© <%= new Date().getFullYear() %> <%= shop.name %></div>

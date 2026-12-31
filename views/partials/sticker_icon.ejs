@@ -1,0 +1,10 @@
+<%# A simple drawing for each kind of sticker. Param: key %>
+<svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true" class="stickicon">
+<% if (key === 'custom-cut') { %><path d="M30 70 C14 62 14 36 32 28 C36 12 62 8 72 22 C92 16 106 34 98 50 C108 64 92 82 74 74 C62 86 40 84 30 70 Z" fill="#fff" stroke="#16181d" stroke-width="3" stroke-dasharray="6 4"/><path d="M38 64 C26 58 28 40 40 36 C44 24 62 22 68 32 C82 28 92 40 86 50 C94 60 82 72 70 66 C62 74 46 74 38 64 Z" fill="#E3A93B"/>
+<% } else if (key === 'rectangle') { %><rect x="20" y="14" width="80" height="62" rx="10" fill="#fff" stroke="#16181d" stroke-width="3"/><rect x="30" y="24" width="60" height="42" rx="5" fill="#E3A93B"/>
+<% } else if (key === 'circle') { %><circle cx="60" cy="45" r="36" fill="#fff" stroke="#16181d" stroke-width="3"/><circle cx="60" cy="45" r="26" fill="#E3A93B"/>
+<% } else if (key === 'clear') { %><rect x="20" y="14" width="80" height="62" rx="10" fill="rgba(255,255,255,.35)" stroke="#16181d" stroke-width="3" stroke-dasharray="3 4"/><path d="M36 60 L52 34 L62 48 L70 38 L86 60 Z" fill="#E3A93B"/>
+<% } else if (key === 'bumper') { %><rect x="6" y="28" width="108" height="36" rx="6" fill="#fff" stroke="#16181d" stroke-width="3"/><rect x="16" y="38" width="88" height="16" rx="3" fill="#E3A93B"/>
+<% } else { %><rect x="14" y="16" width="92" height="58" rx="4" fill="rgba(255,255,255,.5)" stroke="#16181d" stroke-width="2" stroke-dasharray="4 4"/><text x="60" y="55" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="28" fill="#16181d">ABC</text>
+<% } %>
+</svg>

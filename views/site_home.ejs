@@ -30,7 +30,7 @@
       <% groupCards.forEach(g => { %>
         <a class="tile" href="<%= siteBase %>/c/<%= g.key %>"><% if (g.image) { %><img src="<%= img(g.image) %>" alt=""><% } else { %><span></span><% } %><span><span class="tname"><%= g.name %></span><br><span class="tcount"><%= g.count %> style<%= g.count === 1 ? '' : 's' %></span></span></a>
       <% }) %>
-      <a class="tile dark" href="<%= siteBase %>/signs"><svg viewBox="0 0 80 60" width="80" aria-hidden="true"><rect x="2" y="4" width="76" height="40" rx="4" fill="#E3A93B"/><path d="M20 44 L14 58 M60 44 L66 58" stroke="#fff" stroke-width="4"/></svg><span><span class="tname">Signs &amp; banners</span><br><span class="tcount">Set sizes, fast</span></span></a>
+      <a class="tile dark" href="<%= siteBase %>/stickers"><svg viewBox="0 0 80 60" width="80" aria-hidden="true"><path d="M20 50 C8 44 8 24 22 18 C26 6 46 4 52 14 C66 10 76 22 70 34 C78 44 66 58 52 52 C44 60 28 60 20 50 Z" fill="#E3A93B"/></svg><span><span class="tname">Stickers</span><br><span class="tcount">Six kinds, any size</span></span></a>
     </div>
   </section>
   <% } %>
@@ -68,7 +68,7 @@
   </section>
 
   <section class="section panels">
-    <div class="panel warm"><p class="eyebrow">Signs &amp; banners</p><h3>Send us your file. We'll check it's sharp enough.</h3><p>Banners, yard signs, A-frames and decals. Online ordering is coming soon.</p><a class="pill dark" href="<%= siteBase %>/signs">Get a sign quote</a></div>
+    <div class="panel warm"><p class="eyebrow">Stickers</p><h3>Custom cut, circles, clear, bumper and more.</h3><p>Pick a size, see the price for 25 to 1,000, upload your art. We send a proof before printing.</p><a class="pill dark" href="<%= siteBase %>/stickers">Shop stickers</a></div>
     <div class="panel"><p class="eyebrow">Promo products</p><h3>Pens, tumblers, koozies and thousands more.</h3><p>Tell us what you have in mind and we'll quote it with a mockup.</p><a class="pill" href="<%= siteBase %>/promo">Promo products</a></div>
   </section>
 </div>
