@@ -2,7 +2,9 @@
 <div class="pagehead">
   <div><h1><%= title %></h1><p class="muted"><%= fmtDay(f.from) %> – <%= fmtDay(f.to) %></p></div>
   <div class="row noprint">
-    <% if (locals.clockedIn) { %>
+    <% if (locals.shopClock) { %>
+      <a class="btn primary big" href="/timeclock">🕒 Clock in/out</a>
+    <% } else if (locals.clockedIn) { %>
       <form method="post" action="/clock/out" class="row"><input name="note" placeholder="Note (optional)"><button class="btn primary big">Clock out</button></form>
     <% } else { %>
       <form method="post" action="/clock/in" class="row">
@@ -13,7 +15,7 @@
   </div>
 </div>
 <% if (locSet.ask !== 'off') { %><p class="small muted noprint">📍 When you clock in or out<%= locSet.ask === 'phones' ? ' from a phone' : '' %>, your location at that moment is saved with the punch<%= locSet.requireOnPhones ? ' (required on phones away from the shop)' : '' %>. It isn't tracked at any other time.<% if (isOwner) { %> <a href="/settings/timeclock">Settings</a><% } %></p><% } %>
-<% if (locals.clockedIn) { %><div class="flash ok noprint">You've been clocked in since <%= new Date(clockedIn.clock_in).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) %>.</div><% } %>
+<% if (locals.clockedIn && !locals.shopClock) { %><div class="flash ok noprint">You've been clocked in since <%= new Date(clockedIn.clock_in).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) %>.</div><% } %>
 
 <% if (owner && onClock.length) { %>
 <section class="card noprint">

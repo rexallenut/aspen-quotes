@@ -77,7 +77,14 @@ test('PIN clock: works at the shop, not away; wrong PINs lock it for a while', a
   j = await (await owner.post('/timeclock', { pin })).json();
   assert.strictEqual(j.dir, 'out'); assert.match(j.msg, /clocked OUT at .* That shift: 0\.00 hours/);
   assert.ok(sql('SELECT clock_out FROM time_entries WHERE user_id = ?', mel)[0].clock_out);
-  assert.match(await (await owner.get('/time')).text(), /Shop PIN/);
+  const timePage = await (await owner.get('/time')).text();
+  assert.match(timePage, /Shop PIN/);
+  assert.match(timePage, /href="\/timeclock">🕒 Clock in\/out/);
+  assert.doesNotMatch(timePage, /action="\/clock\/in"/, 'no PIN-free Clock in button at the shop');
+  // At the shop the old buttons don't work without a PIN.
+  let rr = await owner.post('/clock/in', {});
+  assert.strictEqual(rr.headers.get('location'), '/timeclock');
+  assert.strictEqual(sql("SELECT COUNT(*) AS n FROM time_entries WHERE user_id = (SELECT id FROM users WHERE email = 'owner@example.com')")[0].n, 0);
 
   // A manager can type a PIN for someone; the same rules apply, and a PIN in use can't be reused.
   await owner.post('/team', { name: 'Pat Press', email: 'pat@example.com', password: 'password-12345', position: 'production' });
@@ -96,6 +103,10 @@ test('PIN clock: works at the shop, not away; wrong PINs lock it for a while', a
   assert.match((await r.json()).error, /only works on a computer at the shop/);
   assert.strictEqual(sql('SELECT COUNT(*) AS n FROM time_entries WHERE user_id = ?', mel)[0].n, 1);
   assert.match(await (await away.get('/timeclock')).text(), /isn't on the shop's internet/);
+  assert.match(await (await away.get('/time')).text(), /action="\/clock\/in"/, 'away: the normal button');
+  await away.post('/clock/in', {});
+  assert.strictEqual(sql('SELECT COUNT(*) AS n FROM time_entries WHERE user_id = ? AND clock_out IS NULL', mel)[0].n, 1, 'away: clocks in with username and password');
+  await away.post('/clock/out', {});
   r = await client(SHOP).post('/timeclock', { pin });
   assert.notStrictEqual(r.status, 200, 'not signed in: no PIN clock');
 

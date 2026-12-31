@@ -456,6 +456,11 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.13.1: PIN required at the shop
+
+- The Time page's big Clock in / Clock out buttons are replaced by **🕒 Clock in/out** (the PIN pad) on shop computers, like the top bar.
+- At the shop, clocking in or out without a PIN is turned off: those buttons send people to the PIN pad. Away from the shop nothing changes.
+
 ## Version 16.13.0: Simpler PIN clock, 6-digit PINs people pick
 
 - At the shop, the top bar has one **🕒 Clock in/out** button. It opens the number pad; the person types their PIN and the app clocks *them* in, or out if they're already in, no matter who is signed in on that computer.
