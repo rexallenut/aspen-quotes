@@ -3,29 +3,44 @@
   <p class="crumbs"><a href="<%= siteBase %>/promo">Promo products</a> / <%= p.name %></p>
   <div class="stickerpage">
     <div class="stickershow promoshow">
-      <% if (p.image) { %><img src="<%= siteBase %>/promo-img/<%= p.image %>" alt="<%= p.name %>"><% } else { %><svg viewBox="0 0 80 60" width="220" aria-hidden="true"><rect x="10" y="8" width="60" height="44" rx="8" fill="#E3A93B"/><circle cx="40" cy="30" r="10" fill="#fff"/></svg><% } %>
+      <% if (p.image) { %>
+        <canvas id="stage" class="promostage" role="img" aria-label="<%= p.name %> with your logo"></canvas>
+        <div class="promotools" id="tools" hidden>
+          <label>Logo size <input type="range" id="scale" min="20" max="100" step="2" value="80" aria-label="Logo size"></label>
+          <button type="button" class="linklike" id="center">Center it</button>
+        </div>
+        <p class="muted small" id="stagehint">Upload your logo to see it here. You can drag it inside the dashed area.</p>
+      <% } else { %><svg viewBox="0 0 80 60" width="220" aria-hidden="true"><rect x="10" y="8" width="60" height="44" rx="8" fill="#E3A93B"/><circle cx="40" cy="30" r="10" fill="#fff"/></svg><% } %>
     </div>
     <div class="stickerform">
       <h1><%= p.name %></h1>
-      <p class="promobig"><%= money(p.price) %> <span class="muted">each</span></p>
+      <p class="promobig"><%= tiers.length > 1 ? 'From ' + money(Math.min(...tiers.map(t => t[1]))) : money(p.price) %> <span class="muted">each</span></p>
       <% if (p.description) { %><p class="lead" style="font-size: 17px"><%= p.description %></p><% } %>
+      <% if (tiers.length > 1) { %>
+      <table class="qtytable promotiers" aria-label="Volume pricing">
+        <thead><tr><th>Quantity</th><th>Each</th></tr></thead>
+        <tbody><% tiers.forEach((t, i) => { const next = tiers[i + 1]; %><tr data-from="<%= t[0] %>"><td><strong><%= t[0].toLocaleString() %><%= next ? '–' + (next[0] - 1).toLocaleString() : '+' %></strong></td><td><%= money(t[1]) %></td></tr><% }) %></tbody>
+      </table>
+      <% } %>
       <h2 class="stepnum">1. Quantity</h2>
       <div class="customsize" style="margin-top: 0">
         <label>How many <input type="number" id="qty" min="<%= p.min_qty %>" step="1" inputmode="numeric" value="<%= p.min_qty %>"></label>
-        <% if (p.min_qty > 1) { %><span class="muted small">Minimum <%= p.min_qty %></span><% } %>
+        <span class="muted small"><%= p.min_qty > 1 ? `Minimum ${p.min_qty}` : '' %></span>
       </div>
       <h2 class="stepnum">2. Your artwork<%- p.needs_art ? '' : ' <span class="muted">(optional)</span>' %></h2>
       <label class="dropzone" id="drop">
-        <input type="file" id="file" accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff" hidden>
+        <input type="file" id="file" accept=".png,.jpg,.jpeg,.svg,.pdf,.ai,.eps,.psd,.tif,.tiff,.gif,.webp" hidden>
         <span id="droptext"><strong>Upload your art</strong><br><span class="muted small"><%= p.art_note || 'PNG, JPG, PDF, AI, EPS, SVG, PSD or TIF, up to 25 MB.' %></span></span>
       </label>
       <p class="hint" id="artmsg" role="status"></p>
+      <label class="check small" id="nobgwrap" hidden><input type="checkbox" id="nobg" checked> Remove the solid background around my logo</label>
       <label class="notes">Notes for our team <span class="muted">(optional)</span>
         <textarea id="notes" maxlength="500" rows="2" placeholder="Names, colors, where the logo goes, anything we should know"></textarea></label>
       <div class="stickertotal" aria-live="polite"><span id="sumtext"></span><strong id="sumtotal"></strong></div>
+      <div class="moretip" id="moretip" aria-live="polite"></div>
       <p class="hint err" id="err" role="alert"></p>
       <button class="pill dark big" id="add" style="width: 100%">Add to cart</button>
-      <p class="muted small" style="text-align: center">Nothing is made until you approve your proof. Need something different? <a href="/request" style="text-decoration: underline">Ask for a free quote</a>.</p>
+      <p class="muted small" style="text-align: center">The preview is a guide. Our art team checks every file and sends a proof before anything is made. Need something different? <a href="/request" style="text-decoration: underline">Ask for a free quote</a>.</p>
     </div>
   </div>
   <% if (others.length) { %>
@@ -37,46 +52,136 @@
   </section>
   <% } %>
 </div>
+<script src="/static/logoprep.js?v=1"></script>
 <script>
 (function () {
-  const D = <%- JSON.stringify({ id: p.id, price: p.price, min: p.min_qty, needsArt: !!p.needs_art }) %>, base = <%- JSON.stringify(siteBase) %>;
-  const $ = id => document.getElementById(id), money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  let art = null, artName = '';
+  const D = <%- JSON.stringify({ id: p.id, min: p.min_qty, needsArt: !!p.needs_art, tiers, area, engrave: p.preview === 'engrave', photo: p.image ? `${siteBase}/promo-img/${p.image}` : null }) %>, base = <%- JSON.stringify(siteBase) %>;
+  const $ = id => document.getElementById(id), money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let art = null, artName = '', logo = null, photo = null, pos = { fx: 0.5, fy: 0.5, scale: 0.8 };
   const qty = () => Math.floor(Number($('qty').value)) || 0;
+  const eachAt = q => { let e = D.tiers[0][1]; for (const [f, v] of D.tiers) if (q >= f) e = v; return e; };
+
+  // ---------- price ----------
   function draw() {
-    const q = qty();
-    $('sumtext').textContent = q >= D.min ? `${q.toLocaleString()} × ${money(D.price)}` : `Minimum ${D.min}`;
-    $('sumtotal').textContent = q >= D.min ? money(Math.round(q * D.price * 100) / 100) : '';
+    const q = qty(), ok = q >= D.min, e = eachAt(q);
+    $('sumtext').textContent = ok ? `${q.toLocaleString()} × ${money(e)}` : `Minimum ${D.min}`;
+    $('sumtotal').textContent = ok ? money(Math.round(q * e * 100) / 100) : '';
     $('err').textContent = '';
+    document.querySelectorAll('.promotiers tr[data-from]').forEach(tr => {
+      const f = Number(tr.dataset.from), nx = tr.nextElementSibling ? Number(tr.nextElementSibling.dataset.from) : Infinity;
+      tr.classList.toggle('on', ok && q >= f && q < nx);
+    });
+    // A few more could cost less in total (the next price break).
+    const tip = $('moretip'); tip.innerHTML = '';
+    if (ok) for (const [f, v] of D.tiers) if (f > q && f * v < q * e - 0.005) {
+      tip.innerHTML = `💡 Order <strong>${f}</strong> and pay <strong>${money(q * e - f * v)} less</strong> in total: ${money(f * v)} (${money(v)} each). <button type="button" class="linklike" id="bump">Make it ${f}</button>`;
+      $('bump').addEventListener('click', () => { $('qty').value = f; draw(); });
+      break;
+    }
   }
   $('qty').addEventListener('input', draw);
+
+  // ---------- preview: the photo, the dashed area, and the logo inside it ----------
+  const cv = $('stage');
+  const A = () => ({ x: D.area.x * cv.width, y: D.area.y * cv.height, w: D.area.w * cv.width, h: D.area.h * cv.height });
+  function logoRect() {
+    const a = A(), img = logo && (logo.nobg && logo.prep.cut ? logo.prep.cut : logo.prep.orig);
+    if (!img) return null;
+    const asp = img.aspect, fitW = Math.min(a.w, a.h * asp) * pos.scale, fitH = fitW / asp;
+    const cx = a.x + fitW / 2 + (a.w - fitW) * pos.fx, cy = a.y + fitH / 2 + (a.h - fitH) * pos.fy;
+    return { img: img.canvas, x: cx - fitW / 2, y: cy - fitH / 2, w: fitW, h: fitH };
+  }
+  let ink = null;   // the logo in one color, for engraved items
+  function engraved(src) {
+    if (ink && ink.src === src) return ink.c;
+    const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+    const g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#3b3b3b'; g.fillRect(0, 0, c.width, c.height);
+    ink = { src, c }; return c;
+  }
+  function render(forExport) {
+    if (!cv || !photo) return;
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.drawImage(photo, 0, 0, cv.width, cv.height);
+    const r = logoRect();
+    if (r) { g.save(); if (D.engrave) { g.globalAlpha = 0.82; g.drawImage(engraved(r.img), r.x, r.y, r.w, r.h); } else g.drawImage(r.img, r.x, r.y, r.w, r.h); g.restore(); }
+    if (!forExport) {
+      const a = A(); g.save(); g.setLineDash([8, 6]); g.lineWidth = Math.max(2, cv.width / 400); g.strokeStyle = 'rgba(217,119,6,.9)'; g.strokeRect(a.x, a.y, a.w, a.h); g.restore();
+    }
+  }
+  if (cv && D.photo) LogoPrep.load(D.photo).then(im => {
+    if (!im) return;
+    photo = im;
+    const W = Math.min(1400, im.naturalWidth); cv.width = W; cv.height = Math.round(W * im.naturalHeight / im.naturalWidth);
+    render();
+  });
+  // Drag the logo around inside the area.
+  let drag = null;
+  const pt = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) * cv.width / b.width, y: (e.clientY - b.top) * cv.height / b.height }; };
+  if (cv) {
+    cv.addEventListener('pointerdown', e => { const r = logoRect(); if (!r) return; const p = pt(e); if (p.x < r.x || p.x > r.x + r.w || p.y < r.y || p.y > r.y + r.h) return; drag = { p, fx: pos.fx, fy: pos.fy, r }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const p = pt(e), a = A(), freeX = a.w - drag.r.w, freeY = a.h - drag.r.h;
+      pos.fx = freeX > 1 ? Math.min(1, Math.max(0, drag.fx + (p.x - drag.p.x) / freeX)) : 0.5;
+      pos.fy = freeY > 1 ? Math.min(1, Math.max(0, drag.fy + (p.y - drag.p.y) / freeY)) : 0.5;
+      render();
+    });
+    ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => { drag = null; }));
+    $('scale').addEventListener('input', () => { pos.scale = Number($('scale').value) / 100; render(); });
+    $('center').addEventListener('click', () => { pos.fx = 0.5; pos.fy = 0.5; render(); });
+  }
+  $('nobg').addEventListener('change', () => { if (logo) { logo.nobg = $('nobg').checked; render(); } });
+
+  // ---------- upload ----------
   $('file').addEventListener('change', async () => {
     const f = $('file').files[0]; if (!f) return;
     const msg = $('artmsg');
     if (f.size > 25 * 1024 * 1024) { msg.className = 'hint err'; msg.textContent = 'That file is over 25 MB. Email it to us instead.'; return; }
-    msg.className = 'hint'; msg.textContent = `Uploading ${f.name}…`; art = null;
+    msg.className = 'hint'; msg.textContent = `Uploading ${f.name}…`; art = null; logo = null;
     const fd = new FormData(); fd.append('file', f);
     try {
-      const r = await fetch(base + '/art', { method: 'POST', body: fd, credentials: 'same-origin' }), j = await r.json();
+      const [r, prep] = await Promise.all([fetch(base + '/art', { method: 'POST', body: fd, credentials: 'same-origin' }), LogoPrep.prepareLogo(f).catch(() => null)]);
+      const j = await r.json();
       if (!r.ok || j.error) throw new Error(j.error || 'That upload didn\'t work.');
       art = j.id; artName = f.name;
       $('droptext').textContent = '';
       const s = document.createElement('strong'); s.textContent = f.name; $('droptext').append(s, document.createElement('br'));
       const m = document.createElement('span'); m.className = 'muted small'; m.textContent = 'Uploaded. Click to choose a different file.'; $('droptext').append(m);
-      msg.textContent = '';
+      if (prep) {
+        logo = { prep, nobg: !!prep.cut };
+        $('nobgwrap').hidden = !prep.cut;
+        fetch(`${base}/art/${encodeURIComponent(j.id)}/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+          body: JSON.stringify({ image: prep.vector ? prep.orig.canvas.toDataURL('image/png') : null, info: { colors: prep.colors, transparent: prep.transparent, solidBg: prep.bg, photo: prep.photo, width: prep.orig.canvas.width, height: prep.orig.canvas.height } }) }).catch(() => {});
+        msg.textContent = cv ? 'Uploaded. Drag your logo to move it, and use the size slider to fit it.' : '';
+        if (cv) { $('tools').hidden = false; $('stagehint').textContent = D.engrave ? 'Shown in one color, the way it engraves.' : 'Drag your logo to move it inside the dashed area.'; }
+      } else msg.textContent = 'Uploaded. We can\'t show this file type here, but our art team will use it for your proof.';
+      render();
     } catch (e) { msg.className = 'hint err'; msg.textContent = e.message; }
   });
   const drop = $('drop');
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
   drop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) { $('file').files = e.dataTransfer.files; $('file').dispatchEvent(new Event('change')); } });
+
+  // ---------- add to cart, with the preview picture ----------
+  function mockup() {
+    if (!cv || !photo || !logo) return null;
+    try {
+      render(true);
+      const W = Math.min(900, cv.width), out = document.createElement('canvas'); out.width = W; out.height = Math.round(cv.height * W / cv.width);
+      const g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, out.width, out.height); g.drawImage(cv, 0, 0, out.width, out.height);
+      render();
+      const url = out.toDataURL('image/png'); return url.length < 3.9e6 ? url : null;
+    } catch { render(); return null; }
+  }
   $('add').addEventListener('click', async () => {
     if (qty() < D.min) { $('err').textContent = `The minimum is ${D.min}.`; return; }
     if (D.needsArt && !art) { $('err').textContent = 'Upload your artwork first.'; drop.focus(); return; }
     $('add').disabled = true;
     try {
       const r = await fetch(base + '/promo/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ promoId: D.id, qty: qty(), art, artName, notes: $('notes').value }) });
+        body: JSON.stringify({ promoId: D.id, qty: qty(), art, artName, notes: $('notes').value, mockup: mockup() }) });
       const j = await r.json();
       if (j.error) throw new Error(j.error);
       location.href = base + '/cart';

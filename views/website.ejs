@@ -20,6 +20,8 @@
     <label>Small line above the headline <input name="eyebrow" value="<%= s.eyebrow %>" maxlength="160"></label>
     <label>Headline <input name="headline" value="<%= s.headline %>" maxlength="160"></label>
     <label>Text under the headline <textarea name="sub" rows="3" maxlength="400"><%= s.sub %></textarea></label>
+    <label>Line under the logo (optional) <input name="byline" value="<%= s.byline %>" maxlength="80" placeholder="e.g. By: Anderson Monograms"></label>
+    <label class="check"><input type="checkbox" name="hideName" value="1" <%= s.hideName ? 'checked' : '' %>> Show only the logo (hide the shop name next to it)<%= shop.logo ? '' : ' (needs a logo, from Admin → Shop settings)' %></label>
     <label>Announcement bar (optional, shows across the top of every page) <input name="announcement" value="<%= s.announcement %>" maxlength="160" placeholder="e.g. Closed Dec 24–26. Orders placed now ship Dec 30."></label>
     <div><button class="btn primary">Save text</button></div>
   </form>
@@ -29,7 +31,9 @@
   <h2>Online ordering</h2>
   <p class="muted" style="max-width: 780px">Customers design on the product page, add to cart and pay by card. Each order comes in as an approved quote with their mockup and logo file, ready for a proof. <%= payReady ? '' : 'Card payments aren\'t set up, so orders come in as quote requests without payment.' %></p>
   <form method="post" action="/website/shop" class="row" style="align-items: end">
-    <label>Default minimum pieces <input name="minQty" type="number" min="1" max="1000" value="<%= shopSet.minQty %>" style="width: 110px"></label>
+    <label>Screen print minimum <input name="minQty" type="number" min="1" max="1000" value="<%= shopSet.minQty %>" style="width: 110px"></label>
+    <label>DTF and embroidery minimum <input name="minSmall" type="number" min="1" max="1000" value="<%= shopSet.minSmall || 4 %>" style="width: 110px"></label>
+    <input type="hidden" name="dtfOnline" value="0"><label class="check"><input type="checkbox" name="dtfOnline" value="1" <%= shopSet.dtfOnline === false ? '' : 'checked' %>> Offer DTF wherever screen print is offered</label>
     <label>Shipping per box ($, empty = pickup only) <input name="shipFee" type="number" min="0" step="0.01" value="<%= shopSet.shipFee == null ? '' : shopSet.shipFee %>" style="width: 140px"></label>
     <div style="flex-basis: 100%"></div>
     <div style="flex-basis: 100%">
@@ -113,6 +117,14 @@
     </form>
   </details>
 </section>
+
+<script>
+document.addEventListener('input', e => {
+  const f = e.target.closest('.promoarea'); if (!f || !/^area_/.test(e.target.name)) return;
+  const v = n => Number(f.querySelector(`[name=${n}]`).value) || 0, box = f.querySelector('.areabox');
+  box.style.left = v('area_x') + '%'; box.style.top = v('area_y') + '%'; box.style.width = v('area_w') + '%'; box.style.height = v('area_h') + '%';
+});
+</script>
 
 <section class="card" id="stickers">
   <% const ss = stickerSettings(), stt = stickerTypes(), qq = [...ss.qtys].sort((x, y) => x - y); %>

@@ -7,7 +7,7 @@
 <meta name="description" content="<%= site.sub %>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/site.css?v=13">
+<link rel="stylesheet" href="/static/site.css?v=15">
 <% if (shop.logo) { %><link rel="icon" href="/logo"><% } %>
 </head>
 <body class="site">
@@ -15,9 +15,12 @@
 <% if (site.announcement) { %><div class="announce"><%= site.announcement %></div><% } %>
 <header class="sitehead">
   <div class="wrap headrow">
-    <a class="brand" href="<%= siteBase || '/' %>">
-      <% if (shop.logo) { %><img src="/logo" alt="" class="brandlogo"><% } else { %><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#16181d"/><path d="M6 23 L13 11 L17 17 L20 13 L26 23 Z" fill="#E3A93B"/></svg><% } %>
-      <span><%= shop.name %></span>
+    <a class="brand<%= site.byline ? ' hasby' : '' %>" href="<%= siteBase || '/' %>">
+      <span class="brandrow">
+        <% if (shop.logo) { %><img src="/logo" alt="<%= site.hideName ? shop.name : '' %>" class="brandlogo"><% } else { %><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#16181d"/><path d="M6 23 L13 11 L17 17 L20 13 L26 23 Z" fill="#E3A93B"/></svg><% } %>
+        <% if (!(site.hideName && shop.logo)) { %><span><%= shop.name %></span><% } %>
+      </span>
+      <% if (site.byline) { %><span class="byline"><%= site.byline %></span><% } %>
     </a>
     <nav class="mainnav" aria-label="Main">
       <% groups.filter(g => g.key !== 'youth').forEach(g => { %><a href="<%= siteBase %>/c/<%= g.key %>"><%= g.name %></a><% }) %>

@@ -11,7 +11,7 @@
         <a class="promocard" href="<%= siteBase %>/promo/<%= p.slug %>">
           <span class="promoimg"><% if (p.image) { %><img src="<%= siteBase %>/promo-img/<%= p.image %>" alt=""><% } else { %><svg viewBox="0 0 80 60" width="90" aria-hidden="true"><rect x="10" y="8" width="60" height="44" rx="8" fill="#E3A93B"/><circle cx="40" cy="30" r="10" fill="#fff"/></svg><% } %></span>
           <span class="promoname"><%= p.name %></span>
-          <span class="promoprice"><%= money(p.price) %> each<%= p.min_qty > 1 ? ` · min ${p.min_qty}` : '' %></span>
+          <span class="promoprice"><%= p.low < p.price ? 'From ' + money(p.low) : money(p.price) %> each<%= p.min_qty > 1 ? ` · min ${p.min_qty}` : '' %></span>
         </a>
       <% }) %>
     </div>

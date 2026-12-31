@@ -7,12 +7,36 @@
   <label>Order on page <input name="position" type="number" value="<%= p.position %>" style="width: 80px"></label>
 </div>
 <label>Description <textarea name="description" rows="2" maxlength="1500"><%= p.description || '' %></textarea></label>
+<% const brk = (() => { try { return JSON.parse(p.price_breaks || '[]') || []; } catch { return []; } })(); %>
+<label>Volume pricing <span class="muted">(optional: from that many pieces, that price each; one per line)</span>
+  <textarea name="price_breaks" rows="3" placeholder="25 = 35.00&#10;100 = 32.00&#10;250 = 29.50"><%= brk.map(b => `${b[0]} = ${Number(b[1]).toFixed(2)}`).join('\n') %></textarea></label>
+<p class="small muted" style="margin: -4px 0 0">The price each above applies from the minimum up to the first break.</p>
 <div class="row" style="flex-wrap: wrap; align-items: end">
   <label class="check"><input type="checkbox" name="needs_art" value="1" <%= p.needs_art ? 'checked' : '' %>> Customer must upload artwork</label>
   <label style="flex: 1; min-width: 280px">Artwork note for the customer <input name="art_note" value="<%= p.art_note || '' %>" maxlength="300" placeholder="e.g. One-color vector logo engraves sharpest"></label>
 </div>
+<% const ar = (() => { try { return JSON.parse(p.area || 'null'); } catch { return null; } })() || { x: 0.3, y: 0.3, w: 0.4, h: 0.4 }, pct = n => Math.round(n * 1000) / 10; %>
+<fieldset class="promoarea" style="border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 12px">
+  <legend class="small"><strong>Logo preview on the photo</strong></legend>
+  <div class="row" style="flex-wrap: wrap; align-items: start; gap: 14px">
+    <div class="areaprev" style="position: relative; width: 220px; border-radius: 6px; overflow: hidden; background: #f3f4f6; <%= p.image ? '' : 'height: 140px' %>">
+      <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="display: block; width: 100%"><% } else { %><span class="small muted" style="position: absolute; inset: 0; display: grid; place-items: center; text-align: center">Upload a photo to see it here</span><% } %>
+      <span class="areabox" style="position: absolute; border: 2px dashed #d97706; background: rgba(217,119,6,.12); left: <%= pct(ar.x) %>%; top: <%= pct(ar.y) %>%; width: <%= pct(ar.w) %>%; height: <%= pct(ar.h) %>%"></span>
+    </div>
+    <div class="stack" style="gap: 6px">
+      <div class="row" style="gap: 8px; flex-wrap: wrap">
+        <label class="small">From left % <input name="area_x" type="number" min="0" max="100" step="0.5" value="<%= pct(ar.x) %>" style="width: 76px"></label>
+        <label class="small">From top % <input name="area_y" type="number" min="0" max="100" step="0.5" value="<%= pct(ar.y) %>" style="width: 76px"></label>
+        <label class="small">Width % <input name="area_w" type="number" min="2" max="100" step="0.5" value="<%= pct(ar.w) %>" style="width: 76px"></label>
+        <label class="small">Height % <input name="area_h" type="number" min="2" max="100" step="0.5" value="<%= pct(ar.h) %>" style="width: 76px"></label>
+      </div>
+      <label class="small">Preview style <select name="preview"><option value="color" <%= p.preview !== 'engrave' ? 'selected' : '' %>>Full color (printed)</option><option value="engrave" <%= p.preview === 'engrave' ? 'selected' : '' %>>One color (engraved)</option></select></label>
+      <p class="small muted" style="margin: 0; max-width: 360px">The dashed box is where the customer's logo can go. Customers can move and size their logo inside it, and the preview is saved with their order.</p>
+    </div>
+  </div>
+</fieldset>
 <div class="row" style="flex-wrap: wrap; align-items: end">
-  <label>Photo <span class="muted">(PNG, JPG or WebP)</span> <input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
+  <label>Photo <span class="muted">(PNG, JPG or WebP, up to 20 MB)</span> <input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
   <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_image" value="1"> Remove photo</label><% } %>
   <label>Supplier item number <span class="muted">(optional)</span> <input name="source_id" value="<%= p.source_id || '' %>" maxlength="60" style="width: 160px"></label>
   <label class="check"><input type="checkbox" name="active" value="1" <%= p.active ? 'checked' : '' %>> Show on the website</label>
