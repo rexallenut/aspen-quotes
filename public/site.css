@@ -362,3 +362,13 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .heroart.mock .m-hoodie { left: 6%; top: 8%; width: 56%; }
 .heroart.mock .m-tee { right: 4%; top: 28%; width: 46%; }
 .heroart.mock .m-hat { left: 8%; bottom: 5%; width: 40%; }
+
+/* Home page picture with real product photos and sample logos */
+.heroart.real { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 10px; padding: 24px 20px; align-items: center; align-content: center; justify-items: center; }
+.heroart.real .hp { width: 100%; display: flex; justify-content: center; }
+.heroart.real .hp-hoodie { grid-row: span 2; }
+.heroart.real.n2 .hp { grid-row: span 2; }
+.heroart.real .ph { position: relative; width: 100%; line-height: 0; }
+.heroart.real .hp-tee .ph, .heroart.real .hp-hat .ph { width: 86%; }
+.heroart.real .ph img { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+.heroart.real .samplelogo { position: absolute; overflow: visible; }

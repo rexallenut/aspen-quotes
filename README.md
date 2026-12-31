@@ -456,6 +456,12 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.15.0: Real apparel photos in the home page picture
+
+- The big home page picture uses real product photos from the website's own styles (S&S and SanMar pictures): a hoodie, a T-shirt and a hat. Each has a made-up sample logo placed in its print area (the same spot the designer uses): a mountain badge on the hoodie, "SUMMIT / TRAIL CLUB" on the tee, a gold patch on the hat.
+- It picks featured styles first, a dark hoodie, a light tee and a dark hat when those colors exist, and white or dark ink so the logo shows on the color. To change which styles appear, change which products are featured on Website → Products.
+- If fewer than two of those photos are available, the drawn mockup from 16.14 shows instead.
+
 ## Version 16.14.0: Home page mockup and 8 categories
 
 - The home page's big picture is now a drawn mockup: a navy hoodie, a cream T-shirt and a black hat, each with a made-up sample logo ("Summit Trail Club", a mountain badge, a patch), so visitors see decorated gear, not blank shirts.

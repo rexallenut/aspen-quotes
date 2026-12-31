@@ -15,6 +15,20 @@
         <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12 L10 17 L19 7"/></svg>Real people, local shop</span>
       </div>
     </div>
+    <% if (hero.length) { %>
+    <div class="heroart real n<%= hero.length %>" role="img" aria-label="Real apparel with sample logos printed and embroidered on it">
+      <% hero.forEach(h => { const ink = h.tone === 'dark' ? '#ffffff' : '#16181d'; const b = h.box; %>
+        <div class="hp hp-<%= h.kind %>"><div class="ph">
+          <img src="<%= img(h.image) %>" alt="" loading="eager">
+          <svg class="samplelogo" style="left:<%= b.x %>%;top:<%= b.y %>%;width:<%= b.w %>%;height:<%= b.h %>%" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <% if (h.kind === 'tee') { %><g transform="translate(60 0)"><text y="56" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="27" fill="<%= ink %>">SUMMIT</text><text y="76" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-weight="700" font-size="11" letter-spacing="3" fill="#C8902A">TRAIL CLUB</text></g>
+          <% } else if (h.kind === 'hoodie') { %><g transform="translate(60 54)"><circle r="34" fill="none" stroke="<%= ink %>" stroke-width="4"/><path d="M-24 16 L-6 -14 L5 3 L11 -5 L26 16 Z" fill="#E3A93B"/></g>
+          <% } else { %><g transform="translate(60 60)"><rect x="-38" y="-25" width="76" height="50" rx="9" fill="#E3A93B"/><path d="M-26 17 L-8 -11 L3 4 L9 -3 L24 17 Z" fill="#16181d"/></g><% } %>
+          </svg>
+        </div></div>
+      <% }) %>
+    </div>
+    <% } else { %>
     <div class="heroart mock" role="img" aria-label="A hoodie, a T-shirt and a hat, each printed or embroidered with a sample logo">
       <svg class="m-hoodie" viewBox="0 0 400 440" aria-hidden="true">
         <path d="M150 34 C150 4 250 4 250 34 L252 44 L330 72 L382 330 L342 342 L320 196 L318 436 L82 436 L80 196 L58 342 L18 330 L70 72 L148 44 Z" fill="#26344d"/>
@@ -35,6 +49,7 @@
         <path d="M124 110 L144 80 L156 96 L163 88 L180 110 Z" fill="#1d1f24"/>
       </svg>
     </div>
+    <% } %>
   </section>
 
   <% if (groupCards.length) { %>
