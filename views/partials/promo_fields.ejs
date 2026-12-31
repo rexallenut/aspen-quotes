@@ -52,7 +52,7 @@
   </div>
 </fieldset><% } %>
 <div class="row" style="flex-wrap: wrap; align-items: end">
-  <label>Photo <span class="muted">(PNG, JPG or WebP, up to 20 MB)</span> <input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label>
+  <label>Photo <span class="muted">(any picture; big ones are shrunk before uploading)</span> <input type="file" name="image" accept="image/*"></label>
   <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_image" value="1"> Remove photo</label><% } %>
   <label>Supplier item number <span class="muted">(optional)</span> <input name="source_id" value="<%= p.source_id || '' %>" maxlength="60" style="width: 160px"></label>
   <label class="check"><input type="checkbox" name="active" value="1" <%= p.active ? 'checked' : '' %>> Show on the website</label>

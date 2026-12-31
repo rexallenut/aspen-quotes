@@ -456,6 +456,11 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.16.4: Magnet and banner photos, sturdier photo uploads
+
+- Rex's photos are built in: the car magnets show a magnet on a white car door, and the vinyl banner shows a rolled corner with grommets. Each is added once, only where the item has no photo of its own (the drawn car from 16.16.3 is replaced).
+- Promo photo uploads: the browser now reads the picture and sends a fresh JPG (or PNG), up to 2,400 px across. Big photos and HEIC photos are converted. If Safari can't read the file (e.g. a photo still in iCloud), it says so instead of "Safari can't open the page". An oversized upload is read to the end before the app answers, so the message shows.
+
 ## Version 16.16.3: Car magnet photo
 
 - The car magnet gets a starting photo: a drawing of a car (no brand) with a white magnet on the front door carrying a sample logo. It's added once, only if the item has no photo; upload your own on Website → Promo products to replace it.

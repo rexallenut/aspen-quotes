@@ -119,6 +119,36 @@
 </section>
 
 <script>
+// Promo photos (16.16.4): before uploading, the picture is redrawn in the browser (up to 2400 px across) and sent as a
+// fresh JPG (or PNG). HEIC and other photos Safari can open get converted too.
+document.addEventListener('submit', async e => {
+  const form = e.target, input = form.querySelector('input[type=file][name=image]');
+  const file = input && input.files && input.files[0];
+  if (!file || form.dataset.photoReady) return;
+  // Every picture is read here and sent as a fresh copy: if Safari can't read the file (e.g. a photo still in
+  // iCloud), this says so instead of a "can't open the page" error.
+  const keepPng = file.type === 'image/png' && file.size <= 8 * 1024 * 1024;
+  e.preventDefault();
+  const btn = e.submitter; if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'Preparing photo…'; }
+  const done = msg => { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; } if (msg) alert(msg); };
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const type = keepPng ? 'image/png' : 'image/jpeg';
+    if (keepPng) g.clearRect(0, 0, c.width, c.height), g.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(res => c.toBlob(res, type, 0.9));
+    if (!blob) throw new Error('no blob');
+    const dt = new DataTransfer(); dt.items.add(new File([blob], file.name.replace(/\.[^.]+$/, '') + (keepPng ? '.png' : '.jpg'), { type }));
+    input.files = dt.files;
+    form.dataset.photoReady = '1';
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
+    form.requestSubmit ? form.requestSubmit(btn || undefined) : form.submit();
+  } catch { done(`${file.name} couldn't be read. If it's in Photos or iCloud, save a copy to your Desktop first (or export it as a JPG), then choose that copy.`); }
+});
 document.addEventListener('input', e => {
   const f = e.target.closest('.promoarea'); if (!f || !/^area_/.test(e.target.name)) return;
   const v = n => Number(f.querySelector(`[name=${n}]`).value) || 0, box = f.querySelector('.areabox');
