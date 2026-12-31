@@ -456,6 +456,15 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.12.0: PIN time clock at the shop
+
+- On a computer at the shop that's already signed in, the top bar shows **🕒 Time clock**. Click it, click **Clock in** or **Clock out**, and type a 4-digit PIN. No username or password. The screen says "Melody, you're clocked in at 8:02 AM" and resets for the next person.
+- "At the shop" means the shop's internet connection (Admin → Sign-in security → shop networks). Anywhere else the PIN does nothing, and people sign in with their username and password to clock in, as before.
+- PINs: a manager makes one on the Team page (🕒 Clock PIN), or each person gets their own under My account. The app picks the PIN (no 1111, 1234 or years) and shows it once; only a keyed hash is stored. Making a new PIN stops the old one. Managers can also turn a PIN off.
+- Five wrong PINs lock the PIN clock on that computer for 5 minutes, and the lock is written to the activity log.
+- PIN punches show as **Shop PIN** on the Time page. They use the person's usual department.
+- The owner can turn the PIN clock off under Admin → Time clock location (on by default).
+
 ## Version 16.11.1: Simpler "add more" tip
 
 - The designer's price tip no longer names a size: "Add 4 more and pay $12.00 less in total" (the Add button still adds them to a size already picked, which the customer can change).

@@ -213,6 +213,7 @@ table.grid.adders input.wide { width: 320px; text-align: left; }
 .adminmenu .menu a:hover { background: #f0f2f5; text-decoration: none; }
 .clockbtn { font: inherit; font-size: 13px; font-weight: 600; border: 1px solid #3a4a60; background: #223047; color: #fff; padding: 5px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 .clockbtn.on { background: #14532d; border-color: #1d7a46; }
+a.clockbtn { text-decoration: none; display: inline-block; }
 .bell { position: relative; text-decoration: none !important; font-size: 17px; }
 .bell .badge { position: absolute; top: -6px; right: -10px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 0 5px; line-height: 17px; }
 .overdue { color: var(--err); font-weight: 600; }
@@ -758,3 +759,15 @@ table.inks th, table.inks td { border: 1px solid var(--line); padding: 3px 8px; 
 .needby-sign label { color: inherit; font-weight: 600; }
 .stickerset { border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 12px; }
 .stickerset summary { cursor: pointer; }
+
+/* Shop PIN time clock */
+.tc { max-width: 420px; margin: 24px auto; text-align: center; }
+.tc .big2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tc .big2 button { font: inherit; font-size: 22px; font-weight: 700; padding: 28px 10px; border-radius: 10px; border: 0; color: #fff; cursor: pointer; }
+.tc .bin { background: #15803d; } .tc .bout { background: #b45309; }
+.tc .pinshow { font-size: 34px; letter-spacing: 14px; height: 48px; margin: 10px 0; }
+.tc .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tc .pad button { font: inherit; font-size: 26px; padding: 16px 0; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; cursor: pointer; }
+.tc .pad button:active { background: #e2e8f0; }
+.tc .result { font-size: 22px; font-weight: 600; padding: 24px 12px; border-radius: 10px; }
+.tc .result.ok { background: #dcfce7; color: #14532d; } .tc .result.no { background: #fef3c7; color: #78350f; }

@@ -234,6 +234,7 @@ function afterUser(req, res, next) {
   if (req.user) {
     res.locals.unread = db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(req.user.id).n;
     res.locals.clockedIn = db.prepare('SELECT * FROM time_entries WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1').get(req.user.id) || null;
+    res.locals.shopClock = ctx.pinClockOn ? ctx.pinClockOn(req) : false;
     // For the Webstores drop-down in the menu (shown only to people who can run stores): open ones first.
     res.locals.menuStores = () => db.prepare(`SELECT s.id, s.title, s.status, s.closes_on, s.job_id, c.company, c.name AS cname FROM stores s JOIN customers c ON c.id = s.customer_id
       ORDER BY CASE WHEN s.status = 'open' AND (s.closes_on IS NULL OR s.closes_on >= ?) THEN 0 WHEN s.status = 'draft' THEN 1 ELSE 2 END, s.updated_at DESC LIMIT 15`).all(res.locals.today);
@@ -346,11 +347,11 @@ app.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/login
 app.get('/', (req, res) => res.redirect(req.user ? '/dashboard' : '/login'));
 
 // ---------- account & team ----------
-app.get('/account', requireLogin, (req, res) => res.render('account', { title: 'My account', error: null, ...ctx.accountExtras(req) }));
+app.get('/account', requireLogin, (req, res) => res.render('account', { title: 'My account', error: null, hasClockPin: ctx.hasClockPin(req.user.id), ...ctx.accountExtras(req) }));
 app.post('/account/password', requireLogin, (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   const { current, next: nextPw } = req.body;
-  if (!bcrypt.compareSync(String(current || ''), u.password_hash)) return res.render('account', { title: 'My account', error: 'Current password is wrong.', ...ctx.accountExtras(req) });
+  if (!bcrypt.compareSync(String(current || ''), u.password_hash)) return res.render('account', { title: 'My account', error: 'Current password is wrong.', hasClockPin: ctx.hasClockPin(req.user.id), ...ctx.accountExtras(req) });
   if (!nextPw || nextPw.length < 10) return res.render('account', { title: 'My account', error: 'New password must be at least 10 characters.', ...ctx.accountExtras(req) });
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(nextPw, 12), u.id);
   sessionStore.destroyForUser(u.id);                    // sign out everywhere else
@@ -363,7 +364,7 @@ app.post('/account/password', requireLogin, (req, res) => {
 });
 
 app.get('/team', requireLogin, requirePerm('manage_team'), (req, res) => {
-  const users = db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate, sms_phone FROM users ORDER BY active DESC, name').all();
+  const users = db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate, sms_phone, (clock_pin IS NOT NULL) AS clock_pin FROM users ORDER BY active DESC, name').all();
   const departments = db.prepare('SELECT * FROM departments ORDER BY active DESC, name').all();
   res.render('team', { title: 'Team', users, departments, passShown: ctx.takePassShown ? ctx.takePassShown(req) : null, error: null, ...teamExtras() });
 });
@@ -375,7 +376,7 @@ function teamExtras() {
 }
 app.post('/team', requireLogin, requirePerm('manage_team'), (req, res) => {
   const { name, email, password } = req.body;
-  const users = () => db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate, sms_phone FROM users ORDER BY active DESC, name').all();
+  const users = () => db.prepare('SELECT id, name, email, role, position, active, created_at, department_id, hourly_rate, sms_phone, (clock_pin IS NOT NULL) AS clock_pin FROM users ORDER BY active DESC, name').all();
   const departments = db.prepare('SELECT * FROM departments ORDER BY active DESC, name').all();
   if (!name || !email) return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'Name and email are required.' });
   if (!password || password.length < 10) return res.render('team', { title: 'Team', users: users(), departments, ...teamExtras(), error: 'Temporary password must be at least 10 characters.' });
