@@ -456,6 +456,25 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.5.0: North card payments (next to Stripe)
+
+- **Pick the card processor** under Admin → Payments & deposits: **Stripe** or **North** (Embedded Checkout, "Fields"). Website orders, quote deposits, invoices, in-shop card payments and webstores all use the one picked. Payments already started finish where they started, so switching is safe; Stripe stays the default until you switch.
+- **North pay page:** the customer sees the order and total (with the card fee line for wholesale) on our own page, and types the card into North's secure fields. The app never sees card numbers. Our server then asks North for the result and only records a payment that North approved in full for exactly the amount asked. Declines get a fresh try. A wrong amount is flagged for the owner and never recorded.
+- **Card fee:** same rules as Stripe (up to 3%, only for the customer types you pick, never on debit or prepaid cards). The app reads the card type from North's response. Until North confirms its card-type codes, a card that isn't clearly credit gets the fee refunded.
+- **Fee refunds:** automatic once North confirms its refund call (set `NORTH_REFUND_PATH` in Render). Until then, the owner gets a notice with the transaction ID to refund the fee in North's dashboard.
+- **Receipts:** emailed by the app (North's receipts don't work with the Fields checkout).
+- **Webhook:** `https://app.aspenbrandworks.com/pay/north` (North adds `/transaction`). Signed with the checkout's private key. North has to allow-list it.
+- **Render settings:** `NORTH_PRIVATE_KEY`, `NORTH_CHECKOUT_ID`, `NORTH_PROFILE_ID` from North's Embedded Checkout dashboard. "Test mode" stays on until you tick "North checkout is approved and live".
+
+## Version 16.4.0: Need-by dates, booked days and rush orders
+
+- **Soonest date:** customers (website checkout and the quote request form) and staff (in-hands dates on quotes and jobs) can't pick a date sooner than 7 days out.
+- **Fully booked days:** a day can't be picked when a department the order needs already has its limit of estimated production hours on the calendar. Screen Print: 12 hours. Embroidery is worked out from the machines: 6.5 sewing hours × 22 heads ÷ 8 (the estimates assume one 8-head machine per job) = 17.9 hours of estimated work. Other departments: 7 hours. The quote request form checks every department, since we don't know yet how the order will be made.
+- **Website:** under each need-by date: "Need it sooner, or want something you don't see here? Ask for a free quote and we'll help."
+- **Rush (staff only):** to use a date that's too soon or booked, tick Rush and pick who signed off. Only people with the new "Sign off on rush dates" permission can be picked (Owners and Managers by default). The sign-off goes in the history, and the approver gets a notification if someone else entered it. Dates that don't change aren't checked again.
+- **Rush fee:** a "Rush charge" line goes on the quote once, when a rush date is signed off. Set it as a flat amount or a percent of the order. Until it's set, no fee is added.
+- Settings: Website → Online ordering → Need-by dates.
+
 ## Version 16.3.2: Website review fixes
 **Prices**
 - The designer now charges the underbase screen like staff quotes and the price list (1 ink color = 2 screens). Before, online screen print orders were about $25 too low.

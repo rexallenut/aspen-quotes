@@ -53,9 +53,9 @@ test('a combo job gets a status, date and person per department; a due date is r
   await owner.post(`/quotes/${S.q}/convert`, {});
   assert.match(await owner.flash(`/quotes/${S.q}`), /Enter the due date/);
   assert.strictEqual(job().stage, 'quote');
-  await owner.post(`/quotes/${S.q}/convert`, { due_date: '2027-01-20' });
+  await owner.post(`/quotes/${S.q}/convert`, { due_date: '2099-01-20' });
   const j = job();
-  assert.deepStrictEqual([j.stage, j.due_date, j.blank_status, j.job_status], ['job', '2027-01-20', 'new', 'new']);
+  assert.deepStrictEqual([j.stage, j.due_date, j.blank_status, j.job_status], ['job', '2099-01-20', 'new', 'new']);
   assert.deepStrictEqual(Object.keys(depts()).sort(), ['Embroidery', 'Screen Print']);
   S.sp = depts()['Screen Print'].department_id; S.em = depts().Embroidery.department_id;
   // The job page and the work order both show the production panel.

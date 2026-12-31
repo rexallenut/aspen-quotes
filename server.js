@@ -116,6 +116,7 @@ app.locals.uploadCheck = UPLOAD_CHECK;
 app.all('/mcp', (req, res, next) => (lateHandlers.mcp ? lateHandlers.mcp(req, res, next) : next()));
 // Stripe's payment notifications for webstores (lib/stores.js): needs the raw, unparsed body to check Stripe's signature.
 app.post('/stripe/webhook', (req, res, next) => (lateHandlers.stripeWebhook ? lateHandlers.stripeWebhook(req, res, next) : res.sendStatus(503)));
+app.post('/pay/north/transaction', (req, res, next) => (lateHandlers.northWebhook ? lateHandlers.northWebhook(req, res, next) : res.sendStatus(503)));
 // Team webstores live on their own address (shop.aspenbrandworks.com/<store>). On that address, every page is a
 // store page: shop.…/mapletonsoccer is served as /shop/mapletonsoccer, and staff pages simply don't exist there.
 // The public website lives on its own address too (SITE_HOSTS, default aspenbrandworks.com and www): every page there
@@ -201,6 +202,7 @@ function afterUser(req, res, next) {
   res.locals.shop = shopInfo();
   res.locals.logoUrl = res.locals.shop.logo ? `/logo?v=${encodeURIComponent(res.locals.shop.logo)}` : null;
   res.locals.money = money;
+  res.locals.payName = require('./lib/payments').name();
   res.locals.fmtDate = fmtDate;
   res.locals.STATUS_LABELS = STATUS_LABELS;
   res.locals.safeJson = safeJson;
@@ -759,7 +761,7 @@ app.get('/quotes/:id', requireLogin, (req, res) => {
   const views = db.prepare('SELECT viewed_at, stage, device FROM quote_views WHERE quote_id = ? ORDER BY id DESC LIMIT 10').all(data.q.id);
   const stores = db.prepare('SELECT id, slug, title, status FROM stores WHERE quote_id = ? ORDER BY id DESC').all(data.q.id);
   const jx = ctx.jobExtras(data.q);
-  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...jx, prod: data.q.stage === 'job' ? ctx.productionFor(data.q) : null, cardPay: ctx.cardPayable(data.q, jx), cardInfo: ctx.cardPayInfo(), cardFeePct: ctx.cardFeeFor(data.q, 100).pct, deposit: ctx.depositFor(data.q, jx), credit: ctx.creditFor(data.q.customer_id), creditOver: data.q.stage === 'quote' ? ctx.creditBlock(data.q) : null, stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
+  res.render('quote', { title: `${stageName} #${data.q.number}`, ...data, ...jx, needAvail: ctx.dateAvailability(ctx.quoteMethods(data.q.id)), rushApprovers: ctx.rushApprovers(), rushFeeText: (() => { const hasFee = db.prepare("SELECT 1 FROM charges WHERE quote_id = ? AND description LIKE 'Rush charge%'").get(data.q.id); const a = hasFee ? 0 : ctx.rushFeeFor(data.q.id); return a ? money(a) : ''; })(), prod: data.q.stage === 'job' ? ctx.productionFor(data.q) : null, cardPay: ctx.cardPayable(data.q, jx), cardInfo: ctx.cardPayInfo(), cardFeePct: ctx.cardFeeFor(data.q, 100).pct, deposit: ctx.depositFor(data.q, jx), credit: ctx.creditFor(data.q.customer_id), creditOver: data.q.stage === 'quote' ? ctx.creditBlock(data.q) : null, stageName, views, screenExtra: screenExtra(), stores, editItem, editDesign, publicUrl, supplierOrders, suppliersReady: ctx.suppliersReady ? ctx.suppliersReady() : {},
     requestInfo, requestFiles: ctx.requestFilesFor(data.q.id),
     sendWording: ctx.emailWording(data), emailReady: ctx.emailConfigured(), linkIsLocal: /\/\/(localhost|127\.0\.0\.1)/.test(publicUrl),
     locked: (isLocked(data.q) && !req.can('edit_locked')) || !req.can('edit_quotes'), lockedEdit: isLocked(data.q) && req.can('edit_locked') && req.can('edit_quotes'), followDays: followUpDays() });
@@ -778,6 +780,8 @@ app.post('/quotes/:id/details', requireLogin, (req, res) => {
   const discVal = Number.isFinite(disc) && disc >= 0 ? Pricing.r2(pctMode ? Math.min(disc, 100) : Math.min(disc, 1e7)) : 0;
   const discNote = String(req.body.discount_label || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80);
   if (discVal && !discNote) { flash(req, 'error', 'Add a note saying why the discount is given (the customer sees it). Nothing was saved.'); return res.redirect(`/quotes/${id}`); }
+  const rush = ctx.checkStaffDate(req, q, req.body.due_date);
+  if (rush.error) { flash(req, 'err', rush.error); return res.redirect(`/quotes/${q.id}#details`); }
   db.prepare('UPDATE quotes SET title=?, tax_rate=?, discount=?, discount_percent=?, discount_label=?, notes=?, due_date=? WHERE id=?').run(
     String(req.body.title || '').trim() || null,
     Number.isFinite(rate) && rate >= 0 ? rate : 0,
@@ -786,6 +790,7 @@ app.post('/quotes/:id/details', requireLogin, (req, res) => {
     String(req.body.notes || '').trim() || null,
     String(req.body.due_date || '').trim() || null,
     id);
+  ctx.logRush(req, q, rush);
   saveTotal(id, req);
   flash(req, 'ok', newType !== q.price_type ? `Saved. Now using ${typeName(newType)} prices.` : 'Quote details saved.');
   res.redirect(`/quotes/${id}`);
@@ -1310,6 +1315,7 @@ const ctx = {
   JOB_STATUSES, STATUS_LABELS, STAGE_LABELS, UPLOAD_DIR, requirePerm, screenExtra, twoFactor, sessionStore, bcrypt, secretKey: () => process.env.SESSION_SECRET || getSessionSecret(), multer, crypto, path, fs, Pricing, setSetting, pricingConfig, validType, Perm, fixFileName, DATA_DIR,
   designFromBody, itemFromBody, productFromBody, customerFromBody, quoteConfig, isLocked, designIdsFor, saveTotal, parse, lateHandlers, defaultScreens, screenExtra
 };
+require('./lib/payments').init(ctx);
 require('./lib/requests')(app, ctx);
 require('./lib/email')(app, ctx);
 require('./lib/labels')(app, ctx);
@@ -1325,6 +1331,8 @@ require('./lib/ai')(app, ctx);
 require('./lib/search')(app, ctx);
 require('./lib/workflow')(app, ctx);
 require('./lib/production')(app, ctx);
+require('./lib/capacity')(app, ctx);
+require('./lib/northpay')(app, ctx);
 require('./lib/stores')(app, ctx);
 require('./lib/quotepay')(app, ctx);
 require('./lib/copyquote')(app, ctx);

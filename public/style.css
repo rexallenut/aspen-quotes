@@ -751,3 +751,8 @@ table.inks th, table.inks td { border: 1px solid var(--line); padding: 3px 8px; 
 .evmark { font-size: 11px; margin-right: 2px; } .evmark.hold { color: #b91c1c; } .evmark.special { color: #a16207; }
 .evsub.evspecial { color: #7a5b00; font-weight: 600; } .evsub.evhold { color: #b91c1c; }
 .deptlist .issuebox[hidden] { display: none; }
+.needby-help { margin-top: 4px; color: var(--muted, #6b7280); }
+.needby-err { color: #b42318; font-weight: 600; }
+.needby-rush { margin-top: 4px; color: #8a1c12; font-weight: 600; }
+.needby-sign { display: grid; gap: 6px; margin-top: 6px; padding: 8px 10px; border: 1px solid #f3c7c1; background: #fff6f5; border-radius: 6px; max-width: 420px; }
+.needby-sign label { color: inherit; font-weight: 600; }

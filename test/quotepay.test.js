@@ -116,9 +116,9 @@ test('staff deposit setting: % or $; a job needs the deposit first', async () =>
   await owner.post(`/quotes/${S.qid}/deposit`, { deposit: '150', deposit_type: 'amount' });
   assert.strictEqual(amountOf(await page()), 50);
   // Not paid in full yet: can't convert; the owner can skip it (logged).
-  let r = await owner.post(`/quotes/${S.qid}/convert`, { due_date: '2027-03-01' });
+  let r = await owner.post(`/quotes/${S.qid}/convert`, { due_date: '2099-03-02' });
   assert.strictEqual(sql('SELECT stage FROM quotes WHERE id = ?', S.qid)[0].stage, 'quote');
-  r = await owner.post(`/quotes/${S.qid}/convert`, { skip_deposit: '1', due_date: '2027-03-01' });
+  r = await owner.post(`/quotes/${S.qid}/convert`, { skip_deposit: '1', due_date: '2099-03-02' });
   assert.strictEqual(sql('SELECT stage, deposit_skipped_by FROM quotes WHERE id = ?', S.qid)[0].stage, 'job');
   assert.strictEqual(sql('SELECT deposit_skipped_by d FROM quotes WHERE id = ?', S.qid)[0].d, 'Olivia Owner');
   await owner.post(`/quotes/${S.qid}/deposit`, { deposit: 'abc' });
@@ -179,13 +179,13 @@ test('charge accounts: only Owners/Managers set limits; approvals over the limit
   await cust.post('/q/byu2/approve', { name: 'Buyer', agree: '1' });
   assert.strictEqual(sql('SELECT status FROM quotes WHERE id = ?', q2)[0].status, 'approved');
   assert.doesNotMatch(await (await cust.get('/q/byu2')).text(), /Deposit required/);
-  await sales.post(`/quotes/${q2}/convert`, { due_date: '2027-03-01' });
+  await sales.post(`/quotes/${q2}/convert`, { due_date: '2099-03-02' });
   assert.strictEqual(sql('SELECT stage FROM quotes WHERE id = ?', q2)[0].stage, 'job');
   // 950 + 400 goes over: refused online and by staff.
   const r = await cust.post('/q/byu3/approve', { name: 'Buyer', agree: '1' });
   assert.match(r.headers.get('location'), /credit_limit/);
   assert.strictEqual(sql('SELECT status FROM quotes WHERE id = ?', q3)[0].status, 'sent');
-  await owner.post(`/quotes/${q3}/convert`, { approved_name: 'Buyer by phone', skip_deposit: '1', due_date: '2027-03-01' });
+  await owner.post(`/quotes/${q3}/convert`, { approved_name: 'Buyer by phone', skip_deposit: '1', due_date: '2099-03-02' });
   assert.strictEqual(sql('SELECT stage FROM quotes WHERE id = ?', q3)[0].stage, 'quote');
   assert.match(await (await owner.get(`/customers/${cid}`)).text(), /available <strong[^>]*>\$50\.00/);
   // Raise the limit: now it works.
@@ -194,10 +194,10 @@ test('charge accounts: only Owners/Managers set limits; approvals over the limit
   assert.strictEqual(sql('SELECT status FROM quotes WHERE id = ?', q3)[0].status, 'approved');
   // Sales can take payments but can't skip a deposit.
   const q4 = Number(sql("INSERT INTO quotes (number, customer_id, title, public_token, status, total, created_by) VALUES (4004, 1, 'y', 'tok4', 'approved', 100, 1) RETURNING id")[0].id);
-  await sales.post(`/quotes/${q4}/convert`, { skip_deposit: '1', due_date: '2027-03-01' });
+  await sales.post(`/quotes/${q4}/convert`, { skip_deposit: '1', due_date: '2099-03-02' });
   assert.strictEqual(sql('SELECT stage FROM quotes WHERE id = ?', q4)[0].stage, 'quote');
   await sales.post(`/quotes/${q4}/payments`, { amount: '50', method: 'Cash' });
-  await sales.post(`/quotes/${q4}/convert`, { due_date: '2027-03-01' });
+  await sales.post(`/quotes/${q4}/convert`, { due_date: '2099-03-02' });
   assert.strictEqual(sql('SELECT stage FROM quotes WHERE id = ?', q4)[0].stage, 'job');
 });
 

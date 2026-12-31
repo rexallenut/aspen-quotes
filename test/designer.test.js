@@ -171,7 +171,7 @@ test('cart: needs a logo, keeps a mockup, prices again on the cart page', async 
 test('checkout sends the exact total to Stripe; paying makes an approved quote once', async () => {
   const bad = await buyer.post('/site/checkout', { name: 'Jo Buyer', email: 'nope' });
   assert.strictEqual(bad.status, 400);
-  const r = await buyer.post('/site/checkout', { name: 'Jo Buyer', email: 'Jo@Example.com', phone: '801-555-0100', company: 'Lone Peak FC', delivery: 'pickup', need_by: '2027-02-01', notes: 'Call when ready' });
+  const r = await buyer.post('/site/checkout', { name: 'Jo Buyer', email: 'Jo@Example.com', phone: '801-555-0100', company: 'Lone Peak FC', delivery: 'pickup', need_by: '2099-02-02', notes: 'Call when ready' });
   assert.strictEqual(r.status, 303);
   assert.match(r.headers.get('location'), /^https:\/\/checkout\.stripe\.test\/pay\/cs_test_/);
   const o = sql('SELECT * FROM site_orders')[0];
@@ -194,7 +194,7 @@ test('checkout sends the exact total to Stripe; paying makes an approved quote o
   const q = sql('SELECT * FROM quotes WHERE id = ?', o2.quote_id)[0];
   assert.strictEqual(q.status, 'approved');
   assert.strictEqual(q.approved_name, 'Jo Buyer');
-  assert.strictEqual(q.due_date, '2027-02-01');
+  assert.strictEqual(q.due_date, '2099-02-02');
   assert.match(q.notes, /Pickup at the shop[\s\S]*Call when ready/);
   assert.ok(Math.abs(q.total - o2.amount) < 0.005, `quote ${q.total} vs paid ${o2.amount}`);
   const pays = sql('SELECT * FROM payments WHERE quote_id = ?', q.id);
@@ -327,9 +327,13 @@ test('checks: whole-number quantities, real logo files, no past need-by date', a
   await v.json('/site/cart/add', { ...line, sizes: { L: 12 }, placements: [{ ...line.placements[0], art: ok.id }] });
   const r = await v.post('/site/checkout', { name: 'Past Pat', email: 'pat@example.com', need_by: '2020-01-01' });
   assert.strictEqual(r.status, 400);
-  assert.match(await r.text(), /in the past/);
+  assert.match(await r.text(), /soonest date/);
   // Going back from payment keeps what they typed.
-  assert.match(await (await v.get('/site/checkout')).text(), /value="Past Pat"/);
+  const co = await (await v.get('/site/checkout')).text();
+  assert.match(co, /value="Past Pat"/);
+  const wk = new Date(); wk.setDate(wk.getDate() + 7);
+  assert.match(co, new RegExp(`min="${wk.toLocaleDateString('en-CA')}"`));
+  assert.match(co, /Need it sooner, or want something you don't see here\? <a href="\/request">Ask for a free quote<\/a>/);
 });
 
 test('the supplier\'s brand has to match: a style number from another brand is refused', async () => {

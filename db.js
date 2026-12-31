@@ -535,6 +535,15 @@ function setSetting(key, value) {
   ).run(key, JSON.stringify(value));
 }
 
+// North Embedded Checkout payments (16.5): one row per payment page; the token is North's short-lived session.
+db.exec(`CREATE TABLE IF NOT EXISTS north_sessions (
+  id TEXT PRIMARY KEY, token TEXT, token_at TEXT, ref TEXT, order_number TEXT, amount_cents INTEGER NOT NULL,
+  lines TEXT, email TEXT, description TEXT, success_url TEXT NOT NULL, cancel_url TEXT, status TEXT NOT NULL DEFAULT 'open',
+  paid_at TEXT, paid_cents INTEGER, auth_guid TEXT, auth_code TEXT, card_type TEXT, card_l TEXT, last4 TEXT, note TEXT,
+  test_mode INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS north_sessions_guid ON north_sessions(auth_guid)');
+
 function logEvent(quoteId, actor, action, detail, ip) {
   db.prepare('INSERT INTO events (quote_id, actor, action, detail, ip) VALUES (?, ?, ?, ?, ?)')
     .run(quoteId ?? null, actor ?? null, action, detail ?? null, ip ?? null);

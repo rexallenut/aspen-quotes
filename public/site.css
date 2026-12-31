@@ -284,3 +284,7 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
   .mainnav { overflow: visible; flex-wrap: wrap; gap: 6px; padding-bottom: 2px; }
   .mainnav a { padding: 9px 13px; border-radius: 999px; background: var(--tint); font-size: 14px; line-height: 1.2; }
 }
+.needby-help { margin-top: 6px; color: var(--soft); line-height: 1.5; }
+.needby-err { color: #b42318; font-weight: 600; }
+.needby-note { margin-top: 6px; color: var(--ink); }
+.needby-note a { text-decoration: underline; font-weight: 600; }
