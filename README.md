@@ -456,6 +456,12 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.14.0: Home page mockup and 8 categories
+
+- The home page's big picture is now a drawn mockup: a navy hoodie, a cream T-shirt and a black hat, each with a made-up sample logo ("Summit Trail Club", a mountain badge, a patch), so visitors see decorated gear, not blank shirts.
+- **Promo products** has its own tile under Shop by category (a tumbler and a bottle). With Stickers that makes 8 tiles, laid out in two rows of 4 (two per row on phones).
+- The Stickers tile is light like the others (it was the only dark one).
+
 ## Version 16.13.1: PIN required at the shop
 
 - The Time page's big Clock in / Clock out buttons are replaced by **🕒 Clock in/out** (the PIN pad) on shop computers, like the top bar.

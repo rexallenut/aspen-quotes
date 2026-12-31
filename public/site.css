@@ -51,7 +51,9 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .heroart .art { display: grid; place-items: center; }
 
 /* tiles and cards */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.stickertiles.tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.tile .ticon { height: 120px; display: grid; place-items: center; }
 .tile { background: var(--tint); border-radius: 22px; padding: 18px; min-height: 190px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
 .tile img { height: 120px; width: 100%; object-fit: contain; mix-blend-mode: multiply; }
 .tile .tname { font-weight: 650; font-size: 17px; }
@@ -149,14 +151,20 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .footcol strong { color: var(--ink); }
 .footfine { padding-bottom: 40px; font-size: 13px; color: var(--mute); }
 
+@media (max-width: 900px) and (min-width: 601px) {
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .tile { padding: 14px; }
+}
+
 @media (max-width: 600px) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
   .card .pic { border-radius: 16px; }
   .card .pname { font-size: 15px; }
   .card .from { font-size: 13px; }
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles, .stickertiles.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile { min-height: 160px; }
   .tile img { height: 90px; }
+  .tile .ticon { height: 90px; } .tile .ticon svg { width: 84px; }
   .heroart { min-height: 300px; }
   .section { padding: 36px 0; }
 }
@@ -347,3 +355,10 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .promotiers td { cursor: default; }
 .promotiers tr.on td { border-color: var(--ink); background: #fbf6ea; }
 .promotiers td:last-child { text-align: right; }
+
+/* Home page mockup: hoodie, tee and hat with sample logos */
+.heroart.mock { display: block; padding: 0; }
+.heroart.mock svg { position: absolute; }
+.heroart.mock .m-hoodie { left: 6%; top: 8%; width: 56%; }
+.heroart.mock .m-tee { right: 4%; top: 28%; width: 46%; }
+.heroart.mock .m-hat { left: 8%; bottom: 5%; width: 40%; }
