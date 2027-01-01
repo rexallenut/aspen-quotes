@@ -174,6 +174,15 @@ test('webhook: signed by North, records a payment even if the customer closed th
   const p = sql('SELECT * FROM payments WHERE quote_id = ?', q5);
   assert.strictEqual(p.length, 1);
   assert.strictEqual(p[0].amount, 300);
+  // The same webhook at the base address (or with /transaction added twice) is accepted and not paid twice.
+  for (const path of ['/pay/north', '/pay/north/transaction/transaction']) {
+    h = await fetch(B + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-yourapp-signature-256': sig, 'x-yourapp-timestamp': ts }, body: full });
+    assert.strictEqual(h.status, 200, path);
+    const bad = await fetch(B + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-yourapp-signature-256': '0'.repeat(64), 'x-yourapp-timestamp': ts }, body: full });
+    assert.strictEqual(bad.status, 401, path + ' checks the signature');
+  }
+  await settle();
+  assert.strictEqual(sql('SELECT COUNT(*) AS n FROM payments WHERE quote_id = ?', q5)[0].n, 1);
 });
 
 test('without North\'s refund call set up, the owner is asked to refund the fee by hand', async () => {

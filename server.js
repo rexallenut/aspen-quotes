@@ -131,7 +131,8 @@ app.locals.uploadCheck = UPLOAD_CHECK;
 app.all('/mcp', (req, res, next) => (lateHandlers.mcp ? lateHandlers.mcp(req, res, next) : next()));
 // Stripe's payment notifications for webstores (lib/stores.js): needs the raw, unparsed body to check Stripe's signature.
 app.post('/stripe/webhook', (req, res, next) => (lateHandlers.stripeWebhook ? lateHandlers.stripeWebhook(req, res, next) : res.sendStatus(503)));
-app.post('/pay/north/transaction', (req, res, next) => (lateHandlers.northWebhook ? lateHandlers.northWebhook(req, res, next) : res.sendStatus(503)));
+// North's webhook: the address given to North may be the base (/pay/north, North adds /transaction) or the full one.
+app.post(['/pay/north', '/pay/north/transaction', '/pay/north/transaction/transaction'], (req, res, next) => (lateHandlers.northWebhook ? lateHandlers.northWebhook(req, res, next) : res.sendStatus(503)));
 // Team webstores live on their own address (shop.aspenbrandworks.com/<store>). On that address, every page is a
 // store page: shop.…/mapletonsoccer is served as /shop/mapletonsoccer, and staff pages simply don't exist there.
 // The public website lives on its own address too (SITE_HOSTS, default aspenbrandworks.com and www): every page there
