@@ -16,7 +16,7 @@
     </div>
     <div class="stickerform">
       <h1><%= p.name %></h1>
-      <p class="promobig"><% if (p.kind === 'banner') { %><%= money(p.price) %> <span class="muted">per sq ft</span><% } else { %><%= tiers.length > 1 ? 'From ' + money(Math.min(...tiers.map(t => t[1]))) : money(p.price) %> <span class="muted"><%= p.unit ? 'per ' + p.unit : 'each' %></span><% } %></p>
+      <p class="promobig"><% if (p.kind === 'banner') { %><span id="bigprice"><%= money(p.price * 18) %></span><br><span class="promorate muted" id="ratetxt"><%= money(p.price) %> per sq ft</span><% } else { %><%= tiers.length > 1 ? 'From ' + money(Math.min(...tiers.map(t => t[1]))) : money(p.price) %> <span class="muted"><%= p.unit ? 'per ' + p.unit : 'each' %></span><% } %></p>
       <% if (p.description) { %><p class="lead" style="font-size: 17px"><%= p.description %></p><% } %>
       <% if (tiers.length > 1 && p.kind !== 'banner') { %>
       <table class="qtytable promotiers" aria-label="Volume pricing">
@@ -32,8 +32,8 @@
         <label>Height <input type="number" id="bh" min="1" step="0.5" inputmode="decimal" value="3"></label>
         <label>In <select id="bu"><option value="ft" selected>feet</option><option value="in">inches</option></select></label>
       </div>
-      <p class="muted small" id="sqft"></p>
-      <p class="muted small" style="margin-top: -6px">Up to <%= cfg.maxFt || 50 %> ft × <%= Math.max(cfg.maxFt || 50, cfg.maxLongFt || 150) %> ft (<%= cfg.maxFt || 50 %> ft on the short side).</p>
+      <p class="sqftline" id="sqft"></p>
+      <p class="sizecap">Largest size: up to <%= cfg.maxFt || 50 %> ft × <%= Math.max(cfg.maxFt || 50, cfg.maxLongFt || 150) %> ft (<%= cfg.maxFt || 50 %> ft on the short side).</p>
       <h2 class="stepnum"><%= step++ %>. Material</h2>
       <div class="bannermat">
         <label class="check"><input type="radio" name="mat" value="standard" checked> <span><strong>13 oz vinyl</strong> · <%= money(p.price) %> per sq ft</span></label>
@@ -113,7 +113,9 @@
     if (isBanner) {
       const b = bannerIn(), bad = bannerProblem(), sq = b.w * b.h / 144, e = Math.round(sq * rateNow() * 100) / 100;
       $('sqft').textContent = bad || `${(Math.round(sq * 100) / 100).toLocaleString()} sq ft × ${money(rateNow())} = ${money(e)} per banner`;
-      $('sqft').className = bad ? 'hint err' : 'muted small';
+      $('sqft').className = bad ? 'hint err' : 'sqftline';
+      $('bigprice').textContent = !bad && q >= 1 ? money(Math.round(q * e * 100) / 100) : '—';
+      $('ratetxt').textContent = `${money(rateNow())} per sq ft` + (!bad && q > 1 ? ` · ${q} banners` : '');
       const ok = !bad && q >= 1;
       $('sumtext').textContent = ok ? `${q.toLocaleString()} × ${money(e)}` : '';
       $('sumtotal').textContent = ok ? money(Math.round(q * e * 100) / 100) : '';
@@ -245,12 +247,9 @@
     const f = $('file').files[0]; if (!f) return;
     const msg = $('artmsg');
     if (f.size > 25 * 1024 * 1024) { msg.className = 'hint err'; msg.textContent = 'That file is over 25 MB. Email it to us instead.'; return; }
-    msg.className = 'hint'; msg.textContent = `Uploading ${f.name}…`; art = null; logo = null;
-    const fd = new FormData(); fd.append('file', f);
+    art = null; logo = null;
     try {
-      const [r, prep] = await Promise.all([fetch(base + '/art', { method: 'POST', body: fd, credentials: 'same-origin' }), LogoPrep.prepareLogo(f).catch(() => null)]);
-      const j = await r.json();
-      if (!r.ok || j.error) throw new Error(j.error || 'That upload didn\'t work.');
+      const [j, prep] = await Promise.all([UploadArt.send(base + '/art', f, msg), LogoPrep.prepareLogo(f).catch(() => null)]);
       art = j.id; artName = f.name;
       $('droptext').textContent = '';
       const s = document.createElement('strong'); s.textContent = f.name; $('droptext').append(s, document.createElement('br'));

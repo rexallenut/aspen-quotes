@@ -359,13 +359,9 @@
   }
 
   async function upload(file, msgEl) {
-    msgEl.className = 'hint'; msgEl.textContent = `Uploading ${file.name}…`;
     if (file.size > 25 * 1024 * 1024) { msgEl.className = 'hint err'; msgEl.textContent = 'That file is over 25 MB. Email it to us instead.'; return null; }
-    const fd = new FormData(); fd.append('file', file);
     try {
-      const [r, prep] = await Promise.all([fetch(`${base}/art`, { method: 'POST', body: fd, credentials: 'same-origin' }), prepareLogo(file)]);
-      const j = await r.json();
-      if (!r.ok || j.error) throw new Error(j.error || 'That upload didn\'t work.');
+      const [j, prep] = await Promise.all([UploadArt.send(`${base}/art`, file, msgEl), prepareLogo(file)]);
       const logo = { id: j.id, name: file.name, url: null, aspect: null, prep, colors: prep ? prep.colors : [], photo: prep && prep.photo, nobg: !!(prep && prep.cut) };
       if (prep) {
         useVariant(logo);

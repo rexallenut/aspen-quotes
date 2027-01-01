@@ -52,7 +52,8 @@ test('car magnets and banners are listed with their prices', async () => {
   assert.match(page, new RegExp(`promo-img/${img}`));
   assert.match(mag, /class="promostage blank"/);
   const ban = await v.html('/site/promo/vinyl-banner');
-  assert.match(ban, /\$5\.00 <span class="muted">per sq ft/);
+  assert.match(ban, /<span id="bigprice">\$90\.00<\/span><br><span class="promorate muted" id="ratetxt">\$5\.00 per sq ft/);
+  assert.match(ban, /<p class="sizecap">Largest size: up to 50 ft × 150 ft/);
   assert.match(ban, /<option value="all" selected>Grommets every 2 ft, all sides<\/option>/);
   assert.match(ban, /<option value="none" selected>No pole pockets<\/option>/);
   for (const t of ['Grommets every 2 ft, top only', 'Grommets every 2 ft, top and bottom', 'Grommets every 2 ft, left and right', 'Grommets in the four corners only', 'No grommets', '3″ pole pockets, top and bottom', '3″ pole pocket, top only'])

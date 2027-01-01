@@ -117,11 +117,9 @@
     const f = $('file').files[0]; if (!f) return;
     const msg = $('artmsg');
     if (f.size > 25 * 1024 * 1024) { msg.className = 'hint err'; msg.textContent = 'That file is over 25 MB. Email it to us instead.'; return; }
-    msg.className = 'hint'; msg.textContent = `Uploading ${f.name}…`; art = null;
-    const fd = new FormData(); fd.append('file', f);
+    art = null;
     try {
-      const r = await fetch(base + '/art', { method: 'POST', body: fd, credentials: 'same-origin' }), j = await r.json();
-      if (!r.ok || j.error) throw new Error(j.error || 'That upload didn\'t work.');
+      const j = await UploadArt.send(base + '/art', f, msg);
       art = j.id; artName = f.name;
       $('droptext').innerHTML = '';
       const s = document.createElement('strong'); s.textContent = f.name; $('droptext').append(s, document.createElement('br'));

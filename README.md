@@ -456,6 +456,11 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.19.0: Banner price display, upload progress bar
+
+- Banner page: the big price is the live price for the size, material and quantity chosen (e.g. $384.00), with the rate small underneath ("$8.00 per sq ft · 2 banners"). The largest-size note is in its own blue box, set apart from the bold line with the customer's size and price.
+- Artwork uploads on the website (apparel designer, stickers, promo items) show a bold orange-red "Uploading file… 45%" line and a progress bar that fills as the file goes up.
+
 ## Version 16.18.0: Laser engraved or full-color DTF on the charger
 
 - The engraved magnetic phone charger now has a Decoration choice: **Laser engraved** (the default, one color, permanent) or **Full-color DTF** at the same price, noted as not as durable long term as laser engraving. The preview switches between one color and full color, and the choice is on the cart and quote line ("…, laser engraved" / "…, full-color DTF").
