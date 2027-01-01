@@ -456,6 +456,11 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.21.0: North's full checkout form, webhook signature format
+
+- North's Embedded Checkout Form (its own payment summary, card fields and Pay button, two columns on a computer) now gets the whole payment card and a tall frame, so nothing is squeezed or scrolls inside. The app's own Pay button is hidden for a Form checkout; when North reports the payment done, the app checks it with North and moves on. (A Fields checkout, if North ever offers one, keeps the two-column page with the app's button.)
+- North webhooks: the signature header "v1=<hex>" (HMAC of "<timestamp>.<body>" with the private key) is now accepted. In the Checkout Designer, enter the webhook as https://app.aspenbrandworks.com/pay/north (North adds /transaction), and ask North to whitelist it.
+
 ## Version 16.20.1: North card fields sized to fit
 
 - The payment page now listens for North's resize messages (checkout.onResize) and sizes North's frame to match, so the card fields aren't clipped or scrolling inside a short box. Use a **Fields** checkout in North's Checkout Designer (just the card boxes) — a Form checkout brings North's own header, summary and Pay button.

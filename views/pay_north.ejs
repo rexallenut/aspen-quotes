@@ -23,7 +23,15 @@
   .testnote { background: #fff7e6; border: 1px solid #f5d08a; border-radius: 6px; padding: 8px 10px; font-size: .9em; }
   .secure { display: flex; gap: 8px; align-items: flex-start; }
   .payerror { max-width: 520px; margin: 0 auto; }
+  /* North "Form" checkout: North's own two-column form (summary + card + Pay) gets the whole card, tall enough not to scroll. */
+  .payform { padding: 22px 24px; }
+  .payform .paybar { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
+  .payform .paybar h1 { margin: 0; font-size: 1.35em; }
+  .payform .paybar .amt { font-size: 1.6em; font-weight: 800; }
+  .payform #fields-container, .payform #fields-container iframe { min-height: 860px; }
   @media (max-width: 760px) {
+    .payform #fields-container, .payform #fields-container iframe { min-height: 1250px; }
+    .payform { padding: 14px; }
     main.paywrap { padding: 16px 12px 30px; }
     .paygrid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .paygrid > .card { padding: 20px; }
@@ -40,6 +48,17 @@
   <h1 style="margin-top:0">Payment</h1>
   <p class="overdue"><%= error %></p>
   <% if (r && r.cancel_url) { %><p><a href="<%= r.cancel_url %>">← Go back</a></p><% } %>
+  </div>
+<% } else if (locals.ui !== 'fields') { %>
+  <div class="card payform">
+    <div class="paybar"><h1>Pay <%= s.name || '' %><% if (r.description) { %> <span class="muted" style="font-size:.7em;font-weight:500">· <%= r.description %></span><% } %></h1><span class="amt"><%= money(r.amount_cents / 100) %></span></div>
+    <% if (r.test_mode) { %><p class="testnote">Test mode: no real money is charged. Use one of North's sandbox test cards.</p><% } %>
+    <div id="fields-container" aria-label="Payment form"></div>
+    <p id="payerr" role="alert"></p>
+    <button id="pay" class="btn primary big" hidden disabled>Pay <%= money(r.amount_cents / 100) %></button>
+    <p class="small muted" style="text-align:center">Your card is entered into North's secure form; <%= s.name || 'we' %> never see<%= s.name ? 's' : '' %> the card number.
+      <% if (s.phone || s.email) { %>Questions? <%= s.phone %> <%= s.email %><% } %></p>
+    <p style="text-align:center"><a class="small" href="<%= r.cancel_url %>">Cancel and go back</a></p>
   </div>
 <% } else { %>
   <div class="paygrid">
@@ -63,8 +82,11 @@
   <p style="text-align:center"><a class="small" href="<%= r.cancel_url %>">Cancel and go back</a></p>
   </section>
   </div>
-<script>
+
+<% } %>
+<% if (!error && r) { %><script>
 (function () {
+  const formMode = <%- JSON.stringify(locals.ui !== 'fields') %>;
   const id = <%- JSON.stringify(r.id) %>;
   let token = <%- JSON.stringify(r.token) %>;
   const btn = document.getElementById('pay'), err = document.getElementById('payerr'), label = btn.textContent;
@@ -94,7 +116,14 @@
       box.style.minHeight = '0';
     };
     if (typeof checkout.onResize === 'function') try { checkout.onResize(setH); } catch (e) {}
+    box.querySelectorAll('iframe').forEach(f => { if (!f.getAttribute('allow')) f.setAttribute('allow', 'payment'); });
+    // North's Form has its own Pay button: when it reports a finished payment, our server checks it with North.
+    if (typeof checkout.onPaymentComplete === 'function' && !window.__northDone) {
+      window.__northDone = true;
+      checkout.onPaymentComplete(() => { if (!busy) { busy = true; btn.hidden = false; btn.disabled = true; finish(false); } });
+    }
     btn.disabled = false;
+    if (formMode) btn.hidden = true;
   }
   btn.addEventListener('click', async () => {
     if (busy) return; busy = true; err.textContent = ''; btn.disabled = true; btn.textContent = 'Paying…';
@@ -105,6 +134,5 @@
   });
   mount().catch(() => fail('The payment form didn\'t load. Please refresh the page.'));
 })();
-</script>
-<% } %>
+</script><% } %>
 </main></body></html>

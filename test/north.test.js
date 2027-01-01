@@ -226,6 +226,10 @@ test('webhooks signed with North\'s webhook signing secret are accepted (NORTH_W
     assert.deepStrictEqual(N.verifyWebhook(raw, sign('whsec_unit'), ts), { hello: 1 }, 'the signing secret works');
     assert.deepStrictEqual(N.verifyWebhook(raw, sign('pk_unit'), ts), { hello: 1 }, 'the private key still works');
     assert.throws(() => N.verifyWebhook(raw, sign('someone-else'), ts), /Bad signature/);
+    // North's documented format: "v1=" + HMAC-SHA256(private key, "<timestamp>.<raw body>").
+    const v1 = 'v1=' + crypto.createHmac('sha256', 'pk_unit').update(`${ts}.${raw}`).digest('hex');
+    assert.deepStrictEqual(N.verifyWebhook(raw, v1, ts), { hello: 1 }, 'v1= header from North');
+    assert.throws(() => N.verifyWebhook(raw, 'v1=' + '0'.repeat(64), ts), /Bad signature/);
     assert.throws(() => N.verifyWebhook(raw, sign('whsec_unit'), String(Date.now() - 10 * 60000)), /too old/);
   } finally { process.env = saved; delete require.cache[require.resolve('../lib/pay_north')]; }
 });
