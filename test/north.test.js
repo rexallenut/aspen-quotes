@@ -213,3 +213,19 @@ test('switching back to Stripe without a Stripe key warns; North payments alread
   assert.ok(ns);
   assert.match((await cust.get(`/pay/n/${ns.id}`)).headers.get('location') || '', /paid/);
 });
+
+test('webhooks signed with North\'s webhook signing secret are accepted (NORTH_WEBHOOK_SECRET)', () => {
+  const saved = { ...process.env };
+  try {
+    process.env.NORTH_PRIVATE_KEY = 'pk_unit'; process.env.NORTH_CHECKOUT_ID = 'c'; process.env.NORTH_PROFILE_ID = 'p';
+    process.env.NORTH_WEBHOOK_SECRET = 'whsec_unit';
+    delete require.cache[require.resolve('../lib/pay_north')];
+    const N = require('../lib/pay_north');
+    const raw = JSON.stringify({ hello: 1 }), ts = String(Date.now());
+    const sign = k => crypto.createHmac('sha256', k).update(raw).digest('hex');
+    assert.deepStrictEqual(N.verifyWebhook(raw, sign('whsec_unit'), ts), { hello: 1 }, 'the signing secret works');
+    assert.deepStrictEqual(N.verifyWebhook(raw, sign('pk_unit'), ts), { hello: 1 }, 'the private key still works');
+    assert.throws(() => N.verifyWebhook(raw, sign('someone-else'), ts), /Bad signature/);
+    assert.throws(() => N.verifyWebhook(raw, sign('whsec_unit'), String(Date.now() - 10 * 60000)), /too old/);
+  } finally { process.env = saved; delete require.cache[require.resolve('../lib/pay_north')]; }
+});
