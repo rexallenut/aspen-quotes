@@ -456,6 +456,10 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.20.1: North card fields sized to fit
+
+- The payment page now listens for North's resize messages (checkout.onResize) and sizes North's frame to match, so the card fields aren't clipped or scrolling inside a short box. Use a **Fields** checkout in North's Checkout Designer (just the card boxes) — a Form checkout brings North's own header, summary and Pay button.
+
 ## Version 16.20.0: North payment page for computers
 
 - The North card payment page now uses the whole screen on a computer: the shop's logo on top, what's being paid for (line by line, with a big total) on the left, and North's card fields with the Pay button on the right. On a phone it stays one column.

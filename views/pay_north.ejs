@@ -17,7 +17,7 @@
   .paylines tr.total td { font-weight: 700; border-bottom: 0; font-size: 1.1em; }
   .paycard h2 { margin: 0 0 14px; font-size: 1.15em; }
   #fields-container { width: 100%; min-height: 280px; }
-  #fields-container iframe { display: block; width: 100%; border: 0; }
+  #fields-container iframe { display: block; width: 100%; min-height: 280px; border: 0; }
   #pay { width: 100%; margin-top: 14px; font-size: 1.1em; padding: 14px; }
   #payerr { color: #b42318; font-weight: 600; margin: 10px 0 0; min-height: 1.2em; }
   .testnote { background: #fff7e6; border: 1px solid #f5d08a; border-radius: 6px; padding: 8px 10px; font-size: .9em; }
@@ -85,7 +85,15 @@
     if (typeof checkout === 'undefined' || !checkout.mount) { fail('The payment form didn\'t load. Please refresh the page.'); btn.disabled = true; return; }
     document.getElementById('fields-container').innerHTML = '';
     await checkout.mount(token, 'fields-container');
-    if (checkout.onResize) try { checkout.onResize(); } catch (e) {}
+    // North tells us how tall its fields are; size the frame to match so nothing is clipped or scrolls inside.
+    const box = document.getElementById('fields-container');
+    const setH = v => {
+      const h = typeof v === 'number' ? v : v && (v.height || (v.detail && v.detail.height) || (v.data && v.data.height));
+      if (!h || !(Number(h) > 40)) return;
+      box.querySelectorAll('iframe').forEach(f => { f.style.height = Math.ceil(Number(h)) + 'px'; });
+      box.style.minHeight = '0';
+    };
+    if (typeof checkout.onResize === 'function') try { checkout.onResize(setH); } catch (e) {}
     btn.disabled = false;
   }
   btn.addEventListener('click', async () => {
