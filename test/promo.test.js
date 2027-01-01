@@ -54,7 +54,7 @@ test('artwork required; 3 chargers + a banner check out as promo lines on one qu
   assert.deepStrictEqual(await v.json('/site/promo/add', { promoId: ch, qty: 3, art: art.id, artName: 'mylogo.png', notes: 'Engrave on the back' }), { ok: true, count: 1 });
   assert.ok((await v.json('/site/promo/add', { promoId: bn, qty: 1, art: art.id, artName: 'banner.pdf' })).ok);
   const cart = await v.html('/site/cart');
-  assert.match(cart, /Engraved magnetic phone charger<\/strong><br>\s*3 × \$39\.00/);
+  assert.match(cart, /Engraved magnetic phone charger, laser engraved<\/strong><br>\s*3 × \$39\.00/);
   assert.match(cart, /<span>Subtotal<\/span><span>\$266\.00<\/span>/);   // 117 + 149
   const wk = new Date(); wk.setDate(wk.getDate() + 10);
   await v.post('/site/checkout', { name: 'Pat Promo', email: 'pat@example.com', delivery: 'pickup', need_by: wk.toLocaleDateString('en-CA') });
@@ -62,7 +62,7 @@ test('artwork required; 3 chargers + a banner check out as promo lines on one qu
   assert.ok(q);
   assert.strictEqual(q.total, 266);
   assert.deepStrictEqual(sql('SELECT kind, description, qty, unit_price, imprint FROM quote_items WHERE quote_id = ? ORDER BY position', q.id).map(x => [x.kind, x.description, x.qty, x.unit_price, x.imprint]),
-    [['product', 'Engraved magnetic phone charger', 3, 39, 'Engrave on the back'], ['product', 'Pull-up banner, 33″ × 87″', 1, 149, null]]);
+    [['product', 'Engraved magnetic phone charger, laser engraved', 3, 39, 'Engrave on the back'], ['product', 'Pull-up banner, 33″ × 87″', 1, 149, null]]);
   assert.strictEqual(sql('SELECT COUNT(*) AS n FROM request_files WHERE quote_id = ?', q.id)[0].n, 1, 'the same file is attached once');
 });
 

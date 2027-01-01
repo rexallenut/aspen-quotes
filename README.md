@@ -456,6 +456,11 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.18.0: Laser engraved or full-color DTF on the charger
+
+- The engraved magnetic phone charger now has a Decoration choice: **Laser engraved** (the default, one color, permanent) or **Full-color DTF** at the same price, noted as not as durable long term as laser engraving. The preview switches between one color and full color, and the choice is on the cart and quote line ("…, laser engraved" / "…, full-color DTF").
+- Website → Promo products: engraved items have an "Also offer full-color DTF" checkbox, so any engraved item can offer the same choice.
+
 ## Version 16.17.1: Design photo only when needed
 
 - The design photo is tucked behind "Use a different photo for the logo preview" and only offered for promo items added by hand. Blank designs (car magnets, banners) draw their own preview, and items that will come from a supplier's system use the supplier's photo for both, so neither gets it.

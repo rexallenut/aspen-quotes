@@ -45,6 +45,13 @@
         <label>Pole pockets <select id="pocket"><% POCKETS.forEach(g => { %><option value="<%= g[0] %>" <%= g[0] === 'none' ? 'selected' : '' %>><%= g[1] %></option><% }) %></select></label>
       </div>
       <% } %>
+      <% if (dtf) { %>
+      <h2 class="stepnum"><%= step++ %>. Decoration</h2>
+      <div class="bannermat">
+        <label class="check"><input type="radio" name="dec" value="engrave" checked> <span><strong>Laser engraved</strong> · one color, permanent</span></label>
+        <label class="check"><input type="radio" name="dec" value="dtf"> <span><strong>Full-color DTF</strong> · same price. <span class="muted">Not as durable long term as laser engraving.</span></span></label>
+      </div>
+      <% } %>
       <h2 class="stepnum"><%= step++ %>. Quantity</h2>
       <div class="customsize" style="margin-top: 0">
         <label><%= p.kind === 'banner' ? 'How many banners' : p.unit ? 'How many sets' : 'How many' %> <input type="number" id="qty" min="<%= p.min_qty %>" step="1" inputmode="numeric" value="<%= p.min_qty %>"></label>
@@ -78,7 +85,7 @@
 <script src="/static/logoprep.js?v=1"></script>
 <script>
 (function () {
-  const D = <%- JSON.stringify({ id: p.id, min: p.kind === 'banner' ? 1 : p.min_qty, needsArt: !!p.needs_art, tiers, area, engrave: p.preview === 'engrave', kind: p.kind, cfg, rate: p.price, unit: p.unit || '', photo: (p.mockup_image || p.image) && p.kind === 'standard' ? `${siteBase}/promo-img/${p.mockup_image || p.image}` : null }) %>, base = <%- JSON.stringify(siteBase) %>;
+  const D = <%- JSON.stringify({ id: p.id, min: p.kind === 'banner' ? 1 : p.min_qty, needsArt: !!p.needs_art, tiers, area, engrave: p.preview === 'engrave', dtf, kind: p.kind, cfg, rate: p.price, unit: p.unit || '', photo: (p.mockup_image || p.image) && p.kind === 'standard' ? `${siteBase}/promo-img/${p.mockup_image || p.image}` : null }) %>, base = <%- JSON.stringify(siteBase) %>;
   const $ = id => document.getElementById(id), money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let art = null, artName = '', logo = null, photo = null, pos = { fx: 0.5, fy: 0.5, scale: 0.8 };
   const qty = () => Math.floor(Number($('qty').value)) || 0;
@@ -146,6 +153,12 @@
     return { img: img.canvas, x: cx - fitW / 2, y: cy - fitH / 2, w: fitW, h: fitH };
   }
   let ink = null;   // the logo in one color, for engraved items
+  const decNow = () => (D.dtf ? ((document.querySelector('input[name="dec"]:checked') || {}).value || 'engrave') : null);
+  const oneColor = () => D.engrave && decNow() !== 'dtf';
+  document.querySelectorAll('input[name="dec"]').forEach(r => r.addEventListener('change', () => {
+    if ($('stagehint') && $('tools') && !$('tools').hidden) $('stagehint').textContent = oneColor() ? 'Shown in one color, the way it engraves.' : 'Shown in full color, the way DTF prints.';
+    render();
+  }));
   function engraved(src) {
     if (ink && ink.src === src) return ink.c;
     const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
@@ -158,7 +171,7 @@
     g.clearRect(0, 0, cv.width, cv.height);
     g.drawImage(photo, 0, 0, cv.width, cv.height);
     const r = logoRect();
-    if (r) { g.save(); if (D.engrave) { g.globalAlpha = 0.82; g.drawImage(engraved(r.img), r.x, r.y, r.w, r.h); } else g.drawImage(r.img, r.x, r.y, r.w, r.h); g.restore(); }
+    if (r) { g.save(); if (oneColor()) { g.globalAlpha = 0.82; g.drawImage(engraved(r.img), r.x, r.y, r.w, r.h); } else g.drawImage(r.img, r.x, r.y, r.w, r.h); g.restore(); }
     if (isBanner) finishing(g);
     if (!forExport && !isBlank) {
       const a = A(); g.save(); g.setLineDash([8, 6]); g.lineWidth = Math.max(2, cv.width / 400); g.strokeStyle = 'rgba(217,119,6,.9)'; g.strokeRect(a.x, a.y, a.w, a.h); g.restore();
@@ -253,7 +266,7 @@
           if (Math.abs(a - want) / want < 0.04) { pos = { fx: 0.5, fy: 0.5, scale: 1 }; $('scale').value = 100; msg.textContent = 'Your file matches the full size, so it fills the whole ' + (isBanner ? 'banner' : 'magnet') + '. You can still make it smaller or move it.'; }
           else { pos = { fx: 0.5, fy: 0.5, scale: 0.7 }; $('scale').value = 70; }
         }
-        if (cv) { $('tools').hidden = false; $('stagehint').textContent = D.engrave ? 'Shown in one color, the way it engraves.' : isBlank ? 'Drag your art to move it. Use Full size for a design made to fit.' : 'Drag your logo to move it inside the dashed area.'; }
+        if (cv) { $('tools').hidden = false; $('stagehint').textContent = oneColor() ? 'Shown in one color, the way it engraves.' : D.engrave ? 'Shown in full color, the way DTF prints.' : isBlank ? 'Drag your art to move it. Use Full size for a design made to fit.' : 'Drag your logo to move it inside the dashed area.'; }
       } else msg.textContent = 'Uploaded. We can\'t show this file type here, but our art team will use it for your proof.';
       render();
     } catch (e) { msg.className = 'hint err'; msg.textContent = e.message; }
@@ -281,7 +294,7 @@
     $('add').disabled = true;
     try {
       const r = await fetch(base + '/promo/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ promoId: D.id, qty: qty(), art, artName, notes: $('notes').value, mockup: mockup(), ...(isBanner ? { wIn: bannerIn().w, hIn: bannerIn().h, material: mat(), grommets: val('grom'), pocket: val('pocket') } : {}) }) });
+        body: JSON.stringify({ promoId: D.id, qty: qty(), art, artName, notes: $('notes').value, mockup: mockup(), ...(D.dtf ? { decoration: decNow() } : {}), ...(isBanner ? { wIn: bannerIn().w, hIn: bannerIn().h, material: mat(), grommets: val('grom'), pocket: val('pocket') } : {}) }) });
       const j = await r.json();
       if (j.error) throw new Error(j.error);
       location.href = base + '/cart';

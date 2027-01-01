@@ -47,6 +47,7 @@
         <label class="small">Height % <input name="area_h" type="number" min="2" max="100" step="0.5" value="<%= pct(ar.h) %>" style="width: 76px"></label>
       </div>
       <label class="small">Preview style <select name="preview"><option value="color" <%= p.preview !== 'engrave' ? 'selected' : '' %>>Full color (printed)</option><option value="engrave" <%= p.preview === 'engrave' ? 'selected' : '' %>>One color (engraved)</option></select></label>
+      <label class="check small"><input type="checkbox" name="dtf" value="1" <%= pcfg.dtf ? 'checked' : '' %>> <span>Also offer full-color DTF (customer's choice, same price; engraving stays the default)</span></label>
       <p class="small muted" style="margin: 0; max-width: 360px">The dashed box is where the customer's logo can go. Customers can move and size their logo inside it, and the preview is saved with their order.</p>
     </div>
   </div>

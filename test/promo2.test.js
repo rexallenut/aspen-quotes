@@ -113,7 +113,7 @@ test('a promo item can have a display photo and a separate design photo', async 
   const jpg = n => new Blob([Buffer.concat([Buffer.from('ffd8ffe000104a464946', 'hex'), Buffer.alloc(2000, n)])], { type: 'image/jpeg' });
   const send = async extra => {
     const fd = new FormData();
-    for (const [k, val] of Object.entries({ name: p.name, price: String(p.price), min_qty: String(p.min_qty), position: String(p.position), needs_art: '1', active: '1', ...extra.fields })) fd.append(k, val);
+    for (const [k, val] of Object.entries({ name: p.name, price: String(p.price), min_qty: String(p.min_qty), position: String(p.position), needs_art: '1', active: '1', preview: 'engrave', dtf: '1', ...extra.fields })) fd.append(k, val);
     for (const [k, b] of Object.entries(extra.files || {})) fd.append(k, b, k + '.jpg');
     await fetch(`${B}/website/promo/${p.id}`, { method: 'POST', body: fd, headers: { cookie: owner.cookie(), origin: B, 'x-forwarded-for': '198.51.100.1' }, redirect: 'manual' });
     return sql('SELECT image, mockup_image FROM site_promo WHERE id = ?', p.id)[0];
@@ -130,4 +130,27 @@ test('a promo item can have a display photo and a separate design photo', async 
   r = await send({ fields: { remove_mockup_image: '1' } });
   assert.strictEqual(r.mockup_image, null);
   assert.match(await v.html('/site/promo/' + p.slug), new RegExp(`promo-img\\\\/${r.image}|promo-img/${r.image}`), 'no design photo: the display photo is used');
+});
+
+test('the charger: laser engraved by default, or full-color DTF at the same price', async () => {
+  const p = sql("SELECT * FROM site_promo WHERE slug LIKE 'engraved-magnetic%'")[0];
+  assert.strictEqual(JSON.parse(p.config).dtf, true);
+  const page = await v.html('/site/promo/' + p.slug);
+  assert.match(page, /<input type="radio" name="dec" value="engrave" checked> <span><strong>Laser engraved<\/strong>/);
+  assert.match(page, /Full-color DTF<\/strong> · same price\. <span class="muted">Not as durable long term as laser engraving\./);
+  assert.doesNotMatch(await v.html('/site/promo/vinyl-banner'), /type="radio" name="dec"/);
+  const a = await v.json('/site/promo/price', { promoId: p.id, qty: 10 }), b = await v.json('/site/promo/price', { promoId: p.id, qty: 10, decoration: 'dtf' });
+  assert.strictEqual(a.total, b.total, 'same price');
+  const art = await v.upload();
+  await v.json('/site/promo/add', { promoId: p.id, qty: 10, art: art.id, artName: 'x.png', decoration: 'dtf' });
+  await v.json('/site/promo/add', { promoId: p.id, qty: 10, art: art.id, artName: 'x.png' });
+  const cart = await v.html('/site/cart');
+  assert.match(cart, /Engraved magnetic phone charger, full-color DTF/);
+  assert.match(cart, /Engraved magnetic phone charger, laser engraved/);
+  // Turning the option off on the Website page: everything is engraved again.
+  const fd = new FormData();
+  for (const [k, val] of Object.entries({ name: p.name, price: String(p.price), min_qty: String(p.min_qty), position: String(p.position), needs_art: '1', active: '1', preview: 'engrave' })) fd.append(k, val);
+  await fetch(`${B}/website/promo/${p.id}`, { method: 'POST', body: fd, headers: { cookie: owner.cookie(), origin: B, 'x-forwarded-for': '198.51.100.1' }, redirect: 'manual' });
+  assert.strictEqual(JSON.parse(sql('SELECT config FROM site_promo WHERE id = ?', p.id)[0].config).dtf, false);
+  assert.doesNotMatch(await v.html('/site/promo/' + p.slug), /type="radio" name="dec"/);
 });
