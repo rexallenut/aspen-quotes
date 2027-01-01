@@ -456,6 +456,10 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.21.1: "Import from file"
+
+- The Customers page button is now **Import from file** (it was "Import from Printavo / spreadsheet"). The import page still has the steps for getting a file out of Printavo.
+
 ## Version 16.21.0: North's full checkout form, webhook signature format
 
 - North's Embedded Checkout Form (its own payment summary, card fields and Pay button, two columns on a computer) now gets the whole payment card and a tall frame, so nothing is squeezed or scrolls inside. The app's own Pay button is hidden for a Form checkout; when North reports the payment done, the app checks it with North and moves on. (A Fields checkout, if North ever offers one, keeps the two-column page with the app's button.)
