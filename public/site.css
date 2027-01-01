@@ -383,10 +383,10 @@ body.site { margin: 0; font-family: Inter, system-ui, -apple-system, sans-serif;
 .bannerfin label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
 .bannerfin select, .bannersize select { font: inherit; font-weight: 400; padding: 9px 10px; border-radius: 10px; border: 1px solid #d4d6da; background: #fff; }
 
-/* Artwork uploads: a bold line and a progress bar while the file goes up (16.19) */
-.hint.uploading { color: #c2410c; font-weight: 700; }
-.upbar { height: 8px; border-radius: 999px; background: #fde4d3; overflow: hidden; margin: 6px 0 4px; }
-.upbar > span { display: block; height: 100%; width: 3%; background: #ea580c; border-radius: 999px; transition: width .15s ease; }
+/* Artwork uploads: a bold line and a progress bar while the file goes up (16.19; green from the logo in 16.19.1) */
+.hint.uploading { color: #3f6b27; font-weight: 700; }   /* a darker shade of the logo's leaf green, readable as text */
+.upbar { height: 8px; border-radius: 999px; background: #e2eed9; overflow: hidden; margin: 6px 0 4px; }
+.upbar > span { display: block; height: 100%; width: 3%; background: #61983f; border-radius: 999px; transition: width .15s ease; }   /* the logo's leaf green */
 
 /* Banner: the live price big, the rate small; the size limit in its own color */
 .promobig .promorate { font-size: 16px; font-weight: 500; }
