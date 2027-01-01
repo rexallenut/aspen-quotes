@@ -52,12 +52,17 @@
   </div>
 </fieldset><% } %>
 <div class="row" style="flex-wrap: wrap; align-items: end">
-  <label>Display photo <span class="muted">(promo page, the item's card and the cart)</span> <input type="file" name="image" accept="image/*"></label>
+  <label>Photo <span class="muted">(promo page, the item's card and the cart)</span> <input type="file" name="image" accept="image/*"></label>
   <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_image" value="1"> Remove</label><% } %>
 </div>
+<% if (kind === 'standard' && (p.source || 'manual') === 'manual') { %>
+  <details class="inline" <%= p.mockup_image ? 'open' : '' %>><summary class="small">Use a different photo for the logo preview</summary>
+    <p class="small muted" style="margin: 4px 0">Only needed when the photo above already has a logo on it. Upload a blank photo of the item here and customers put their logo on that instead.</p>
+    <label>Design photo <input type="file" name="mockup_image" accept="image/*"></label>
+    <% if (p.mockup_image) { %><img src="/site/promo-img/<%= p.mockup_image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_mockup_image" value="1"> Remove</label><% } %>
+  </details>
+<% } %>
 <div class="row" style="flex-wrap: wrap; align-items: center">
-  <% if (kind === 'standard') { %><label>Design photo <span class="muted">(a blank photo customers put their logo on; empty = use the display photo)</span> <input type="file" name="mockup_image" accept="image/*"></label>
-  <% if (p.mockup_image) { %><img src="/site/promo-img/<%= p.mockup_image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_mockup_image" value="1"> Remove</label><% } %><% } %>
   <label>Supplier item number <span class="muted">(optional)</span> <input name="source_id" value="<%= p.source_id || '' %>" maxlength="60" style="width: 160px"></label>
   <label class="check"><input type="checkbox" name="active" value="1" <%= p.active ? 'checked' : '' %>> Show on the website</label>
 </div>
