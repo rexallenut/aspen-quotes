@@ -456,6 +456,11 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.17.0: Separate display and design photos for promo items
+
+- Each promo item can have two photos (Website → Promo products): a **Display photo** for the promo page, the item's card and the cart, and a **Design photo**, a blank photo customers put their logo on. With no design photo, the display photo is used for both, as before. The dashed logo-area box on the staff form is drawn on the design photo.
+- Either photo can be changed or removed on its own. (Car magnets and banners draw their own design preview, so they only have a display photo.)
+
 ## Version 16.16.4: Magnet and banner photos, sturdier photo uploads
 
 - Rex's photos are built in: the car magnets show a magnet on a white car door, and the vinyl banner shows a rolled corner with grommets. Each is added once, only where the item has no photo of its own (the drawn car from 16.16.3 is replaced).

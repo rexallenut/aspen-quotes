@@ -35,8 +35,8 @@
 <% if (kind === 'standard') { %><fieldset class="promoarea" style="border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 12px">
   <legend class="small"><strong>Logo preview on the photo</strong></legend>
   <div class="row" style="flex-wrap: wrap; align-items: start; gap: 14px">
-    <div class="areaprev" style="position: relative; width: 220px; border-radius: 6px; overflow: hidden; background: #f3f4f6; <%= p.image ? '' : 'height: 140px' %>">
-      <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="display: block; width: 100%"><% } else { %><span class="small muted" style="position: absolute; inset: 0; display: grid; place-items: center; text-align: center">Upload a photo to see it here</span><% } %>
+    <div class="areaprev" style="position: relative; width: 220px; border-radius: 6px; overflow: hidden; background: #f3f4f6; <%= (p.mockup_image || p.image) ? '' : 'height: 140px' %>">
+      <% if (p.mockup_image || p.image) { %><img src="/site/promo-img/<%= p.mockup_image || p.image %>" alt="" style="display: block; width: 100%"><% } else { %><span class="small muted" style="position: absolute; inset: 0; display: grid; place-items: center; text-align: center">Upload a photo to see it here</span><% } %>
       <span class="areabox" style="position: absolute; border: 2px dashed #d97706; background: rgba(217,119,6,.12); left: <%= pct(ar.x) %>%; top: <%= pct(ar.y) %>%; width: <%= pct(ar.w) %>%; height: <%= pct(ar.h) %>%"></span>
     </div>
     <div class="stack" style="gap: 6px">
@@ -52,8 +52,12 @@
   </div>
 </fieldset><% } %>
 <div class="row" style="flex-wrap: wrap; align-items: end">
-  <label>Photo <span class="muted">(any picture; big ones are shrunk before uploading)</span> <input type="file" name="image" accept="image/*"></label>
-  <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_image" value="1"> Remove photo</label><% } %>
+  <label>Display photo <span class="muted">(promo page, the item's card and the cart)</span> <input type="file" name="image" accept="image/*"></label>
+  <% if (p.image) { %><img src="/site/promo-img/<%= p.image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_image" value="1"> Remove</label><% } %>
+</div>
+<div class="row" style="flex-wrap: wrap; align-items: center">
+  <% if (kind === 'standard') { %><label>Design photo <span class="muted">(a blank photo customers put their logo on; empty = use the display photo)</span> <input type="file" name="mockup_image" accept="image/*"></label>
+  <% if (p.mockup_image) { %><img src="/site/promo-img/<%= p.mockup_image %>" alt="" style="height: 60px; border-radius: 6px"><label class="check small"><input type="checkbox" name="remove_mockup_image" value="1"> Remove</label><% } %><% } %>
   <label>Supplier item number <span class="muted">(optional)</span> <input name="source_id" value="<%= p.source_id || '' %>" maxlength="60" style="width: 160px"></label>
   <label class="check"><input type="checkbox" name="active" value="1" <%= p.active ? 'checked' : '' %>> Show on the website</label>
 </div>

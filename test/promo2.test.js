@@ -107,3 +107,27 @@ test('staff can change the banner rates and the magnet size', async () => {
   assert.ok((await v.json('/site/promo/price', { promoId: p.id, qty: 1, wIn: 1200, hIn: 36 })).each > 0, '100 ft long is fine');
   assert.match(await owner.html('/website'), /Upgrade price per sq ft/);
 });
+
+test('a promo item can have a display photo and a separate design photo', async () => {
+  const p = sql("SELECT * FROM site_promo WHERE slug LIKE 'engraved-magnetic%'")[0];
+  const jpg = n => new Blob([Buffer.concat([Buffer.from('ffd8ffe000104a464946', 'hex'), Buffer.alloc(2000, n)])], { type: 'image/jpeg' });
+  const send = async extra => {
+    const fd = new FormData();
+    for (const [k, val] of Object.entries({ name: p.name, price: String(p.price), min_qty: String(p.min_qty), position: String(p.position), needs_art: '1', active: '1', ...extra.fields })) fd.append(k, val);
+    for (const [k, b] of Object.entries(extra.files || {})) fd.append(k, b, k + '.jpg');
+    await fetch(`${B}/website/promo/${p.id}`, { method: 'POST', body: fd, headers: { cookie: owner.cookie(), origin: B, 'x-forwarded-for': '198.51.100.1' }, redirect: 'manual' });
+    return sql('SELECT image, mockup_image FROM site_promo WHERE id = ?', p.id)[0];
+  };
+  let r = await send({ files: { image: jpg(1), mockup_image: jpg(2) } });
+  assert.ok(r.image && r.mockup_image && r.image !== r.mockup_image);
+  assert.match(await v.html('/site/promo'), new RegExp(`promo-img/${r.image}`), 'cards use the display photo');
+  const item = await v.html('/site/promo/' + p.slug);
+  assert.match(item, new RegExp(`promo-img\\\\/${r.mockup_image}|promo-img/${r.mockup_image}`), 'the design preview uses the design photo');
+  assert.strictEqual((await v.get('/site/promo-img/' + r.mockup_image)).status, 200);
+  const oldDisplay = r.image;
+  r = await send({ files: { image: jpg(3) } });
+  assert.ok(r.image !== oldDisplay && r.mockup_image, 'changing the display photo keeps the design photo');
+  r = await send({ fields: { remove_mockup_image: '1' } });
+  assert.strictEqual(r.mockup_image, null);
+  assert.match(await v.html('/site/promo/' + p.slug), new RegExp(`promo-img\\\\/${r.image}|promo-img/${r.image}`), 'no design photo: the display photo is used');
+});

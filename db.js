@@ -441,7 +441,8 @@ db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('promoPreviewSee
 // printable, e.g. car magnets) and 'banner' (the customer types the size; priced per square foot, with options).
 addColumn('site_promo', 'kind', "TEXT NOT NULL DEFAULT 'standard'");
 addColumn('site_promo', 'config', 'TEXT');          // panel: {"w":24,"h":12} inches; banner: {"upgrade":{"name":..,"perSqFt":8},"maxFt":50}
-addColumn('site_promo', 'unit', 'TEXT');            // how it's sold, e.g. "set of 2" (empty = each)
+addColumn('site_promo', 'unit', 'TEXT');
+addColumn('site_promo', 'mockup_image', 'TEXT');  // 16.17: a blank photo for the logo preview; the display photo (image) is for cards and the cart            // how it's sold, e.g. "set of 2" (empty = each)
 if (!db.prepare("SELECT 1 FROM settings WHERE key = 'promoSeeded2'").get()) {
   const add = db.prepare('INSERT OR IGNORE INTO site_promo (slug, name, description, price, min_qty, box_qty, needs_art, art_note, position, kind, config, unit) VALUES (?, ?, ?, ?, 1, ?, 1, ?, ?, ?, ?, ?)');
   add.run('car-magnets-12x24', 'Car magnets, 12″ × 24″', 'A pair of full-color vehicle magnets, 12″ tall × 24″ wide. Upload a finished 12″ × 24″ design, or your logo and place it yourself.', 69, 10,

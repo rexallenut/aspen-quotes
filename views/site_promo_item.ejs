@@ -4,7 +4,7 @@
   <div class="stickerpage">
     <div class="stickershow promoshow">
       <% const blank = p.kind === 'panel' || p.kind === 'banner'; %>
-      <% if (p.image || blank) { %>
+      <% if (p.mockup_image || p.image || blank) { %>
         <canvas id="stage" class="promostage<%= blank ? ' blank' : '' %>" role="img" aria-label="<%= p.name %> with your logo"></canvas>
         <div class="promotools" id="tools" hidden>
           <label>Logo size <input type="range" id="scale" min="10" max="100" step="2" value="80" aria-label="Logo size"></label>
@@ -78,7 +78,7 @@
 <script src="/static/logoprep.js?v=1"></script>
 <script>
 (function () {
-  const D = <%- JSON.stringify({ id: p.id, min: p.kind === 'banner' ? 1 : p.min_qty, needsArt: !!p.needs_art, tiers, area, engrave: p.preview === 'engrave', kind: p.kind, cfg, rate: p.price, unit: p.unit || '', photo: p.image && p.kind === 'standard' ? `${siteBase}/promo-img/${p.image}` : null }) %>, base = <%- JSON.stringify(siteBase) %>;
+  const D = <%- JSON.stringify({ id: p.id, min: p.kind === 'banner' ? 1 : p.min_qty, needsArt: !!p.needs_art, tiers, area, engrave: p.preview === 'engrave', kind: p.kind, cfg, rate: p.price, unit: p.unit || '', photo: (p.mockup_image || p.image) && p.kind === 'standard' ? `${siteBase}/promo-img/${p.mockup_image || p.image}` : null }) %>, base = <%- JSON.stringify(siteBase) %>;
   const $ = id => document.getElementById(id), money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let art = null, artName = '', logo = null, photo = null, pos = { fx: 0.5, fy: 0.5, scale: 0.8 };
   const qty = () => Math.floor(Number($('qty').value)) || 0;
