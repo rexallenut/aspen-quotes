@@ -2,37 +2,67 @@
 <title><%= title %></title><link rel="stylesheet" href="/static/style.css">
 <meta name="robots" content="noindex">
 <style>
-  .paybox { max-width: 520px; margin: 0 auto; }
-  .paylines { width: 100%; border-collapse: collapse; margin: 6px 0 14px; }
-  .paylines td { padding: 6px 0; border-bottom: 1px solid var(--line, #e5e7eb); vertical-align: top; }
+  /* Payment page (16.20): two columns on a computer (what's being paid for | the card form), one column on a phone. */
+  main.paywrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 40px; }
+  .payhead { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
+  .payhead img { height: 46px; width: auto; }
+  .payhead .shopname { font-weight: 700; font-size: 1.15em; }
+  .paygrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 22px; align-items: start; }
+  .paygrid > .card { margin: 0; padding: 26px 28px; }
+  .paysum h1 { margin: 0 0 4px; font-size: 1.5em; }
+  .paysum .bigtotal { font-size: 2.2em; font-weight: 800; letter-spacing: -0.02em; margin: 6px 0 14px; }
+  .paylines { width: 100%; border-collapse: collapse; margin: 6px 0 4px; }
+  .paylines td { padding: 9px 0; border-bottom: 1px solid var(--line, #e5e7eb); vertical-align: top; }
   .paylines td.num { text-align: right; white-space: nowrap; padding-left: 12px; }
   .paylines tr.total td { font-weight: 700; border-bottom: 0; font-size: 1.1em; }
-  #fields-container { width: 100%; min-height: 260px; }
+  .paycard h2 { margin: 0 0 14px; font-size: 1.15em; }
+  #fields-container { width: 100%; min-height: 280px; }
   #fields-container iframe { display: block; width: 100%; border: 0; }
-  #pay { width: 100%; margin-top: 12px; }
+  #pay { width: 100%; margin-top: 14px; font-size: 1.1em; padding: 14px; }
   #payerr { color: #b42318; font-weight: 600; margin: 10px 0 0; min-height: 1.2em; }
   .testnote { background: #fff7e6; border: 1px solid #f5d08a; border-radius: 6px; padding: 8px 10px; font-size: .9em; }
+  .secure { display: flex; gap: 8px; align-items: flex-start; }
+  .payerror { max-width: 520px; margin: 0 auto; }
+  @media (max-width: 760px) {
+    main.paywrap { padding: 16px 12px 30px; }
+    .paygrid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .paygrid > .card { padding: 20px; }
+    .paysum .bigtotal { font-size: 1.8em; margin-bottom: 8px; }
+  }
 </style>
 <% if (r && !error) { %><script src="https://checkout.north.com/checkout.js"></script><% } %>
 </head>
-<body class="public"><main class="narrow"><div class="card paybox">
+<body class="public"><main class="paywrap">
 <% const s = locals.shop || {}; %>
-<h1 style="margin-top:0">Pay <%= s.name || '' %></h1>
+<div class="payhead"><img src="/logo" alt="" onerror="this.remove()"><% if (s.name) { %><span class="shopname"><%= s.name %></span><% } %></div>
 <% if (error) { %>
+  <div class="card payerror">
+  <h1 style="margin-top:0">Payment</h1>
   <p class="overdue"><%= error %></p>
   <% if (r && r.cancel_url) { %><p><a href="<%= r.cancel_url %>">← Go back</a></p><% } %>
+  </div>
 <% } else { %>
-  <% if (r.description) { %><p class="muted" style="margin-top:-6px"><%= r.description %></p><% } %>
+  <div class="paygrid">
+  <section class="card paysum">
+  <h1>Pay <%= s.name || '' %></h1>
+  <% if (r.description) { %><p class="muted" style="margin:0"><%= r.description %></p><% } %>
+  <div class="bigtotal"><%= money(r.amount_cents / 100) %></div>
   <table class="paylines">
     <% lines.forEach(l => { %><tr><td><%= l.qty > 1 ? l.qty + ' × ' : '' %><%= l.name %></td><td class="num"><%= money(l.amountCents * l.qty / 100) %></td></tr><% }) %>
     <tr class="total"><td>Total</td><td class="num"><%= money(r.amount_cents / 100) %></td></tr>
   </table>
+  <% if (s.phone || s.email) { %><p class="muted small" style="margin-top:14px">Questions? <%= s.phone %> <%= s.email %></p><% } %>
+  </section>
+  <section class="card paycard">
+  <h2>Card details</h2>
   <% if (r.test_mode) { %><p class="testnote">Test mode: no real money is charged. Use one of North's sandbox test cards.</p><% } %>
   <div id="fields-container" aria-label="Card details"></div>
   <p id="payerr" role="alert"></p>
   <button id="pay" class="btn primary big" disabled>Pay <%= money(r.amount_cents / 100) %></button>
   <p class="small muted" style="text-align:center">Your card is entered into North's secure fields; <%= s.name || 'we' %> never see<%= s.name ? 's' : '' %> the card number.</p>
   <p style="text-align:center"><a class="small" href="<%= r.cancel_url %>">Cancel and go back</a></p>
+  </section>
+  </div>
 <script>
 (function () {
   const id = <%- JSON.stringify(r.id) %>;
@@ -69,5 +99,4 @@
 })();
 </script>
 <% } %>
-<% if (s.phone || s.email) { %><p class="muted small" style="text-align:center">Questions? <%= s.phone %> <%= s.email %></p><% } %>
-</div></main></body></html>
+</main></body></html>

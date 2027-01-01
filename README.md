@@ -456,6 +456,10 @@ Sending quotes by email and text, Stripe payment links with paid notifications, 
 - On the customer list, tick two or more customers and click **⇄ Merge selected** to merge them by hand.
 - Merging keeps every contact person (a person who's on both is kept once), moves quotes, jobs, invoices, webstores and statements, fills in blank details (company name, email, phone, address) on the one you keep, notes any difference in price type or tax exemption, and archives the duplicates.
 
+## Version 16.20.0: North payment page for computers
+
+- The North card payment page now uses the whole screen on a computer: the shop's logo on top, what's being paid for (line by line, with a big total) on the left, and North's card fields with the Pay button on the right. On a phone it stays one column.
+
 ## Version 16.19.3: North webhook signing secret
 
 - New optional Render setting **NORTH_WEBHOOK_SECRET**: the webhook signing secret North shows in its API Keys window (when a webhook domain is set in the Checkout Designer). Webhooks signed with it are accepted; the private key still works too.
